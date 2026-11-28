@@ -45,7 +45,6 @@ import { BottomSheetModal, BottomSheetScrollView } from './BottomSheetModal';
 import { useTheme } from '../theme/ThemeContext';
 import { storageService } from '../services/storageService';
 import { getSqliteConversationRepository, SessionMemoryRecord } from '../services/sqliteDatabase';
-import { BackendDevDiagnostics, mysqlBackendService } from '../services/mysqlBackendService';
 import {
   clearDevTelemetry,
   getLastPromptSnapshot,
@@ -78,6 +77,65 @@ export interface DeveloperInspectorModalProps {
 
 type MessageSliceMode = 'top25' | 'checkpoint' | 'latest25' | 'all';
 type RecallExcludeMode = '6' | '12' | '20' | 'half';
+
+interface BackendProbeResult {
+  ok: boolean;
+  status?: number;
+  latencyMs: number;
+  error?: string;
+}
+
+interface BackendDevDiagnostics {
+  baseUrl: string;
+  checkedAt: number;
+  health: BackendProbeResult & { mysqlConnected: boolean; database?: string };
+  stats: BackendProbeResult & {
+    uptimeSec?: number;
+    counts?: {
+      users: number;
+      sessions: number;
+      characters: number;
+      publicCharacters: number;
+      privateCharacters: number;
+    };
+    uploads?: { fileCount: number; totalBytes: number };
+  };
+  communityProxy: BackendProbeResult;
+  rootProxy: BackendProbeResult;
+  authProbe: BackendProbeResult;
+  storedUser: { username: string; displayName: string; role: string } | null;
+}
+
+async function probeDevEndpoint(url: string): Promise<BackendProbeResult & { data?: any }> {
+  const start = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const res = await fetch(url, { method: 'GET', signal: controller.signal });
+    const latencyMs = Date.now() - start;
+    let data: any;
+    try {
+      data = await res.json();
+    } catch {
+      data = undefined;
+    }
+    return {
+      ok: res.ok,
+      status: res.status,
+      latencyMs,
+      data,
+      ...(!res.ok ? { error: `HTTP ${res.status}` } : {}),
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      latencyMs: Date.now() - start,
+      error: err?.name === 'AbortError' ? 'Timeout' : err?.message || 'Unreachable',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 interface SqliteDiagnostics {
   engine: 'sqlite';
@@ -194,8 +252,52 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
   const runBackendProbe = useCallback(async () => {
     setProbingBackend(true);
     try {
-      const diag = await mysqlBackendService.getDevDiagnostics();
-      setBackendDiag(diag);
+      const settings = await storageService.getSettings();
+      const baseUrl = (settings.backendUrl || '').trim().replace(/\/+$/, '');
+      if (!baseUrl) {
+        const offline: BackendProbeResult = {
+          ok: false,
+          latencyMs: 0,
+          error: 'Local-only mode (no backend URL configured)',
+        };
+        setBackendDiag({
+          baseUrl: 'Local-Only (Zero Remote DB)',
+          checkedAt: Date.now(),
+          health: { ...offline, mysqlConnected: false },
+          stats: { ...offline },
+          communityProxy: { ...offline },
+          rootProxy: { ...offline },
+          authProbe: { ...offline },
+          storedUser: null,
+        });
+        setNetLogs(getNetworkTelemetry());
+        return;
+      }
+
+      const [healthRes, statsRes, communityRes] = await Promise.all([
+        probeDevEndpoint(`${baseUrl}/api/health`),
+        probeDevEndpoint(`${baseUrl}/api/stats`),
+        probeDevEndpoint(`${baseUrl}/api/community/characters?limit=1`),
+      ]);
+      setBackendDiag({
+        baseUrl,
+        checkedAt: Date.now(),
+        health: {
+          ...healthRes,
+          mysqlConnected: Boolean(healthRes.data?.mysqlConnected),
+          database: healthRes.data?.database,
+        },
+        stats: {
+          ...statsRes,
+          uptimeSec: statsRes.data?.uptimeSec,
+          counts: statsRes.data?.counts,
+          uploads: statsRes.data?.uploads,
+        },
+        communityProxy: communityRes,
+        rootProxy: { ok: healthRes.ok, status: healthRes.status, latencyMs: healthRes.latencyMs },
+        authProbe: { ok: false, latencyMs: 0, error: 'Guest / Local-first' },
+        storedUser: null,
+      });
       setNetLogs(getNetworkTelemetry());
     } finally {
       setProbingBackend(false);

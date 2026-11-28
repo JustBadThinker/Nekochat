@@ -199,3 +199,38 @@ test('BottomSheet translucent background detection & Android opacity boost helpe
   assert.equal(boostColorOpacity('rgba(33, 34, 48, 0.76)', 0.92), 'rgba(33, 34, 48, 0.92)');
   assert.equal(boostColorOpacity('#12151e', 0.92), '#12151e');
 });
+
+test('CI safety: tracked src/ files never import .gitignored local-only modules', async () => {
+  async function listTsFiles(dir) {
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    const files = [];
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        files.push(...(await listTsFiles(full)));
+      } else if (/\.(ts|tsx|js|jsx)$/.test(entry.name)) {
+        files.push(full);
+      }
+    }
+    return files;
+  }
+
+  const srcFiles = await listTsFiles(path.join(ROOT, 'src'));
+  const forbiddenPatterns = [
+    /from\s+['"][^'"]*mysqlBackendService['"]/,
+    /require\(\s*['"][^'"]*mysqlBackendService['"]\s*\)/,
+    /from\s+['"][^'"]*(?:\/|\\)(?:server|database)(?:\/|\\)/,
+  ];
+
+  for (const file of srcFiles) {
+    if (file.endsWith(`${path.sep}mysqlBackendService.ts`)) continue;
+    const content = await fs.readFile(file, 'utf8');
+    for (const pat of forbiddenPatterns) {
+      assert.doesNotMatch(
+        content,
+        pat,
+        `${path.relative(ROOT, file)} must not statically import .gitignored local modules`
+      );
+    }
+  }
+});

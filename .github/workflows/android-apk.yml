@@ -44,6 +44,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: TypeScript & Module Resolution Check
+        run: npx tsc --noEmit
+
       - name: Prebuild Android project
         run: npx expo prebuild --platform android --non-interactive
 
