@@ -251,3 +251,45 @@ test('themes/index.json and every themes/packs/*.json pass strict validation', (
     }
   }
 });
+
+test('validateThemePack validates dock.shape, dock.cornerRadii, dock.itemGap, and layout.cardLayout', () => {
+  const valid = validateThemePack({
+    schemaVersion: 1,
+    id: 'split-poster-pack',
+    name: 'Split Poster',
+    baseSkin: 'bento',
+    layout: {
+      cardLayout: 'poster',
+    },
+    dock: {
+      shape: 'split_pills',
+      cornerRadii: [20, 4, 99, -8],
+      itemGap: 40,
+    },
+  });
+
+  assert.ok(valid);
+  assert.equal(valid.layout?.cardLayout, 'poster');
+  assert.equal(valid.dock?.shape, 'split_pills');
+  assert.deepEqual(valid.dock?.cornerRadii, [20, 4, 64, 0]);
+  assert.equal(valid.dock?.itemGap, 16);
+
+  const invalid = validateThemePack({
+    schemaVersion: 1,
+    id: 'invalid-dock-layout',
+    name: 'Invalid Dock Layout',
+    baseSkin: 'ios',
+    layout: {
+      cardLayout: 'unknown_layout',
+    },
+    dock: {
+      shape: 'triangle_weird',
+      itemGap: -5,
+    },
+  });
+
+  assert.ok(invalid);
+  assert.equal(invalid.layout?.cardLayout, undefined);
+  assert.equal(invalid.dock?.shape, undefined);
+  assert.equal(invalid.dock?.itemGap, 0);
+});

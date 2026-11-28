@@ -281,6 +281,7 @@ export interface ChatMessage {
   imageStyle?: string;
   imageLoading?: boolean;
   imageError?: string;
+  isError?: boolean;
   timestamp: number | string;
   tokenCount?: number;
 }
@@ -408,6 +409,7 @@ export interface ProviderConfig {
   customHeaders?: Record<string, string>;
   customPrompt?: string;
   tokenOptimizer?: TokenOptimizerLevel;
+  truncationStrategy?: 'rolling' | 'smart' | 'lorebook';
   imageProvider?: ImageProvider;
   imageApiKey?: string;
 }
@@ -443,19 +445,17 @@ export interface AppSettings {
   activeThemePackId?: string | null;
   chatStyle: ChatStyleMode;
   syntaxColors: SyntaxColorConfig;
-  showTokenCounter: boolean;
   currency: 'IDR' | 'USD';
   language: string;
   uiLanguage?: 'en' | 'ja' | 'fr' | 'id';
   autoLanguagePrompt?: boolean;
   languageCustomPrompt?: string;
   hasCompletedOnboarding?: boolean;
+  ageConfirmed?: boolean;
   passcodeEnabled?: boolean;
   passcodePin?: string;
   passcodeHash?: string;
   passcodeAutoLockSec?: number;
-  activePersonaId?: string;
-  customProxyUrl?: string;
   backendUrl?: string;
   enableExternalCatalogs?: boolean;
   autoMemoryEnabled?: boolean;

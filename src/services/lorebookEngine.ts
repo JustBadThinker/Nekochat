@@ -84,6 +84,7 @@ interface CandidateEntry extends LorebookSelectedEntry {
   preventRecursion: boolean;
   sticky?: number;
   cooldown?: number;
+  pendingRuntimeUpdate?: { stickyRemaining: number; cooldownRemaining: number };
 }
 
 export function runLorebookEngine(
@@ -166,7 +167,7 @@ export function runLorebookEngine(
       recDepth: number,
       extraRecursiveText: string,
       recordMiss: boolean
-    ): { activated: boolean; contentForRecursion?: string; preventRecursion?: boolean } => {
+    ): { activated: boolean; contentForRecursion?: string; preventRecursion?: boolean; canRecurse?: boolean } => {
       const entryId = entry.id || entry.title;
       const recordSkip = (status: SkipReason) => {
         const diag: LorebookEntryDiagnostic = { bookTitle: lb.title, entryId, entryTitle: entry.title, status };
@@ -176,7 +177,7 @@ export function runLorebookEngine(
 
       if (entry.enabled === false) {
         diagnostics.push({ bookTitle: lb.title, entryId, entryTitle: entry.title, status: 'disabled' });
-        return { activated: false };
+        return { activated: false, canRecurse: false };
       }
 
       if (entry.characterFilter && entry.characterFilter.length > 0) {
@@ -184,25 +185,27 @@ export function runLorebookEngine(
         const allowed = entry.characterFilter.some(f => f.trim().toLowerCase() === charLower);
         if (!allowed) {
           recordSkip('character_filtered');
-          return { activated: false };
+          return { activated: false, canRecurse: false };
         }
       }
 
       if (typeof entry.delay === 'number' && entry.delay > 0 && totalTurns < entry.delay) {
         recordSkip('delay_pending');
-        return { activated: false };
+        return { activated: false, canRecurse: false };
       }
 
       const rt = nextRuntime[entryId];
       if (rt && rt.cooldownRemaining > 0 && !(rt.stickyRemaining > 0)) {
-        nextRuntime[entryId] = { stickyRemaining: 0, cooldownRemaining: rt.cooldownRemaining - 1 };
+        if (recDepth === 0) {
+          nextRuntime[entryId] = { stickyRemaining: 0, cooldownRemaining: rt.cooldownRemaining - 1 };
+        }
         recordSkip('cooldown_active');
-        return { activated: false };
+        return { activated: false, canRecurse: false };
       }
 
       if (recDepth > 0 && entry.excludeRecursion) {
         recordSkip('recursion_excluded');
-        return { activated: false };
+        return { activated: false, canRecurse: false };
       }
 
       const keys = Array.isArray(entry.keys) ? entry.keys : toKeyArray((entry as any).keys ?? (entry as any).key);
@@ -227,7 +230,7 @@ export function runLorebookEngine(
             const secHits = secondaryKeys.filter(sk => matchesKeyword(scanText, sk, matchOpts));
             if (secHits.length === 0) {
               recordSkip('secondary_key_miss');
-              return { activated: false };
+              return { activated: false, canRecurse: true };
             }
             matchedKeywords.push(...secHits.map(s => s.trim()));
           }
@@ -236,14 +239,14 @@ export function runLorebookEngine(
           source = 'sticky';
         } else {
           recordSkip('keyword_miss');
-          return { activated: false };
+          return { activated: false, canRecurse: true };
         }
       }
 
       if (source !== 'sticky' && entry.useProbability && typeof entry.probability === 'number' && entry.probability < 100) {
         if (rng() * 100 > entry.probability) {
           diagnostics.push({ bookTitle: lb.title, entryId, entryTitle: entry.title, status: 'probability_skip' });
-          return { activated: false };
+          return { activated: false, canRecurse: false };
         }
       }
 
@@ -252,21 +255,22 @@ export function runLorebookEngine(
       if (seenKeys.has(dedupeKey)) {
         duplicateEntries += 1;
         diagnostics.push({ bookTitle: lb.title, entryId, entryTitle: entry.title, status: 'duplicate_entry' });
-        return { activated: false };
+        return { activated: false, canRecurse: false };
       }
       seenKeys.add(dedupeKey);
       matchedIdsInBook.add(entryId);
       if (recDepth > 0) recursiveActivations += 1;
 
+      let pendingRuntimeUpdate: { stickyRemaining: number; cooldownRemaining: number } | undefined;
       if (typeof entry.sticky === 'number' && entry.sticky > 0) {
         const prevSticky = rt?.stickyRemaining || 0;
         const nextSticky = source === 'sticky' ? prevSticky - 1 : entry.sticky;
-        nextRuntime[entryId] = {
+        pendingRuntimeUpdate = {
           stickyRemaining: Math.max(0, nextSticky),
           cooldownRemaining: nextSticky <= 0 && entry.cooldown ? entry.cooldown : 0,
         };
       } else if (typeof entry.cooldown === 'number' && entry.cooldown > 0) {
-        nextRuntime[entryId] = { stickyRemaining: 0, cooldownRemaining: entry.cooldown };
+        pendingRuntimeUpdate = { stickyRemaining: 0, cooldownRemaining: entry.cooldown };
       }
 
       const pos: LorebookPosition =
@@ -291,6 +295,7 @@ export function runLorebookEngine(
         groupWeight: entry.groupWeight ?? entry.priority ?? 10,
         constant: Boolean(entry.constant),
         preventRecursion: Boolean(entry.preventRecursion),
+        pendingRuntimeUpdate,
       });
 
       return { activated: true, contentForRecursion: expanded, preventRecursion: Boolean(entry.preventRecursion) };
@@ -301,7 +306,13 @@ export function runLorebookEngine(
       const res = tryActivate(entry, 0, '', !lb.recursiveScanning);
       if (res.activated && res.contentForRecursion && !res.preventRecursion) {
         accumulatedRecursiveText += `\n${res.contentForRecursion}`;
-      } else if (!res.activated && lb.recursiveScanning && entry.enabled !== false) {
+      } else if (
+        !res.activated &&
+        lb.recursiveScanning &&
+        entry.enabled !== false &&
+        !entry.excludeRecursion &&
+        res.canRecurse !== false
+      ) {
         pendingEntries.push(entry);
       }
     }
@@ -395,6 +406,9 @@ export function runLorebookEngine(
 
     selected.push(item);
     emptyByPos[item.position].push(item);
+    if (item.pendingRuntimeUpdate) {
+      nextRuntime[item.id] = item.pendingRuntimeUpdate;
+    }
     diagnostics.push({
       bookTitle: item.bookTitle,
       entryId: item.id,

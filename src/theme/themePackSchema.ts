@@ -31,8 +31,14 @@ export type ThemePackCardFrameStyle =
   | 'accent_left'
   | 'hud_dual_edge';
 
+export type ThemePackDockShape = 'standard' | 'top_rounded' | 'split_pills' | 'notched';
+export type ThemePackCardLayout = 'default' | 'poster' | 'compact';
+
 export interface ThemePackDockConfig {
   placement?: 'floating' | 'docked';
+  shape?: ThemePackDockShape;
+  cornerRadii?: [number, number, number, number];
+  itemGap?: number;
   radius?: number;
   marginHorizontal?: number;
   marginBottom?: number;
@@ -72,6 +78,7 @@ export interface ThemePackLayout {
   settingsLayout?: 'bento_grid' | 'm3_list' | 'ios_inset_grouped';
   switchStyle?: 'neko' | 'm3' | 'ios';
   composerStyle?: ThemePackComposerStyle;
+  cardLayout?: ThemePackCardLayout;
 }
 
 export interface ThemePackSurfaces {
@@ -175,7 +182,7 @@ export interface ThemePackManifestItem {
 
 const SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,48}$/;
 const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-const RGB_COLOR_RE = /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/;
+const RGB_COLOR_RE = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(?:0(?:\.\d+)?|1(?:\.0+)?|\.\d+))?\s*\)$/;
 const RGB_CSV_RE = /^\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*$/;
 
 const VALID_BASE_SKINS = new Set<ThemePackBaseSkin>(['bento', 'janitor', 'material', 'ios']);
@@ -199,6 +206,8 @@ const VALID_CARD_FRAMES = new Set<ThemePackCardFrameStyle>([
   'hud_dual_edge',
 ]);
 const VALID_DOCK_PLACEMENTS = new Set(['floating', 'docked']);
+const VALID_DOCK_SHAPES = new Set<ThemePackDockShape>(['standard', 'top_rounded', 'split_pills', 'notched']);
+const VALID_CARD_LAYOUTS = new Set<ThemePackCardLayout>(['default', 'poster', 'compact']);
 const VALID_DOCK_BORDER_POS = new Set(['all', 'top_only', 'none']);
 const VALID_DOCK_INDICATORS = new Set([
   'pill',
@@ -299,7 +308,13 @@ function cleanStr(value: unknown, maxLen: number): string {
 export function isValidCssColor(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const s = value.trim();
-  return HEX_COLOR_RE.test(s) || RGB_COLOR_RE.test(s);
+  if (HEX_COLOR_RE.test(s)) return true;
+  const m = s.match(RGB_COLOR_RE);
+  if (!m) return false;
+  const r = Number(m[1]);
+  const g = Number(m[2]);
+  const b = Number(m[3]);
+  return r >= 0 && r <= 255 && g >= 0 && g <= 255 && b >= 0 && b <= 255;
 }
 
 export function hexToRgbCsv(hex: string): string | null {
@@ -325,17 +340,31 @@ function isSafeHttpsUrl(value: unknown): value is string {
   return /^https:\/\/[^\s]+$/i.test(s);
 }
 
-function normalizeRgbCsv(raw: unknown, fallbackHex: string): string | null {
+function normalizeRgbCsv(raw: unknown, fallbackColor: string): string | null {
   if (typeof raw === 'string') {
     const m = raw.match(RGB_CSV_RE);
     if (m) {
-      const r = Math.min(255, Math.max(0, Number(m[1])));
-      const g = Math.min(255, Math.max(0, Number(m[2])));
-      const b = Math.min(255, Math.max(0, Number(m[3])));
+      const r = Number(m[1]);
+      const g = Number(m[2]);
+      const b = Number(m[3]);
+      if (r <= 255 && g <= 255 && b <= 255) {
+        return `${r}, ${g}, ${b}`;
+      }
+      return null;
+    }
+  }
+  const fromHex = hexToRgbCsv(fallbackColor);
+  if (fromHex) return fromHex;
+  const rgbMatch = String(fallbackColor || '').trim().match(RGB_COLOR_RE);
+  if (rgbMatch) {
+    const r = Number(rgbMatch[1]);
+    const g = Number(rgbMatch[2]);
+    const b = Number(rgbMatch[3]);
+    if (r <= 255 && g <= 255 && b <= 255) {
       return `${r}, ${g}, ${b}`;
     }
   }
-  return hexToRgbCsv(fallbackHex);
+  return null;
 }
 
 function validatePaletteFields(rawPal: unknown): ThemePackPalette | null {
@@ -511,6 +540,7 @@ export function validateThemePack(raw: unknown): NekoThemePack | null {
       settingsLayout: VALID_SETTINGS_LAYOUTS.has(l.settingsLayout) ? l.settingsLayout : undefined,
       switchStyle: VALID_SWITCH_STYLES.has(l.switchStyle) ? l.switchStyle : undefined,
       composerStyle: VALID_COMPOSER_STYLES.has(l.composerStyle) ? l.composerStyle : undefined,
+      cardLayout: VALID_CARD_LAYOUTS.has(l.cardLayout) ? l.cardLayout : undefined,
     });
     if (Object.keys(cleanedLayout).length > 0) {
       layout = cleanedLayout;
@@ -522,6 +552,9 @@ export function validateThemePack(raw: unknown): NekoThemePack | null {
     const d = obj.dock as Record<string, any>;
     const cleanedDock = pickDefined<ThemePackDockConfig>({
       placement: VALID_DOCK_PLACEMENTS.has(d.placement) ? d.placement : undefined,
+      shape: VALID_DOCK_SHAPES.has(d.shape) ? d.shape : undefined,
+      cornerRadii: validateCornerRadii(d.cornerRadii),
+      itemGap: clampNum(d.itemGap, 0, 16),
       radius: clampNum(d.radius, 0, 999),
       marginHorizontal: clampNum(d.marginHorizontal, 0, 48),
       marginBottom: clampNum(d.marginBottom, 0, 28),

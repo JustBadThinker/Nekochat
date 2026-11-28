@@ -36,6 +36,8 @@ export const BentoChatCard: React.FC<BentoChatCardProps> = React.memo(function B
   const enterAnim = useRef(new Animated.Value(0)).current;
   const pressScale = useRef(new Animated.Value(1)).current;
   const heartScale = useRef(new Animated.Value(1)).current;
+  const callbacksRef = useRef({ onPress, onToggleFavorite });
+  callbacksRef.current = { onPress, onToggleFavorite };
 
   useEffect(() => {
     runEnterAnimation(enterAnim, skin.animation);
@@ -60,7 +62,8 @@ export const BentoChatCard: React.FC<BentoChatCardProps> = React.memo(function B
     runPressOutAnimation(pressScale, skin.animation);
   };
 
-  const handleFavPress = () => {
+  const handleFavPress = (e?: any) => {
+    e?.stopPropagation?.();
     heartScale.setValue(0.75);
     Animated.spring(heartScale, {
       toValue: 1,
@@ -68,12 +71,13 @@ export const BentoChatCard: React.FC<BentoChatCardProps> = React.memo(function B
       friction: 4,
       tension: 180,
     }).start();
-    onToggleFavorite?.();
+    callbacksRef.current.onToggleFavorite?.();
   };
 
   const formatTimeAgo = (timestamp?: number) => {
     if (!timestamp) return 'New';
-    const diffMin = Math.round((Date.now() - timestamp) / 60000);
+    const diffMin = Math.max(0, Math.round((Date.now() - timestamp) / 60000));
+    if (diffMin < 1) return 'Just now';
     if (diffMin < 60) return `${diffMin}m ago`;
     const diffHours = Math.round(diffMin / 60);
     if (diffHours < 24) return `${diffHours}h ago`;
@@ -95,7 +99,7 @@ export const BentoChatCard: React.FC<BentoChatCardProps> = React.memo(function B
     >
     <TouchableOpacity
       style={[styles.cardContainer, getCardSurfaceStyle(palette, skin)]}
-      onPress={onPress}
+      onPress={() => callbacksRef.current.onPress()}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       activeOpacity={0.92}
@@ -149,7 +153,7 @@ export const BentoChatCard: React.FC<BentoChatCardProps> = React.memo(function B
         </Text>
         <View style={styles.metaRow}>
           <Text style={styles.tagBadge} numberOfLines={1}>
-            #{character.tags[0] || 'Anime'}
+            #{character.tags?.[0] || 'Anime'}
           </Text>
           <Text style={styles.timeText}>
             {formatTimeAgo(character.lastActive)}
@@ -162,6 +166,8 @@ export const BentoChatCard: React.FC<BentoChatCardProps> = React.memo(function B
 }, (prev, next) =>
   prev.character.id === next.character.id &&
   prev.character.name === next.character.name &&
+  prev.character.tagline === next.character.tagline &&
+  prev.character.tags?.[0] === next.character.tags?.[0] &&
   prev.character.avatar === next.character.avatar &&
   prev.character.lastActive === next.character.lastActive &&
   prev.character.isFavorite === next.character.isFavorite &&

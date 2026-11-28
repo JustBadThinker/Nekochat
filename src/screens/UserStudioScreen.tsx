@@ -17,12 +17,15 @@ import {
   Alert,
   Platform,
   ActivityIndicator,
+  Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
 import { GLASS } from '../theme/glassTheme';
 import { useTheme } from '../theme/ThemeContext';
 import { UiSkinTokens, getCardSurfaceStyle, getScreenBg } from '../theme/skins';
@@ -55,12 +58,14 @@ import { compressImageFile, ANIME_DEFAULT_FALLBACK } from '../utils/imageUtils';
 import { ThemePalette } from '../theme/colors';
 import { CharacterCreatorScreen } from './CharacterCreatorScreen';
 import { HelpCenterModal } from '../components/HelpCenterModal';
+import { confirmAction, showNoticeAlert } from '../utils/platformAlert';
 
 interface UserStudioScreenProps {
   onStartChat: (character: Character) => void;
   activePersona: Persona;
   onUpdateActivePersona: (persona: Persona) => void;
   onScrollDirectionChange?: (visible: boolean) => void;
+  onCharactersChanged?: () => void;
 }
 
 export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
@@ -68,6 +73,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
   activePersona,
   onUpdateActivePersona,
   onScrollDirectionChange,
+  onCharactersChanged,
 }) => {
   const lastScrollYRef = useRef(0);
   const { palette, skin } = useTheme();
@@ -92,6 +98,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
   const [personaDescription, setPersonaDescription] = useState('');
   const [personaAppearance, setPersonaAppearance] = useState('');
   const [personaPersonality, setPersonaPersonality] = useState('');
+  const [personaRoleInstructions, setPersonaRoleInstructions] = useState('');
   const [personaLorebookIds, setPersonaLorebookIds] = useState<string[]>([]);
   const [isPersonaDefault, setIsPersonaDefault] = useState(false);
 
@@ -104,11 +111,17 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
   // Lorebook Modal State
   const [lorebookModalVisible, setLorebookModalVisible] = useState(false);
   const [editingLorebookId, setEditingLorebookId] = useState<string | null>(null);
+  const [editingLorebookBase, setEditingLorebookBase] = useState<Lorebook | null>(null);
   const [lbTitle, setLbTitle] = useState('');
   const [lbDescription, setLbDescription] = useState('');
   const [lbScanDepth, setLbScanDepth] = useState('2');
   const [lbTokenBudget, setLbTokenBudget] = useState('1024');
+  const [lbRecursiveScanning, setLbRecursiveScanning] = useState(false);
+  const [lbIsPublic, setLbIsPublic] = useState(false);
   const [lbEntries, setLbEntries] = useState<LorebookEntry[]>([]);
+  const [lbEntryKeyDrafts, setLbEntryKeyDrafts] = useState<Record<string, string>>({});
+  const [lbEntrySecondaryKeyDrafts, setLbEntrySecondaryKeyDrafts] = useState<Record<string, string>>({});
+  const [expandedEntryIds, setExpandedEntryIds] = useState<Record<string, boolean>>({});
 
   // File Upload Helper
   const [isUploading, setIsUploading] = useState(false);
@@ -121,7 +134,48 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
   const [importLoading, setImportLoading] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
 
-  const applyImportedCardData = (data: any) => {
+  const applyImportedCardData = async (data: any) => {
+    const attachedLorebookIds: string[] = [];
+    if (data.lorebook && Array.isArray(data.lorebook.entries) && data.lorebook.entries.length > 0) {
+      try {
+        const importedBook: Lorebook = {
+          id: `lb_char_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          userId: 'user_local_01',
+          title: data.lorebook.name || `${data.name || 'Character'} Lorebook`,
+          description: data.lorebook.description || '',
+          scanDepth: 4,
+          tokenBudget: 1024,
+          recursiveScanning: false,
+          entries: data.lorebook.entries.map((e: any, idx: number) => ({
+            id: `entry_${Date.now()}_${idx}`,
+            title: e.title || `Entry ${idx + 1}`,
+            keys: Array.isArray(e.keys) ? e.keys : [],
+            ...(Array.isArray(e.secondaryKeys) && e.secondaryKeys.length > 0 ? { secondaryKeys: e.secondaryKeys } : {}),
+            content: e.content || '',
+            priority: typeof e.priority === 'number' ? e.priority : 10,
+            enabled: e.enabled !== false,
+            ...(e.constant ? { constant: true } : {}),
+            ...(e.selective ? { selective: true } : {}),
+            ...(e.position ? { position: e.position } : {}),
+            ...(typeof e.depth === 'number' ? { depth: e.depth } : {}),
+            ...(typeof e.probability === 'number' ? { probability: e.probability, useProbability: e.useProbability } : {}),
+            ...(typeof e.caseSensitive === 'boolean' ? { caseSensitive: e.caseSensitive } : {}),
+            ...(typeof e.matchWholeWords === 'boolean' ? { matchWholeWords: e.matchWholeWords } : {}),
+            ...(typeof e.sticky === 'number' ? { sticky: e.sticky } : {}),
+            ...(typeof e.cooldown === 'number' ? { cooldown: e.cooldown } : {}),
+            ...(typeof e.delay === 'number' ? { delay: e.delay } : {}),
+            ...(e.group ? { group: e.group } : {}),
+            ...(typeof e.groupWeight === 'number' ? { groupWeight: e.groupWeight } : {}),
+            ...(typeof e.ignoreBudget === 'boolean' ? { ignoreBudget: e.ignoreBudget } : {}),
+          })),
+          isPublic: false,
+          createdAt: new Date().toISOString(),
+        };
+        await storageService.upsertLorebook(importedBook);
+        attachedLorebookIds.push(importedBook.id);
+      } catch { }
+    }
+
     setCreatorDraftChar({
       id: '',
       name: data.name || '',
@@ -129,11 +183,16 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
       description: data.shortDescription || data.background || '',
       avatar: data.avatarUrl || ANIME_DEFAULT_FALLBACK,
       personality: data.personality || '',
-      scenario: data.background || '',
-      systemPrompt: data.systemPrompt || data.exampleDialogue || '',
+      background: data.background || '',
+      scenario: data.scenario || '',
+      systemPrompt: data.systemPrompt || '',
+      exampleDialogue: data.exampleDialogue || '',
       firstMessage: data.firstMessage || '',
+      alternateGreetings: Array.isArray(data.alternateGreetings) ? data.alternateGreetings : [],
+      age: typeof data.age === 'number' ? data.age : undefined,
+      lorebookIds: attachedLorebookIds.length > 0 ? attachedLorebookIds : undefined,
       tags: data.tags || ['Anime', 'Roleplay'],
-      creator: '@User',
+      creator: data.creatorUsername || '@User',
       isUserCreated: true,
       contentRating: data.contentRating || 'SFW',
       totalChats: 0,
@@ -264,7 +323,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
             const compressed = await compressImageFile(file, 320);
             setPersonaAvatar(compressed);
           } catch {
-            alert('Failed to process image');
+            showNoticeAlert('Image Error', 'Failed to process image.');
           } finally {
             setIsUploading(false);
           }
@@ -313,9 +372,71 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
   };
 
   const handleDeleteCharacter = async (id: string) => {
-    if (confirm('Are you sure you want to delete this custom character?')) {
+    const confirmed = await confirmAction(
+      'Delete Character',
+      'Are you sure you want to delete this custom character?',
+      'Delete'
+    );
+    if (confirmed) {
       await storageService.deleteUserCharacter(id);
+      await storageService.deleteCharacter(id);
       await loadData();
+      onCharactersChanged?.();
+    }
+  };
+
+  const handleExportCharacterJson = async (char: Character) => {
+    try {
+      const payload = {
+        spec: 'chara_card_v2',
+        spec_version: '2.0',
+        data: {
+          name: char.name,
+          description: char.description || char.tagline || '',
+          personality: char.personality || '',
+          scenario: char.scenario || '',
+          first_mes: char.firstMessage || '',
+          mes_example: char.exampleDialogue || '',
+          creator_notes: char.tagline || '',
+          system_prompt: char.systemPrompt || '',
+          alternate_greetings: char.alternateGreetings || [],
+          tags: char.tags || [],
+          creator: char.creator || '@User',
+          extensions: {
+            nekochat_id: char.id,
+            contentRating: char.contentRating || 'SFW',
+            background: char.background || '',
+            age: char.age,
+            lorebookIds: char.lorebookIds || [],
+          },
+        },
+      };
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const safeName = (char.name || 'character').replace(/[^a-z0-9_-]/gi, '_').toLowerCase();
+
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safeName}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showNoticeAlert('Exported', `Downloaded ${safeName}.json`);
+        return;
+      }
+
+      if (FileSystem.cacheDirectory && (await Sharing.isAvailableAsync())) {
+        const path = `${FileSystem.cacheDirectory}${safeName}.json`;
+        await FileSystem.writeAsStringAsync(path, jsonStr);
+        await Sharing.shareAsync(path, { mimeType: 'application/json', dialogTitle: `Export ${char.name}` });
+        return;
+      }
+
+      await Clipboard.setStringAsync(jsonStr);
+      showNoticeAlert('Copied JSON', `${char.name} V2 JSON copied to clipboard.`);
+    } catch (e: any) {
+      showNoticeAlert('Export Failed', e?.message || 'Could not export character JSON.');
     }
   };
 
@@ -328,6 +449,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
     setPersonaDescription('');
     setPersonaAppearance('');
     setPersonaPersonality('');
+    setPersonaRoleInstructions('');
     setPersonaLorebookIds([]);
     setIsPersonaDefault(personas.length === 0);
     setPersonaModalVisible(true);
@@ -341,6 +463,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
     setPersonaDescription(pers.description || '');
     setPersonaAppearance(pers.appearance || '');
     setPersonaPersonality(pers.personality || '');
+    setPersonaRoleInstructions(pers.roleInstructions || '');
     setPersonaLorebookIds(pers.lorebookIds || []);
     setIsPersonaDefault(!!pers.isDefault);
     setPersonaModalVisible(true);
@@ -348,7 +471,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
 
   const handleSavePersona = async () => {
     if (!personaName.trim()) {
-      alert('Please provide a persona name.');
+      showNoticeAlert('Missing Name', 'Please provide a persona name.');
       return;
     }
 
@@ -360,6 +483,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
       description: personaDescription.trim() || 'An observant companion.',
       appearance: personaAppearance.trim() || undefined,
       personality: personaPersonality.trim() || undefined,
+      roleInstructions: personaRoleInstructions.trim() || undefined,
       lorebookIds: personaLorebookIds.length > 0 ? personaLorebookIds : undefined,
       isDefault: isPersonaDefault,
     };
@@ -383,11 +507,22 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
 
   const handleDeletePersona = async (id: string) => {
     if (personas.length <= 1) {
-      alert('You must maintain at least one persona profile.');
+      showNoticeAlert('Cannot Delete', 'You must maintain at least one persona profile.');
       return;
     }
-    if (confirm('Are you sure you want to delete this persona?')) {
+    const confirmed = await confirmAction(
+      'Delete Persona',
+      'Are you sure you want to delete this persona?',
+      'Delete'
+    );
+    if (confirmed) {
       await storageService.deletePersona(id);
+      const remaining = await storageService.getPersonas();
+      if (remaining.length > 0 && (id === activePersona?.id || !remaining.some(p => p.id === activePersona?.id))) {
+        const nextActive = remaining.find(p => p.isDefault) || remaining[0];
+        await storageService.setDefaultPersona(nextActive.id);
+        onUpdateActivePersona(nextActive);
+      }
       await loadData();
     }
   };
@@ -395,21 +530,33 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
   // --- Lorebook Codex Handlers ---
   const handleOpenCreateLorebook = () => {
     setEditingLorebookId(null);
+    setEditingLorebookBase(null);
     setLbTitle('');
     setLbDescription('');
     setLbScanDepth('2');
     setLbTokenBudget('1024');
+    setLbRecursiveScanning(false);
+    setLbIsPublic(false);
     setLbEntries([]);
+    setLbEntryKeyDrafts({});
+    setLbEntrySecondaryKeyDrafts({});
+    setExpandedEntryIds({});
     setLorebookModalVisible(true);
   };
 
   const handleOpenEditLorebook = (lb: Lorebook) => {
     setEditingLorebookId(lb.id);
+    setEditingLorebookBase(lb);
     setLbTitle(lb.title);
     setLbDescription(lb.description || '');
     setLbScanDepth(String(lb.scanDepth || 2));
     setLbTokenBudget(String(lb.tokenBudget || 1024));
+    setLbRecursiveScanning(Boolean(lb.recursiveScanning));
+    setLbIsPublic(Boolean(lb.isPublic));
     setLbEntries(lb.entries || []);
+    setLbEntryKeyDrafts({});
+    setLbEntrySecondaryKeyDrafts({});
+    setExpandedEntryIds({});
     setLorebookModalVisible(true);
   };
 
@@ -432,28 +579,68 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
   };
 
   const handleDeleteLorebookEntry = (idx: number) => {
+    const targetId = lbEntries[idx]?.id;
     setLbEntries(lbEntries.filter((_, i) => i !== idx));
+    if (targetId) {
+      setLbEntryKeyDrafts(prev => {
+        if (!(targetId in prev)) return prev;
+        const next = { ...prev };
+        delete next[targetId];
+        return next;
+      });
+      setLbEntrySecondaryKeyDrafts(prev => {
+        if (!(targetId in prev)) return prev;
+        const next = { ...prev };
+        delete next[targetId];
+        return next;
+      });
+      setExpandedEntryIds(prev => {
+        if (!(targetId in prev)) return prev;
+        const next = { ...prev };
+        delete next[targetId];
+        return next;
+      });
+    }
   };
 
   const handleImportLorebookJson = (jsonString: string) => {
     const res = parseJanitorLorebookJson(jsonString, lbTitle.trim() || undefined);
     if (!res.success || !res.lorebook) {
-      alert(res.error || 'Could not parse lorebook JSON.');
+      showNoticeAlert('Import Error', res.error || 'Could not parse lorebook JSON.');
       return;
     }
     if (!lbTitle.trim()) setLbTitle(res.lorebook.title);
     if (!lbDescription.trim() && res.lorebook.description) setLbDescription(res.lorebook.description);
+    if (!editingLorebookBase && res.lorebook.recursiveScanning) {
+      setLbRecursiveScanning(true);
+    }
     setLbEntries(prev => [...prev, ...res.lorebook!.entries]);
-    alert(`Successfully imported ${res.lorebook.entries.length} lorebook entries!`);
+    showNoticeAlert('Lorebook Imported', `Successfully imported ${res.lorebook.entries.length} lorebook entries!`);
   };
 
   const handleSaveLorebook = async () => {
     if (!lbTitle.trim()) {
-      alert('Please provide a Lorebook title.');
+      showNoticeAlert('Missing Title', 'Please provide a Lorebook title.');
       return;
     }
 
-    let finalEntries = lbEntries;
+    let finalEntries = lbEntries.map(entry => {
+      const draft = lbEntryKeyDrafts[entry.id];
+      const secDraft = lbEntrySecondaryKeyDrafts[entry.id];
+      const nextKeys =
+        typeof draft === 'string'
+          ? draft.split(',').map(k => k.trim()).filter(Boolean)
+          : entry.keys;
+      const nextSecondaryKeys =
+        typeof secDraft === 'string'
+          ? secDraft.split(',').map(k => k.trim()).filter(Boolean)
+          : entry.secondaryKeys;
+      return {
+        ...entry,
+        keys: nextKeys,
+        ...(nextSecondaryKeys && nextSecondaryKeys.length > 0 ? { secondaryKeys: nextSecondaryKeys } : { secondaryKeys: undefined }),
+      };
+    });
     let finalDescription = lbDescription.trim();
     if (
       finalEntries.length === 0 &&
@@ -467,16 +654,17 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
     }
 
     const lorebook: Lorebook = {
+      ...(editingLorebookBase || {}),
       id: editingLorebookId || `lorebook_${Date.now()}`,
-      userId: 'user',
+      userId: editingLorebookBase?.userId || 'user',
       title: lbTitle.trim(),
       description: finalDescription,
       scanDepth: parseInt(lbScanDepth, 10) || 2,
       tokenBudget: parseInt(lbTokenBudget, 10) || 1024,
-      recursiveScanning: false,
+      recursiveScanning: lbRecursiveScanning,
       entries: finalEntries,
-      isPublic: false,
-      createdAt: new Date().toISOString(),
+      isPublic: lbIsPublic,
+      createdAt: editingLorebookBase?.createdAt || new Date().toISOString(),
     };
 
     await storageService.upsertLorebook(lorebook);
@@ -485,7 +673,12 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
   };
 
   const handleDeleteLorebook = async (id: string) => {
-    if (confirm('Are you sure you want to delete this Lorebook codex?')) {
+    const confirmed = await confirmAction(
+      'Delete Lorebook',
+      'Are you sure you want to delete this Lorebook codex?',
+      'Delete'
+    );
+    if (confirmed) {
       await storageService.deleteLorebook(id);
       await loadData();
     }
@@ -658,6 +851,14 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
 
                         <TouchableOpacity
                           style={styles.iconActionBtn}
+                          onPress={() => handleExportCharacterJson(char)}
+                          accessibilityLabel="Export character JSON"
+                        >
+                          <Download size={16} color="#FFFFFF" />
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={styles.iconActionBtn}
                           onPress={() => handleDeleteCharacter(char.id)}
                         >
                           <Trash2 size={16} color="#FF6B6B" />
@@ -693,7 +894,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
             {/* Persona List */}
             <View style={styles.personaList}>
               {personas.map(pers => {
-                const isActive = pers.id === activePersona.id || pers.isDefault;
+                const isActive = pers.id === activePersona.id;
                 return (
                   <View
                     key={pers.id}
@@ -717,7 +918,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
 
                       {isActive && (
                         <View style={styles.activePill}>
-                          <Check size={12} color="#FFFFFF" style={{ marginRight: 4 }} />
+                          <Check size={12} color={palette.bgDark} style={{ marginRight: 4 }} />
                           <Text style={styles.activePillText}>Active Persona</Text>
                         </View>
                       )}
@@ -983,12 +1184,14 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
       <CharacterCreatorScreen
         visible={charModalVisible}
         editingCharacter={creatorDraftChar}
+        availableLorebooks={lorebooks}
         fallbackAvatar={ANIME_DEFAULT_FALLBACK}
         onCancel={() => setCharModalVisible(false)}
         onSave={async nextChar => {
           await storageService.upsertUserCharacter(nextChar);
           await storageService.upsertCharacter(nextChar);
           await loadData();
+          onCharactersChanged?.();
           setCharModalVisible(false);
         }}
       />
@@ -1112,16 +1315,55 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
           />
 
           {/* Persona Description */}
-          <Text style={styles.fieldLabel}>Persona Description (Backstory, Appearance, Personality & RP Traits)</Text>
+          <Text style={styles.fieldLabel}>Persona Summary / Bio</Text>
           <BottomSheetGestureLock>
             <TextInput
-              style={[styles.textInput, styles.textArea, { minHeight: 120 }]}
-              placeholder="Describe your character's backstory, appearance, personality, mannerisms, and roleplay traits..."
+              style={[styles.textInput, styles.textArea, { minHeight: 88 }]}
+              placeholder="Core role and summary of who you are in this story..."
               placeholderTextColor="#666"
               multiline
-              numberOfLines={6}
+              numberOfLines={4}
               value={personaDescription}
               onChangeText={setPersonaDescription}
+            />
+          </BottomSheetGestureLock>
+
+          {/* Persona Appearance */}
+          <Text style={styles.fieldLabel}>Appearance (Visual Traits)</Text>
+          <BottomSheetGestureLock>
+            <TextInput
+              style={[styles.textInput, styles.textArea, { minHeight: 74 }]}
+              placeholder="Hair, eyes, clothing, build, height (used in roleplay & scene art)..."
+              placeholderTextColor="#666"
+              multiline
+              value={personaAppearance}
+              onChangeText={setPersonaAppearance}
+            />
+          </BottomSheetGestureLock>
+
+          {/* Persona Personality */}
+          <Text style={styles.fieldLabel}>Personality & Mannerisms</Text>
+          <BottomSheetGestureLock>
+            <TextInput
+              style={[styles.textInput, styles.textArea, { minHeight: 74 }]}
+              placeholder="Calm, observant, witty, guarded..."
+              placeholderTextColor="#666"
+              multiline
+              value={personaPersonality}
+              onChangeText={setPersonaPersonality}
+            />
+          </BottomSheetGestureLock>
+
+          {/* Persona Role Instructions */}
+          <Text style={styles.fieldLabel}>Role Instructions (How Bots Treat You)</Text>
+          <BottomSheetGestureLock>
+            <TextInput
+              style={[styles.textInput, styles.textArea, { minHeight: 74 }]}
+              placeholder="Optional guidance for how companions react to or address this persona..."
+              placeholderTextColor="#666"
+              multiline
+              value={personaRoleInstructions}
+              onChangeText={setPersonaRoleInstructions}
             />
           </BottomSheetGestureLock>
 
@@ -1165,7 +1407,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
             onPress={() => setIsPersonaDefault(!isPersonaDefault)}
           >
             <View style={[styles.checkboxBox, isPersonaDefault && styles.checkboxBoxActive]}>
-              {isPersonaDefault && <Check size={14} color="#FFFFFF" />}
+              {isPersonaDefault && <Check size={14} color={palette.bgDark} />}
             </View>
             <Text style={styles.checkboxLabel}>Set as Default Active Persona</Text>
           </TouchableOpacity>
@@ -1237,6 +1479,49 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
                 keyboardType="numeric"
                 value={lbTokenBudget}
                 onChangeText={setLbTokenBudget}
+              />
+            </View>
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+            <View
+              style={{
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: 'rgba(255,255,255,0.04)',
+                borderRadius: 10,
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+              }}
+            >
+              <Text style={{ color: '#cbd5e1', fontSize: 12, fontWeight: '600' }}>Recursive Scan</Text>
+              <Switch
+                value={lbRecursiveScanning}
+                onValueChange={setLbRecursiveScanning}
+                trackColor={{ false: 'rgba(255,255,255,0.14)', true: `rgba(${palette.accentRgb}, 0.55)` }}
+                thumbColor={lbRecursiveScanning ? palette.accent : '#94a3b8'}
+              />
+            </View>
+            <View
+              style={{
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: 'rgba(255,255,255,0.04)',
+                borderRadius: 10,
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+              }}
+            >
+              <Text style={{ color: '#cbd5e1', fontSize: 12, fontWeight: '600' }}>Public / Global</Text>
+              <Switch
+                value={lbIsPublic}
+                onValueChange={setLbIsPublic}
+                trackColor={{ false: 'rgba(255,255,255,0.14)', true: `rgba(${palette.accentRgb}, 0.55)` }}
+                thumbColor={lbIsPublic ? palette.accent : '#94a3b8'}
               />
             </View>
           </View>
@@ -1315,8 +1600,21 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
                 style={[styles.textInput, { marginBottom: 6 }]}
                 placeholder="Trigger Keywords (comma-separated, e.g. Zeth, ruins, ancient shrine)"
                 placeholderTextColor="#666"
-                value={entry.keys.join(', ')}
-                onChangeText={v => handleUpdateLorebookEntry(eIdx, { keys: v.split(',').map(k => k.trim()).filter(Boolean) })}
+                value={lbEntryKeyDrafts[entry.id] ?? entry.keys.join(', ')}
+                onChangeText={v => {
+                  setLbEntryKeyDrafts(prev => ({ ...prev, [entry.id]: v }));
+                  handleUpdateLorebookEntry(eIdx, {
+                    keys: v.split(',').map(k => k.trim()).filter(Boolean),
+                  });
+                }}
+                onEndEditing={() =>
+                  setLbEntryKeyDrafts(prev => {
+                    if (!(entry.id in prev)) return prev;
+                    const next = { ...prev };
+                    delete next[entry.id];
+                    return next;
+                  })
+                }
               />
               <BottomSheetGestureLock>
                 <TextInput
@@ -1328,6 +1626,177 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
                   onChangeText={v => handleUpdateLorebookEntry(eIdx, { content: v })}
                 />
               </BottomSheetGestureLock>
+
+              <TouchableOpacity
+                onPress={() =>
+                  setExpandedEntryIds(prev => ({
+                    ...prev,
+                    [entry.id]: !prev[entry.id],
+                  }))
+                }
+                style={{
+                  marginTop: 8,
+                  paddingVertical: 6,
+                  paddingHorizontal: 10,
+                  borderRadius: 8,
+                  backgroundColor: 'rgba(255,255,255,0.05)',
+                  alignSelf: 'flex-start',
+                }}
+              >
+                <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
+                  {expandedEntryIds[entry.id] ? 'Hide Advanced Options ▲' : 'Advanced Options ▼'}
+                </Text>
+              </TouchableOpacity>
+
+              {expandedEntryIds[entry.id] && (
+                <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Priority</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        keyboardType="numeric"
+                        placeholder="100"
+                        placeholderTextColor="#666"
+                        value={String(entry.priority ?? 100)}
+                        onChangeText={v => handleUpdateLorebookEntry(eIdx, { priority: Number(v) || 0 })}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Probability (%)</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        keyboardType="numeric"
+                        placeholder="100"
+                        placeholderTextColor="#666"
+                        value={String(entry.probability ?? 100)}
+                        onChangeText={v => {
+                          const num = Math.max(0, Math.min(100, Number(v) || 0));
+                          handleUpdateLorebookEntry(eIdx, { probability: num, useProbability: num < 100 });
+                        }}
+                      />
+                    </View>
+                  </View>
+
+                  <View>
+                    <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Injection Position</Text>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      {(['after_char', 'before_char', 'before_history'] as const).map(posOpt => {
+                        const activePos = (entry.position || 'after_char') === posOpt;
+                        return (
+                          <TouchableOpacity
+                            key={posOpt}
+                            onPress={() => handleUpdateLorebookEntry(eIdx, { position: posOpt })}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 6,
+                              borderRadius: 8,
+                              alignItems: 'center',
+                              backgroundColor: activePos ? `rgba(${palette.accentRgb}, 0.22)` : 'rgba(255,255,255,0.05)',
+                              borderWidth: 1,
+                              borderColor: activePos ? palette.accent : 'rgba(255,255,255,0.08)',
+                            }}
+                          >
+                            <Text style={{ color: activePos ? palette.accent : '#94a3b8', fontSize: 10.5, fontWeight: '700' }}>
+                              {posOpt === 'before_char' ? 'Before Char' : posOpt === 'before_history' ? 'Before History' : 'After Char'}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {[
+                      { label: 'Constant', key: 'constant' as const, active: Boolean(entry.constant) },
+                      { label: 'Case Sensitive', key: 'caseSensitive' as const, active: Boolean(entry.caseSensitive) },
+                      { label: 'Whole Words', key: 'matchWholeWords' as const, active: Boolean(entry.matchWholeWords) },
+                      { label: 'Selective', key: 'selective' as const, active: Boolean(entry.selective) },
+                    ].map(flag => (
+                      <TouchableOpacity
+                        key={flag.key}
+                        onPress={() => handleUpdateLorebookEntry(eIdx, { [flag.key]: !flag.active })}
+                        style={{
+                          paddingHorizontal: 9,
+                          paddingVertical: 5,
+                          borderRadius: 999,
+                          backgroundColor: flag.active ? `rgba(${palette.accentRgb}, 0.2)` : 'rgba(255,255,255,0.05)',
+                          borderWidth: 1,
+                          borderColor: flag.active ? palette.accent : 'rgba(255,255,255,0.08)',
+                        }}
+                      >
+                        <Text style={{ color: flag.active ? palette.accent : '#94a3b8', fontSize: 10.5, fontWeight: '700' }}>
+                          {flag.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Sticky</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        keyboardType="numeric"
+                        placeholder="0"
+                        placeholderTextColor="#666"
+                        value={typeof entry.sticky === 'number' ? String(entry.sticky) : ''}
+                        onChangeText={v => handleUpdateLorebookEntry(eIdx, { sticky: v.trim() ? Number(v) || 0 : undefined })}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Cooldown</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        keyboardType="numeric"
+                        placeholder="0"
+                        placeholderTextColor="#666"
+                        value={typeof entry.cooldown === 'number' ? String(entry.cooldown) : ''}
+                        onChangeText={v => handleUpdateLorebookEntry(eIdx, { cooldown: v.trim() ? Number(v) || 0 : undefined })}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Delay</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        keyboardType="numeric"
+                        placeholder="0"
+                        placeholderTextColor="#666"
+                        value={typeof entry.delay === 'number' ? String(entry.delay) : ''}
+                        onChangeText={v => handleUpdateLorebookEntry(eIdx, { delay: v.trim() ? Number(v) || 0 : undefined })}
+                      />
+                    </View>
+                  </View>
+
+                  <TextInput
+                    style={styles.textInput}
+                    placeholder="Inclusion Group (optional, e.g. weather_state)"
+                    placeholderTextColor="#666"
+                    value={entry.group || ''}
+                    onChangeText={v => handleUpdateLorebookEntry(eIdx, { group: v.trim() || undefined })}
+                  />
+
+                  <TextInput
+                    style={styles.textInput}
+                    placeholder="Secondary Keys (comma-separated, used when Selective is active)"
+                    placeholderTextColor="#666"
+                    value={lbEntrySecondaryKeyDrafts[entry.id] ?? (entry.secondaryKeys || []).join(', ')}
+                    onChangeText={v => {
+                      setLbEntrySecondaryKeyDrafts(prev => ({ ...prev, [entry.id]: v }));
+                      const parsed = v.split(',').map(k => k.trim()).filter(Boolean);
+                      handleUpdateLorebookEntry(eIdx, { secondaryKeys: parsed.length > 0 ? parsed : undefined });
+                    }}
+                    onEndEditing={() =>
+                      setLbEntrySecondaryKeyDrafts(prev => {
+                        if (!(entry.id in prev)) return prev;
+                        const next = { ...prev };
+                        delete next[entry.id];
+                        return next;
+                      })
+                    }
+                  />
+                </View>
+              )}
             </View>
           ))}
 

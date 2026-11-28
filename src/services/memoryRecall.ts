@@ -304,7 +304,10 @@ export function extractDistinctiveQueryFromMessage(content: string): string {
   return sorted.slice(0, 3).join(' ');
 }
 
-const SENSITIVE_KEY_PATTERN = /(api.?key|secret|token|passcode|password|pin|hash|authorization|credential)/i;
+const SENSITIVE_KEY_PATTERN = /(api.?key|secret|token|passcode|password|pin|hash|authorization|credential|email)/i;
+const SECRET_VALUE_PATTERN =
+  /\b(sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{12,}|gsk_[A-Za-z0-9_-]{8,}|xai-[A-Za-z0-9_-]{8,}|hf_[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._-]{8,})\b/gi;
+const EMAIL_VALUE_PATTERN = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 
 function maskSecretString(val: string): string {
   const trimmed = val.trim();
@@ -318,7 +321,9 @@ function redactRecursive(node: unknown, keyHint = ''): unknown {
     if (SENSITIVE_KEY_PATTERN.test(keyHint) && node.trim().length > 0) {
       return maskSecretString(node);
     }
-    return node.replace(/\b(sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{12,})\b/g, m => maskSecretString(m));
+    return node
+      .replace(SECRET_VALUE_PATTERN, m => maskSecretString(m))
+      .replace(EMAIL_VALUE_PATTERN, m => maskSecretString(m));
   }
   if (Array.isArray(node)) {
     return node.map(item => redactRecursive(item, keyHint));
@@ -334,7 +339,7 @@ function redactRecursive(node: unknown, keyHint = ''): unknown {
 }
 
 /**
- * Safely masks credentials, API keys, PINs, and hashes before rendering
+ * Safely masks credentials, API keys, PINs, emails, and hashes before rendering
  * storage entries inside the Developer Inspector.
  */
 export function redactSensitiveStorageValue(key: string, rawValue: string): string {
@@ -349,10 +354,9 @@ export function redactSensitiveStorageValue(key: string, rawValue: string): stri
     if (SENSITIVE_KEY_PATTERN.test(key)) {
       return maskSecretString(text);
     }
-    return text.replace(
-      /(sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{12,}|Bearer\s+[A-Za-z0-9._-]{8,})/gi,
-      m => maskSecretString(m)
-    );
+    return text
+      .replace(SECRET_VALUE_PATTERN, m => maskSecretString(m))
+      .replace(EMAIL_VALUE_PATTERN, m => maskSecretString(m));
   }
 }
 

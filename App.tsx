@@ -3,7 +3,7 @@
  * Bento-OLED High-Contrast Design System with Minimalist Floating Navigation Dock.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { View, StyleSheet, Platform, ScrollView, Dimensions, Animated, Easing, BackHandler, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -32,6 +32,7 @@ import { communityCatalogService } from './src/services/communityCatalogService'
 import {
   cancelScheduledReminders,
   checkFollowedCreatorDropsNow,
+  clearDropsInbox,
   getDropsInbox,
   markAllDropsRead,
   markDropRead,
@@ -196,12 +197,6 @@ function AppContent() {
     }
   };
 
-  useEffect(() => {
-    if (settings?.theme) {
-      applyThemePalette(settings.theme);
-    }
-  }, [settings?.theme, showSplash]);
-
   const refreshInboxState = async () => {
     try {
       const [inbox, followed] = await Promise.all([
@@ -225,6 +220,15 @@ function AppContent() {
   }, [settings?.notifyFollowedCreators, settings?.notifyDiscreetMode]);
 
   const backgroundedAtRef = useRef<number | null>(null);
+  const [isPasscodeUnlocked, setIsPasscodeUnlocked] = useState(false);
+  const [forceShowOnboarding, setForceShowOnboarding] = useState(false);
+  const isPasscodeLocked = Boolean(
+    settings?.passcodeEnabled && hasPasscodeConfigured(settings) && !isPasscodeUnlocked
+  );
+  const isPasscodeLockedRef = useRef<boolean>(isPasscodeLocked);
+  isPasscodeLockedRef.current = isPasscodeLocked;
+  const appReadyRef = useRef<boolean>(false);
+  const pendingNotificationResponseRef = useRef<Notifications.NotificationResponse | null>(null);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', nextState => {
@@ -251,7 +255,7 @@ function AppContent() {
             .catch(() => { });
         }
       } else if (nextState === 'background' || nextState === 'inactive') {
-        if (nextState === 'background') {
+        if (backgroundedAtRef.current === null) {
           backgroundedAtRef.current = Date.now();
         }
         syncNotificationSchedule(
@@ -267,6 +271,11 @@ function AppContent() {
   const handledNotifIdsRef = useRef<Set<string>>(new Set());
 
   const handleNotificationResponse = (response: Notifications.NotificationResponse | null | undefined) => {
+    if (!response) return;
+    if (isPasscodeLockedRef.current || !appReadyRef.current) {
+      pendingNotificationResponseRef.current = response;
+      return;
+    }
     const data = response?.notification?.request?.content?.data as Record<string, any> | undefined;
     const charId = typeof data?.characterId === 'string' ? data.characterId : '';
     if (!charId) return;
@@ -285,6 +294,7 @@ function AppContent() {
       id: charId,
       characterId: charId,
       name: typeof data?.characterName === 'string' ? data.characterName : 'Companion',
+      avatarUrl: typeof data?.avatarUrl === 'string' ? data.avatarUrl : undefined,
       creatorName: typeof data?.creatorHandle === 'string' ? data.creatorHandle : undefined,
       source: typeof data?.source === 'string' ? data.source : undefined,
       fullPath: typeof data?.fullPath === 'string' ? data.fullPath : undefined,
@@ -307,6 +317,9 @@ function AppContent() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const onBackPress = () => {
+      if (isPasscodeLockedRef.current) {
+        return true;
+      }
       if (activeChatCharacter) {
         setActiveChatCharacter(null);
         setActiveConversationId(null);
@@ -378,30 +391,93 @@ function AppContent() {
     const resolvedId = character.id || character.characterId || `char_${Date.now()}`;
     const existingSaved = charactersRef.current.find(c => c.id === resolvedId);
     const preservedCustomChatName = character.customChatName || existingSaved?.customChatName;
+    const resolvedRating: Character['contentRating'] =
+      character.contentRating ??
+      existingSaved?.contentRating ??
+      (character.isNsfw ? 'NSFW' : 'SFW');
+    const resolvedFavorite =
+      typeof character.isFavorite === 'boolean'
+        ? character.isFavorite
+        : Boolean(existingSaved?.isFavorite);
+    const resolvedAvatar =
+      character.avatar || character.avatarUrl || existingSaved?.avatar || existingSaved?.avatarUrl || '';
+    const resolvedAlternateGreetings =
+      Array.isArray(resolvedDetail?.alternateGreetings) && resolvedDetail.alternateGreetings.length > 0
+        ? resolvedDetail.alternateGreetings
+        : Array.isArray(character.alternateGreetings) && character.alternateGreetings.length > 0
+          ? character.alternateGreetings
+          : existingSaved?.alternateGreetings || [];
+
     const fullChar: Character = {
+      ...(existingSaved || {}),
       id: resolvedId,
-      name: character.name || 'Unnamed Companion',
+      name: character.name || existingSaved?.name || 'Unnamed Companion',
       chatName: resolvedDetail?.chatName || character.chatName || existingSaved?.chatName || '',
       ...(preservedCustomChatName ? { customChatName: preservedCustomChatName } : {}),
-      subtitle: resolvedDetail?.chatName || character.chatName || character.subtitle || '',
-      tagline: character.tagline || (character.creatorName ? `Created by @${character.creatorName}` : 'Roleplay Companion'),
-      avatar: character.avatar || character.avatarUrl || 'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=500',
-      description: resolvedDetail?.personality || resolvedDetail?.descriptionHtml || character.shortDescription || character.description || 'Expressive companion ready to chat.',
-      firstMessage: resolvedDetail?.firstMessage || character.firstMessage || `*${character.name || 'They'} look at you attentively.*`,
-      personality: resolvedDetail?.personality || character.personality || character.shortDescription || '',
-      scenario: resolvedDetail?.scenario || character.scenario || '',
+      subtitle: resolvedDetail?.chatName || character.chatName || character.subtitle || existingSaved?.subtitle || '',
+      tagline:
+        character.tagline ||
+        existingSaved?.tagline ||
+        (character.creatorName ? `Created by @${character.creatorName}` : 'Roleplay Companion'),
+      avatar: resolvedAvatar,
+      description:
+        resolvedDetail?.personality ||
+        resolvedDetail?.descriptionHtml ||
+        character.shortDescription ||
+        character.description ||
+        existingSaved?.description ||
+        'Expressive companion ready to chat.',
+      firstMessage:
+        resolvedDetail?.firstMessage ||
+        character.firstMessage ||
+        existingSaved?.firstMessage ||
+        `*${character.name || existingSaved?.name || 'They'} look at you attentively.*`,
+      personality:
+        resolvedDetail?.personality ||
+        character.personality ||
+        existingSaved?.personality ||
+        character.shortDescription ||
+        '',
+      scenario: resolvedDetail?.scenario || character.scenario || existingSaved?.scenario || '',
+      ...(character.background ?? existingSaved?.background
+        ? { background: character.background ?? existingSaved?.background }
+        : {}),
+      ...(character.systemPrompt ?? existingSaved?.systemPrompt
+        ? { systemPrompt: character.systemPrompt ?? existingSaved?.systemPrompt }
+        : {}),
+      ...(character.exampleDialogue ?? existingSaved?.exampleDialogue
+        ? { exampleDialogue: character.exampleDialogue ?? existingSaved?.exampleDialogue }
+        : {}),
+      ...(character.scenarios ?? existingSaved?.scenarios
+        ? { scenarios: character.scenarios ?? existingSaved?.scenarios }
+        : {}),
+      ...(character.lorebookIds ?? existingSaved?.lorebookIds
+        ? { lorebookIds: character.lorebookIds ?? existingSaved?.lorebookIds }
+        : {}),
+      ...(typeof (character.isUserCreated ?? existingSaved?.isUserCreated) === 'boolean'
+        ? { isUserCreated: character.isUserCreated ?? existingSaved?.isUserCreated }
+        : {}),
+      ...(typeof (character.age ?? existingSaved?.age) === 'number'
+        ? { age: character.age ?? existingSaved?.age }
+        : {}),
+      ...(character.coverUrl ?? existingSaved?.coverUrl
+        ? { coverUrl: character.coverUrl ?? existingSaved?.coverUrl }
+        : {}),
+      ...(character.creatorNotes ?? existingSaved?.creatorNotes
+        ? { creatorNotes: character.creatorNotes ?? existingSaved?.creatorNotes }
+        : {}),
+      ...(character.tagSlugs ?? existingSaved?.tagSlugs
+        ? { tagSlugs: character.tagSlugs ?? existingSaved?.tagSlugs }
+        : {}),
       tags: Array.isArray(character.tags)
         ? character.tags.map((t: any) => typeof t === 'string' ? t : (t?.name || t?.slug || String(t)))
-        : ['anime'],
-      isFavorite: !!character.isFavorite,
-      contentRating: character.isNsfw ? 'NSFW' : 'SFW',
-      creator: character.creator || character.creatorName || 'community',
-      alternateGreetings:
-        (Array.isArray(resolvedDetail?.alternateGreetings) && resolvedDetail.alternateGreetings.length > 0
-          ? resolvedDetail.alternateGreetings
-          : character.alternateGreetings) || [],
-      chatCount: character.chatCount || 0,
-      totalTokens: character.totalTokens || 850,
+        : existingSaved?.tags || ['anime'],
+      isFavorite: resolvedFavorite,
+      contentRating: resolvedRating,
+      creator: character.creator || character.creatorName || existingSaved?.creator || 'community',
+      alternateGreetings: resolvedAlternateGreetings,
+      chatCount: character.chatCount ?? existingSaved?.chatCount ?? 0,
+      totalTokens: character.totalTokens ?? existingSaved?.totalTokens ?? 0,
       updatedAt: new Date().toISOString(),
     };
 
@@ -417,23 +493,30 @@ function AppContent() {
       .catch(() => { });
   };
 
-  const [isPasscodeUnlocked, setIsPasscodeUnlocked] = useState(false);
-  const [forceShowOnboarding, setForceShowOnboarding] = useState(false);
-
-  // Active theme background tokens
+  // Active theme background tokens (memoized so ThemeProvider never receives unstable array/object identities)
   const currentTheme = settings?.theme || 'midnight';
   const currentSkin = settings?.uiSkin || 'bento';
-  const activeThemePack = getInstalledThemePackByIdSync(settings?.activeThemePackId);
-  const installedPalettes = getAllInstalledPalettesSync();
-  const activePalette = applyThemePalette(
-    currentTheme,
-    resolvePaletteWithPack(currentTheme, activeThemePack, installedPalettes)
+  const activeThemePack = useMemo(
+    () => getInstalledThemePackByIdSync(settings?.activeThemePackId),
+    [settings?.activeThemePackId, loading]
   );
-  const activeSkinTokens = resolveSkinWithPack(currentSkin, activeThemePack, activePalette.id);
+  const installedPalettes = useMemo(
+    () => getAllInstalledPalettesSync(),
+    [settings?.activeThemePackId, settings?.theme, loading]
+  );
+  const activePalette = useMemo(
+    () => resolvePaletteWithPack(currentTheme, activeThemePack, installedPalettes),
+    [currentTheme, activeThemePack, installedPalettes]
+  );
+  const activeSkinTokens = useMemo(
+    () => resolveSkinWithPack(currentSkin, activeThemePack, activePalette.id),
+    [currentSkin, activeThemePack, activePalette.id]
+  );
   const themeBg = getScreenBg(activePalette, activeSkinTokens);
   const webFrameBg = activePalette.webFrameBg;
 
   const appReady = !loading && Boolean(config && settings && activePersona);
+  appReadyRef.current = appReady;
 
   useEffect(() => {
     if (Platform.OS === 'web' || !appReady || !settings) return;
@@ -441,6 +524,11 @@ function AppContent() {
       settings.passcodeEnabled && hasPasscodeConfigured(settings) && !isPasscodeUnlocked
     );
     if (locked) return;
+    if (pendingNotificationResponseRef.current) {
+      const queued = pendingNotificationResponseRef.current;
+      pendingNotificationResponseRef.current = null;
+      handleNotificationResponse(queued);
+    }
     try {
       const last = Notifications.getLastNotificationResponse();
       if (last) {
@@ -609,6 +697,9 @@ function AppContent() {
                         activePersona={activePersona}
                         onUpdateActivePersona={setActivePersona}
                         onScrollDirectionChange={setIsDockVisible}
+                        onCharactersChanged={() => {
+                          storageService.getCharacters().then(setCharacters).catch(() => { });
+                        }}
                       />
                     ) : (
                       <View style={{ flex: 1, backgroundColor: themeBg }} />
@@ -626,6 +717,9 @@ function AppContent() {
                         onScrollDirectionChange={setIsDockVisible}
                         openNotificationsSignal={openNotifSignal}
                         onRefreshDropsInbox={refreshInboxState}
+                        onVaultImported={() => {
+                          initApp();
+                        }}
                       />
                     ) : (
                       <View style={{ flex: 1, backgroundColor: themeBg }} />
@@ -645,7 +739,12 @@ function AppContent() {
                 }
               };
 
-              return activeSkinTokens.id === 'ios' || activeSkinTokens.id === 'bento' ? (
+              return (
+                activeSkinTokens.id === 'ios' ||
+                activeSkinTokens.id === 'bento' ||
+                activeSkinTokens.navBarStyle === 'ios_tab_bar' ||
+                Boolean(activeSkinTokens.dockConfig?.blur)
+              ) ? (
                 <BlurTargetView
                   ref={mainPagerBlurTargetRef}
                   style={styles.screenArea}
@@ -693,6 +792,10 @@ function AppContent() {
               onMarkAllRead={async () => {
                 const updated = await markAllDropsRead();
                 setDropsInbox(updated);
+              }}
+              onClearAll={async () => {
+                await clearDropsInbox();
+                setDropsInbox([]);
               }}
               onOpenDrop={async drop => {
                 const updated = await markDropRead(drop.id);

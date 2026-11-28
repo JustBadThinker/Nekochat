@@ -1,0 +1,201 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { registerHooks } from 'node:module';
+
+const STUB_MODULES = {
+  'react-native': `
+    export const Platform = { OS: 'web', select: (o) => o?.web ?? o?.default };
+    export const Animated = { Value: class {}, timing: () => ({ start: () => {} }), spring: () => ({ start: () => {} }) };
+    export const Easing = {
+      bezier: () => (t) => t,
+      linear: (t) => t,
+      out: (fn) => fn,
+      cubic: (t) => t,
+      quad: (t) => t,
+      exp: (t) => t,
+      back: () => (t) => t,
+    };
+  `,
+};
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (STUB_MODULES[specifier]) {
+      return { url: `neko-stub3c:${specifier}`, shortCircuit: true };
+    }
+    if (
+      specifier.startsWith('.') &&
+      !/\.[cm]?[jt]sx?$/.test(specifier) &&
+      (!context.parentURL || !context.parentURL.includes('node_modules'))
+    ) {
+      try {
+        return nextResolve(`${specifier}.ts`, context);
+      } catch {
+        try {
+          return nextResolve(`${specifier}/index.ts`, context);
+        } catch {
+          return nextResolve(specifier, context);
+        }
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url.startsWith('neko-stub3c:')) {
+      const name = url.slice('neko-stub3c:'.length);
+      return { format: 'module', source: STUB_MODULES[name], shortCircuit: true };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const { normalizeImportantCssRule, parseCssColorAlpha, boostColorOpacity } = await import('../src/theme/colors.ts');
+const { validateThemePack } = await import('../src/theme/themePackSchema.ts');
+const {
+  UI_SKINS,
+  getScreenBg,
+  getSurfaceBg,
+  getCardSurfaceStyle,
+  resolvePaletteWithPack,
+  resolveSkinWithPack,
+} = await import('../src/theme/themes/index.ts');
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+
+test('P3.6: normalizeImportantCssRule avoids duplicate !important sequences', () => {
+  const normalized = normalizeImportantCssRule('.css-1 { color: #00F0FF; background-color: #000 !important; }');
+  assert.ok(!normalized.includes('!important; !important;'));
+  assert.ok(!normalized.includes('!important !important'));
+  assert.match(normalized, /color:\s*#00F0FF\s+!important/);
+});
+
+test('P3.6: material and bento baseSkins respect pack screenBg/surfaceBg and cardBorderAccentMix', () => {
+  const nordPack = validateThemePack({
+    schemaVersion: 1,
+    id: 'nord-test',
+    name: 'Nord Test',
+    baseSkin: 'material',
+    surfaces: {
+      screenBg: '#191E26',
+      surfaceBg: '#232934',
+      surfaceSubtleBg: '#2E3440',
+    },
+    palette: {
+      accent: '#88C0D0',
+      bgDark: '#191E26',
+      bgSurface: '#232934',
+      bgSurfaceSubtle: '#2E3440',
+      dockBg: 'rgba(25, 30, 38, 0.9)',
+    },
+  });
+  assert.ok(nordPack);
+  const pal = resolvePaletteWithPack('nord-test', nordPack);
+  const nordSkin = resolveSkinWithPack('material', nordPack, pal.id);
+  assert.equal(getScreenBg(pal, nordSkin), '#191E26');
+  assert.equal(getSurfaceBg(pal, nordSkin), '#232934');
+
+  const cardStyle = getCardSurfaceStyle(pal, {
+    ...UI_SKINS.bento,
+    cardBorderAccentMix: 0.25,
+  });
+  assert.equal(cardStyle.borderColor, `rgba(${pal.accentRgb}, 0.25)`);
+});
+
+test('P3.7: validateThemePack derives accentRgb from rgba(10, 20, 30, 1.0) and rejects out-of-range RGB', () => {
+  const rgbaPack = validateThemePack({
+    schemaVersion: 1,
+    id: 'rgba-test',
+    name: 'RGBA Pack',
+    baseSkin: 'bento',
+    supportsBuiltInPalettes: false,
+    palette: {
+      accent: 'rgba(10, 20, 30, 1.0)',
+      bgDark: '#0c0e14',
+      bgSurface: '#12151e',
+      bgSurfaceSubtle: '#1a1e2a',
+      dockBg: 'rgba(12, 14, 20, 0.9)',
+    },
+  });
+  assert.ok(rgbaPack);
+  assert.equal(rgbaPack.palette?.accentRgb, '10, 20, 30');
+
+  // supportsBuiltInPalettes: false restricts resolution to pack palettes
+  const resolved = resolvePaletteWithPack('midnight', rgbaPack);
+  assert.equal(resolved.id, 'rgba-test');
+
+  const outOfRange = validateThemePack({
+    schemaVersion: 1,
+    id: 'bad-rgb',
+    name: 'Bad RGB',
+    baseSkin: 'bento',
+    palette: {
+      accent: 'rgb(300, 0, 0)',
+      bgDark: '#000',
+      bgSurface: '#111',
+      bgSurfaceSubtle: '#222',
+      dockBg: 'rgba(0,0,0,0.8)',
+    },
+  });
+  assert.equal(outOfRange, null);
+});
+
+test('P3.6, P3.7 & P3.9 source regressions: App, ThemeContext, ThemeStoreModal, SmoothTransition & pruned dead code', async () => {
+  const [appSrc, ctxSrc, storeModalSrc, settingsSrc, aiSrc, discoverSrc, transitionSrc, typesSrc, sheetSrc, dockSrc, cardSrc] = await Promise.all([
+    fs.readFile(path.join(ROOT, 'App.tsx'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/theme/ThemeContext.tsx'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/components/ThemeStoreModal.tsx'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/screens/SettingsScreen.tsx'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/services/aiProviderService.ts'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/screens/DiscoverScreen.tsx'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/components/SmoothTransition.tsx'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/types/index.ts'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/components/BottomSheetModal.tsx'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/components/CapsuleDock.tsx'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/components/CommunityCharacterCard.tsx'), 'utf8'),
+  ]);
+
+  assert.ok(!appSrc.includes('applyThemePalette(settings.theme)'));
+  assert.ok(!ctxSrc.includes('const palette = applyThemePalette('));
+  assert.ok(!storeModalSrc.includes('`${accent}33`'));
+  assert.match(storeModalSrc, /fetchRemotePackPreview/);
+  assert.match(storeModalSrc, /installThemePackFromJson/);
+  assert.match(storeModalSrc, /expo-document-picker/);
+  assert.match(storeModalSrc, /handlePickThemeFile/);
+  assert.match(storeModalSrc, /packToManifestItem/);
+  assert.match(storeModalSrc, /Update to v/);
+  assert.match(storeModalSrc, /Full Pack \(/);
+  assert.match(storeModalSrc, /Color Scheme \(/);
+  assert.match(storeModalSrc, /handleInstallOrApplyColorScheme/);
+  assert.match(dockSrc, /cornerRadii/);
+  assert.match(dockSrc, /split_pills/);
+  assert.match(dockSrc, /notched/);
+  assert.match(dockSrc, /top_rounded/);
+  assert.match(cardSrc, /skin\.cardLayout/);
+  assert.match(cardSrc, /'poster'/);
+  assert.match(cardSrc, /'compact'/);
+  assert.match(settingsSrc, /onApplyColorScheme=\{handleApplyStoreColorScheme\}/);
+  assert.match(settingsSrc, /activeThemeId=\{settings\?\.theme\}/);
+  assert.match(transitionSrc, /enterTranslateY/);
+  assert.match(transitionSrc, /enterScaleFrom/);
+  assert.match(sheetSrc, /isTranslucentSheet = parseCssColorAlpha\(effectiveBgCandidate\) < 0\.95/);
+  assert.match(sheetSrc, /shouldFrostBlur = skin\.id === 'ios' \|\| isTranslucentSheet/);
+
+  assert.ok(!aiSrc.includes('testNsfwCapability'));
+  assert.ok(!discoverSrc.includes('scopeDropdownOpen'));
+  assert.ok(!typesSrc.includes('customProxyUrl'));
+  assert.ok(!typesSrc.includes('showTokenCounter'));
+  assert.ok(!typesSrc.includes('activePersonaId'));
+  await assert.rejects(() => fs.access(path.join(ROOT, 'src/components/PersonaPill.tsx')));
+});
+
+test('BottomSheet translucent background detection & Android opacity boost helpers', () => {
+  assert.equal(parseCssColorAlpha('rgba(33, 34, 48, 0.76)'), 0.76);
+  assert.equal(parseCssColorAlpha('#12151e'), 1);
+  assert.ok(Math.abs(parseCssColorAlpha('#12151ecc') - 204 / 255) < 0.001);
+  assert.equal(boostColorOpacity('rgba(33, 34, 48, 0.76)', 0.92), 'rgba(33, 34, 48, 0.92)');
+  assert.equal(boostColorOpacity('#12151e', 0.92), '#12151e');
+});

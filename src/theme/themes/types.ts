@@ -2,6 +2,7 @@ import type { EasingFunction } from 'react-native';
 import type {
   ThemeEasingSpec,
   ThemePackCardFrameStyle,
+  ThemePackCardLayout,
   ThemePackComposerStyle,
   ThemePackDockConfig,
 } from '../themePackSchema';
@@ -12,6 +13,7 @@ export type SettingsLayoutStyle = 'bento_grid' | 'm3_list' | 'ios_inset_grouped'
 export type SwitchStyle = 'neko' | 'm3' | 'ios';
 export type ComposerStyle = ThemePackComposerStyle;
 export type CardFrameStyle = ThemePackCardFrameStyle;
+export type CardLayoutStyle = ThemePackCardLayout;
 
 export interface SkinAnimationConfig {
   mode: 'spring' | 'timing';
@@ -67,6 +69,7 @@ export interface UiSkinTokens {
   settingsLayout: SettingsLayoutStyle;
   switchStyle: SwitchStyle;
   composerStyle?: ComposerStyle;
+  cardLayout?: CardLayoutStyle;
   dockConfig?: ThemePackDockConfig;
   cardRadius: number;
   cardCornerRadii?: [number, number, number, number];

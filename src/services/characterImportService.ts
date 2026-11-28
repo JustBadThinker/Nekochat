@@ -13,6 +13,7 @@ export interface ImportedCardData {
   shortDescription: string;
   personality: string;
   background: string;
+  scenario?: string;
   systemPrompt?: string;
   exampleDialogue: string;
   firstMessage: string;
@@ -29,9 +30,24 @@ export interface ImportedCardData {
     entries: {
       title: string;
       keys: string[];
+      secondaryKeys?: string[];
       content: string;
       priority?: number;
       enabled?: boolean;
+      constant?: boolean;
+      selective?: boolean;
+      position?: 'before_char' | 'after_char' | 'before_history';
+      depth?: number;
+      probability?: number;
+      useProbability?: boolean;
+      caseSensitive?: boolean;
+      matchWholeWords?: boolean;
+      sticky?: number;
+      cooldown?: number;
+      delay?: number;
+      group?: string;
+      groupWeight?: number;
+      ignoreBudget?: boolean;
     }[];
   };
   originalFormat: 'png_tEXt' | 'chara_card_v2' | 'chara_card_v3' | 'chara_card_v1' | 'warden_json' | 'generic_json';
@@ -73,8 +89,10 @@ export class CharacterImportService {
 
       if (input instanceof Uint8Array) {
         bytes = input;
+        avatarDataUrl = `data:image/png;base64,${this.uint8ArrayToBase64(bytes)}`;
       } else if (input instanceof ArrayBuffer) {
         bytes = new Uint8Array(input);
+        avatarDataUrl = `data:image/png;base64,${this.uint8ArrayToBase64(bytes)}`;
       } else if (typeof input === 'string') {
         const cleanBase64 = input.replace(/^data:image\/[^;]+;base64,/, '');
         avatarDataUrl = input.startsWith('data:') ? input : `data:image/png;base64,${input}`;
@@ -95,6 +113,7 @@ export class CharacterImportService {
         } else if (typeof input.arrayBuffer === 'function') {
           const buf = await input.arrayBuffer();
           bytes = new Uint8Array(buf);
+          avatarDataUrl = `data:image/png;base64,${this.uint8ArrayToBase64(bytes)}`;
         } else if (input.uri) {
           // In React Native / Expo, fetch uri can retrieve the local blob/buffer
           const res = await fetch(input.uri);
@@ -126,29 +145,30 @@ export class CharacterImportService {
         }
       }
 
-      // Walk PNG chunks to locate tEXt / iTXt
+      // Walk PNG chunks to locate tEXt / iTXt (preferring ccv3 over chara)
       const chunks = this.extractPngChunks(bytes);
-      let characterJsonString: string | null = null;
+      const foundChunks: { keyword: string; json: string }[] = [];
+      let hadCompressedChunk = false;
 
       for (const chunk of chunks) {
         if (chunk.name === 'tEXt') {
           // Format: Keyword (1-79 bytes) + Null (1 byte) + Text string
           const nullIndex = chunk.data.indexOf(0);
           if (nullIndex > 0) {
-            const keyword = this.decodeAscii(chunk.data.slice(0, nullIndex));
-            if (['chara', 'ccv3', 'character'].includes(keyword.toLowerCase())) {
+            const keyword = this.decodeAscii(chunk.data.slice(0, nullIndex)).toLowerCase();
+            if (['chara', 'ccv3', 'character'].includes(keyword)) {
               const textBytes = chunk.data.slice(nullIndex + 1);
               const rawText = this.decodeUtf8(textBytes);
-              characterJsonString = this.decodeCardText(rawText);
-              if (characterJsonString) break;
+              const decoded = this.decodeCardText(rawText);
+              if (decoded) foundChunks.push({ keyword, json: decoded });
             }
           }
         } else if (chunk.name === 'iTXt') {
           // Format: Keyword + Null + compFlag + compMethod + langTag + Null + transKey + Null + text
           const nullIndex = chunk.data.indexOf(0);
           if (nullIndex > 0) {
-            const keyword = this.decodeAscii(chunk.data.slice(0, nullIndex));
-            if (['chara', 'ccv3', 'character'].includes(keyword.toLowerCase())) {
+            const keyword = this.decodeAscii(chunk.data.slice(0, nullIndex)).toLowerCase();
+            if (['chara', 'ccv3', 'character'].includes(keyword)) {
               const compFlag = chunk.data[nullIndex + 1];
               if (compFlag === 0) {
                 let textStart = nullIndex + 3;
@@ -158,19 +178,36 @@ export class CharacterImportService {
                   textStart++;
                 }
                 const rawText = this.decodeUtf8(chunk.data.slice(textStart));
-                characterJsonString = this.decodeCardText(rawText);
-                if (characterJsonString) break;
+                const decoded = this.decodeCardText(rawText);
+                if (decoded) foundChunks.push({ keyword, json: decoded });
+              } else {
+                hadCompressedChunk = true;
               }
+            }
+          }
+        } else if (chunk.name === 'zTXt') {
+          const nullIndex = chunk.data.indexOf(0);
+          if (nullIndex > 0) {
+            const keyword = this.decodeAscii(chunk.data.slice(0, nullIndex)).toLowerCase();
+            if (['chara', 'ccv3', 'character'].includes(keyword)) {
+              hadCompressedChunk = true;
             }
           }
         }
       }
 
+      const preferred =
+        foundChunks.find(c => c.keyword === 'ccv3') ||
+        foundChunks.find(c => c.keyword === 'chara') ||
+        foundChunks.find(c => c.keyword === 'character');
+      const characterJsonString = preferred?.json || null;
+
       if (!characterJsonString) {
         return {
           success: false,
-          error:
-            'No character card data found in this PNG. The image does not contain a "chara" or "ccv3" metadata chunk. Try exporting in JSON or copying the text manually.'
+          error: hadCompressedChunk
+            ? 'This PNG uses compressed zTXt/iTXt metadata chunks which are not supported directly in-app. Please export as V2/V3 JSON or uncompressed PNG.'
+            : 'No character card data found in this PNG. The image does not contain a "chara" or "ccv3" metadata chunk. Try exporting in JSON or copying the text manually.'
         };
       }
 
@@ -345,7 +382,7 @@ export class CharacterImportService {
    */
   public static validateCommunityUrl(inputUrl: string): {
     isValid: boolean;
-    hubType?: 'datacat' | 'jannyai' | 'janitorai' | 'other';
+    hubType?: 'datacat' | 'jannyai' | 'janitorai' | 'chub' | 'other';
     characterId?: string;
     normalizedUrl?: string;
     errorMessage?: string;
@@ -366,28 +403,40 @@ export class CharacterImportService {
       const isDatacat = hostname === 'datacat.run' || hostname.endsWith('.datacat.run');
       const isJanny = hostname === 'jannyai.com' || hostname.endsWith('.jannyai.com');
       const isJanitor = hostname === 'janitorai.com' || hostname.endsWith('.janitorai.com');
+      const isChub =
+        hostname === 'chub.ai' ||
+        hostname.endsWith('.chub.ai') ||
+        hostname === 'characterhub.org' ||
+        hostname.endsWith('.characterhub.org');
 
-      if (!isDatacat && !isJanny && !isJanitor) {
+      if (!isDatacat && !isJanny && !isJanitor && !isChub) {
         return {
           isValid: false,
-          errorMessage: 'URL must point to jannyai.com, datacat.run, or janitorai.com.',
+          errorMessage: 'URL must point to chub.ai, jannyai.com, datacat.run, or janitorai.com.',
           explanation: 'NekoChat verifies supported community hubs. If your character card is from another site, download the PNG or JSON card and upload it directly.'
         };
       }
 
-      const hubType: 'datacat' | 'jannyai' | 'janitorai' = isJanny
-        ? 'jannyai'
-        : isJanitor
-        ? 'janitorai'
-        : 'datacat';
+      const hubType: 'datacat' | 'jannyai' | 'janitorai' | 'chub' = isChub
+        ? 'chub'
+        : isJanny
+          ? 'jannyai'
+          : isJanitor
+            ? 'janitorai'
+            : 'datacat';
 
       const pathParts = parsed.pathname.split('/').filter(Boolean);
       const charIndex = pathParts.findIndex(p =>
         ['character', 'characters', 'c', 'card', 'bot'].includes(p.toLowerCase())
       );
-      const charId = charIndex >= 0 && pathParts[charIndex + 1] ? pathParts[charIndex + 1] : undefined;
+      const charId =
+        isChub && charIndex >= 0 && pathParts.length > charIndex + 1
+          ? pathParts.slice(charIndex + 1).join('/')
+          : charIndex >= 0 && pathParts[charIndex + 1]
+            ? pathParts[charIndex + 1]
+            : undefined;
 
-      const hubName = isJanny ? 'JannyAI' : isJanitor ? 'JanitorAI' : 'Datacat';
+      const hubName = isChub ? 'Chub.ai' : isJanny ? 'JannyAI' : isJanitor ? 'JanitorAI' : 'Datacat';
 
       return {
         isValid: true,
@@ -409,7 +458,7 @@ export class CharacterImportService {
   }
 
   /**
-   * Attempt authorized community character retrieval (Datacat, JannyAI, JanitorAI)
+   * Attempt authorized community character retrieval (Chub.ai, Datacat, JannyAI, JanitorAI)
    */
   public static async fetchCommunityCharacter(url: string): Promise<ImportParseResult> {
     const val = this.validateCommunityUrl(url);
@@ -420,7 +469,83 @@ export class CharacterImportService {
       };
     }
 
-    const hubName = val.hubType === 'jannyai' ? 'JannyAI' : val.hubType === 'janitorai' ? 'JanitorAI' : 'Datacat';
+    const hubName =
+      val.hubType === 'chub'
+        ? 'Chub.ai'
+        : val.hubType === 'jannyai'
+          ? 'JannyAI'
+          : val.hubType === 'janitorai'
+            ? 'JanitorAI'
+            : 'Datacat';
+
+    if (val.hubType === 'chub' && val.characterId) {
+      try {
+        const res = await fetch(`https://api.chub.ai/api/characters/${val.characterId}?full=true`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const node = json.node || json;
+          const def = node.definition || {};
+          const avatar = node.max_res_url || node.avatar_url;
+          const creator = val.characterId.includes('/') ? val.characterId.split('/')[0] : node.creator;
+          return {
+            success: true,
+            data: this.mapCardObjectToWarden(
+              {
+                ...node,
+                data: {
+                  ...def,
+                  name: node.name || def.name,
+                  description: def.description || node.description || node.tagline,
+                  personality: def.personality || node.tagline,
+                  scenario: def.scenario,
+                  first_mes: def.first_message,
+                  alternate_greetings: def.alternate_greetings,
+                  avatar_url: avatar,
+                  creator,
+                  tags: node.topics || [],
+                  nsfw: Boolean(node.nsfw_image || node.nsfw),
+                },
+              },
+              avatar,
+              'chara_card_v2'
+            ),
+          };
+        }
+      } catch { }
+    }
+
+    if (val.hubType === 'datacat' && val.characterId) {
+      try {
+        const { communityCatalogService } = await import('./communityCatalogService');
+        const detail = await communityCatalogService.getCharacterDetail(val.characterId, {
+          source: 'janitor',
+        });
+        if (detail) {
+          return {
+            success: true,
+            data: this.mapCardObjectToWarden(
+              {
+                name: detail.name,
+                chat_name: detail.chatName,
+                description: detail.descriptionHtml || detail.shortDescription,
+                personality: detail.personality,
+                scenario: detail.scenario,
+                first_mes: detail.firstMessage,
+                alternate_greetings: detail.alternateGreetings,
+                creator: detail.creatorName,
+                tags: (detail.tags || []).map((t: any) => (typeof t === 'string' ? t : t?.name || '')),
+                nsfw: detail.isNsfw,
+                avatarUrl: detail.avatarUrl,
+              },
+              detail.avatarUrl,
+              'generic_json'
+            ),
+          };
+        }
+      } catch { }
+    }
 
     try {
       const response = await fetch(val.normalizedUrl || url, {
@@ -617,17 +742,65 @@ export class CharacterImportService {
 
     let lorebook: ImportedCardData['lorebook'] | undefined;
     const rawBook = data.character_book || data.lorebook;
-    if (rawBook && Array.isArray(rawBook.entries)) {
+    const rawEntries = rawBook?.entries
+      ? Array.isArray(rawBook.entries)
+        ? rawBook.entries
+        : typeof rawBook.entries === 'object'
+          ? Object.values(rawBook.entries)
+          : []
+      : [];
+    if (rawBook && rawEntries.length > 0) {
+      const toKeys = (v: any): string[] =>
+        Array.isArray(v)
+          ? v.map(String).map((s: string) => s.trim()).filter(Boolean)
+          : typeof v === 'string'
+            ? v.split(',').map((s: string) => s.trim()).filter(Boolean)
+            : [];
       lorebook = {
         name: this.sanitizeText(rawBook.name || `${name} Lorebook`),
         description: this.sanitizeText(rawBook.description || `Embedded lore for ${name}`),
-        entries: rawBook.entries.map((e: any, idx: number) => ({
-          title: this.sanitizeText(e.comment || e.title || `Entry ${idx + 1}`),
-          keys: Array.isArray(e.keys) ? e.keys.map(String) : [],
-          content: this.sanitizeText(e.content || ''),
-          priority: typeof e.priority === 'number' ? e.priority : 10,
-          enabled: e.enabled !== false
-        }))
+        entries: rawEntries.map((e: any, idx: number) => {
+          const keys = toKeys(e.keys ?? e.key);
+          const secondaryKeys = toKeys(e.secondaryKeys ?? e.keysecondary ?? e.secondary_keys);
+          const posRaw = e.position;
+          const position: 'before_char' | 'after_char' | 'before_history' =
+            posRaw === 'before_char' || posRaw === 0
+              ? 'before_char'
+              : posRaw === 'before_history' || posRaw === 4
+                ? 'before_history'
+                : 'after_char';
+          const probability = typeof e.probability === 'number' ? e.probability : 100;
+          return {
+            title: this.sanitizeText(e.comment || e.title || `Entry ${idx + 1}`),
+            keys,
+            ...(secondaryKeys.length > 0 ? { secondaryKeys } : {}),
+            content: this.sanitizeText(e.content || ''),
+            priority: Number(e.priority ?? e.insertion_order ?? e.order ?? 10),
+            enabled: e.disable === true ? false : e.enabled !== false,
+            ...(e.constant ? { constant: true } : {}),
+            ...(e.selective && secondaryKeys.length > 0 ? { selective: true } : {}),
+            position,
+            ...(typeof e.depth === 'number' ? { depth: e.depth } : {}),
+            probability,
+            useProbability: Boolean(e.useProbability ?? (probability < 100)),
+            ...(typeof (e.caseSensitive ?? e.case_sensitive) === 'boolean'
+              ? { caseSensitive: Boolean(e.caseSensitive ?? e.case_sensitive) }
+              : {}),
+            ...(typeof (e.matchWholeWords ?? e.match_whole_words) === 'boolean'
+              ? { matchWholeWords: Boolean(e.matchWholeWords ?? e.match_whole_words) }
+              : {}),
+            ...(typeof e.sticky === 'number' ? { sticky: e.sticky } : {}),
+            ...(typeof e.cooldown === 'number' ? { cooldown: e.cooldown } : {}),
+            ...(typeof e.delay === 'number' ? { delay: e.delay } : {}),
+            ...(e.group ? { group: String(e.group) } : {}),
+            ...(typeof (e.groupWeight ?? e.group_weight) === 'number'
+              ? { groupWeight: Number(e.groupWeight ?? e.group_weight) }
+              : {}),
+            ...(typeof (e.ignoreBudget ?? e.ignore_budget) === 'boolean'
+              ? { ignoreBudget: Boolean(e.ignoreBudget ?? e.ignore_budget) }
+              : {}),
+          };
+        }),
       };
     }
 
@@ -659,6 +832,7 @@ export class CharacterImportService {
       shortDescription,
       personality,
       background,
+      scenario,
       systemPrompt,
       exampleDialogue,
       firstMessage,
@@ -681,8 +855,8 @@ export class CharacterImportService {
    */
   public static sanitizeText(input: string): string {
     if (!input) return '';
-    return (
-      input
+    const stripDangerous = (s: string) =>
+      s
         .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
         .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
         .replace(
@@ -690,26 +864,31 @@ export class CharacterImportService {
           ''
         )
         .replace(/<img\b[^>]*?\bsrc=["']([^"']+)["'][^>]*?>/gi, (fullTag, src) => {
+          const cleanSrc = String(src || '').trim();
+          if (!/^(?:https?:\/\/|data:image\/)/i.test(cleanSrc)) return '';
           const altMatch = fullTag.match(/\balt=["']([^"']*)["']/i);
           const alt = altMatch ? altMatch[1].trim() : '';
-          return `\n\n![${alt}](${src.trim()})\n\n`;
+          return `\n\n![${alt}](${cleanSrc})\n\n`;
         })
         .replace(/<br\s*\/?>/gi, '\n')
         .replace(/<\/(?:p|div|h[1-6]|li|blockquote|section|article)>/gi, '\n\n')
         .replace(/<hr\s*\/?>/gi, '\n---\n')
         .replace(/<(?:b|strong)\b[^>]*>([\s\S]*?)<\/(?:b|strong)>/gi, '**$1**')
         .replace(/<(?:i|em)\b[^>]*>([\s\S]*?)<\/(?:i|em)>/gi, '*$1*')
-        .replace(/<(?!\/?(?:user|char)\b)[a-zA-Z\/][^>]*>/g, '')
-        .replace(/&nbsp;/gi, ' ')
-        .replace(/&amp;/gi, '&')
-        .replace(/&quot;/gi, '"')
-        .replace(/&#39;|&apos;/gi, "'")
-        .replace(/&lt;/gi, '<')
-        .replace(/&gt;/gi, '>')
-        .replace(/\n{3,}/g, '\n\n')
-        .replace(/\0/g, '')
-        .trim()
-    );
+        .replace(/<(?!\/?(?:user|char)\b)[a-zA-Z\/][^>]*>/g, '');
+
+    const decoded = stripDangerous(input)
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>');
+
+    return stripDangerous(decoded)
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/\0/g, '')
+      .trim();
   }
 
   /**
@@ -743,7 +922,7 @@ export class CharacterImportService {
 
     const dataView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
-    while (offset < bytes.length - 8) {
+    while (offset + 8 <= bytes.length) {
       const length = dataView.getUint32(offset, false);
       offset += 4;
 
@@ -751,11 +930,12 @@ export class CharacterImportService {
       const chunkName = String.fromCharCode(...chunkTypeBytes);
       offset += 4;
 
+      if (length > bytes.length - offset) break;
       const chunkData = bytes.slice(offset, offset + length);
       offset += length;
 
       // Skip 4-byte CRC
-      offset += 4;
+      if (offset + 4 <= bytes.length) offset += 4;
 
       chunks.push({ name: chunkName, data: chunkData });
 
@@ -763,6 +943,23 @@ export class CharacterImportService {
     }
 
     return chunks;
+  }
+
+  private static uint8ArrayToBase64(bytes: Uint8Array): string {
+    const chunkSize = 8192;
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+      binary += String.fromCharCode(...slice);
+    }
+    if (typeof btoa === 'function') {
+      return btoa(binary);
+    }
+    const words: number[] = [];
+    for (let i = 0; i < bytes.length; i++) {
+      words[i >>> 2] |= (bytes[i] & 0xff) << (24 - (i % 4) * 8);
+    }
+    return CryptoJS.enc.Base64.stringify(CryptoJS.lib.WordArray.create(words, bytes.length));
   }
 
   private static decodeAscii(bytes: Uint8Array): string {

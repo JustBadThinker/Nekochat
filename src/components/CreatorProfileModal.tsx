@@ -711,6 +711,8 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
                             onSelect={c => onSelectCharacter(c)}
                             onStartChat={c => onStartChat(c)}
                             onImport={onImport}
+                            isLiked={favoriteIds.includes(char.id)}
+                            onToggleLike={c => handleToggleFavorite(c)}
                             isBookmarked={favoriteIds.includes(char.id)}
                             onToggleBookmark={() => handleToggleFavorite(char)}
                             isFollowingCreator={isFollowing}

@@ -122,11 +122,13 @@ export const AnimatedTabTransition: React.FC<AnimatedTabTransitionProps> = ({
   transitionKey,
   children,
   style,
-  slideOffset = 8,
+  slideOffset,
 }) => {
   const { skin } = useTheme();
   const anim = useRef(new Animated.Value(1)).current;
   const isFirstMount = useRef(true);
+  const effectiveOffset = slideOffset ?? skin.animation.enterTranslateY ?? 8;
+  const enterScale = skin.animation.enterScaleFrom ?? 1;
 
   useEffect(() => {
     if (isFirstMount.current) {
@@ -149,7 +151,13 @@ export const AnimatedTabTransition: React.FC<AnimatedTabTransitionProps> = ({
             {
               translateY: anim.interpolate({
                 inputRange: [0, 1],
-                outputRange: [slideOffset, 0],
+                outputRange: [effectiveOffset, 0],
+              }),
+            },
+            {
+              scale: anim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [enterScale, 1],
               }),
             },
           ],
@@ -171,9 +179,11 @@ interface AnimatedEnterRowProps {
  * Runs a lightweight mount entrance animation for dynamic accordion/list items.
  */
 export const AnimatedEnterRow: React.FC<AnimatedEnterRowProps> = React.memo(
-  function AnimatedEnterRow({ children, style, slideOffset = 8 }) {
+  function AnimatedEnterRow({ children, style, slideOffset }) {
     const { skin } = useTheme();
     const enterAnim = useRef(new Animated.Value(0)).current;
+    const effectiveOffset = slideOffset ?? skin.animation.enterTranslateY ?? 8;
+    const enterScale = skin.animation.enterScaleFrom ?? 1;
 
     useEffect(() => {
       runEnterAnimation(enterAnim, skin.animation);
@@ -189,7 +199,13 @@ export const AnimatedEnterRow: React.FC<AnimatedEnterRowProps> = React.memo(
               {
                 translateY: enterAnim.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [slideOffset, 0],
+                  outputRange: [effectiveOffset, 0],
+                }),
+              },
+              {
+                scale: enterAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [enterScale, 1],
                 }),
               },
             ],

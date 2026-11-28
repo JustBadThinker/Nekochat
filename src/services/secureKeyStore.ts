@@ -39,13 +39,15 @@ export function getImageKeyStoreName(providerId: string): string {
 export async function stripAndPersistProviderSecrets(
   providers: ProviderConfig[],
   driver: SecureStoreDriver,
-  activeKeyId = 'active_provider'
+  activeKeyId = 'active_provider',
+  options?: { deleteEmptySecrets?: boolean }
 ): Promise<{ sanitized: ProviderConfig[]; migratedCount: number; allVerified: boolean }> {
   const available = await driver.isAvailable().catch(() => false);
   if (!available) {
     return { sanitized: providers, migratedCount: 0, allVerified: false };
   }
 
+  const deleteEmptySecrets = Boolean(options?.deleteEmptySecrets);
   let migratedCount = 0;
   let allVerified = true;
   const sanitized: ProviderConfig[] = [];
@@ -68,6 +70,9 @@ export async function stripAndPersistProviderSecrets(
       } catch {
         allVerified = false;
       }
+    } else if (deleteEmptySecrets) {
+      copy.apiKey = '';
+      await driver.deleteItemAsync(getApiKeyStoreName(pid)).catch(() => {});
     }
 
     if (copy.imageApiKey && copy.imageApiKey.trim()) {
@@ -84,6 +89,9 @@ export async function stripAndPersistProviderSecrets(
       } catch {
         allVerified = false;
       }
+    } else if (deleteEmptySecrets) {
+      copy.imageApiKey = '';
+      await driver.deleteItemAsync(getImageKeyStoreName(pid)).catch(() => {});
     }
 
     sanitized.push(copy);

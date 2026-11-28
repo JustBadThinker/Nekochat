@@ -72,6 +72,13 @@ class CommunityCatalogService {
       return this.proxyUrl;
     }
     if (typeof window !== 'undefined' && window.location?.hostname) {
+      if (
+        window.location.protocol === 'https:' &&
+        window.location.hostname !== 'localhost' &&
+        window.location.hostname !== '127.0.0.1'
+      ) {
+        return window.location.origin;
+      }
       return `http://${window.location.hostname}:3001`;
     }
     return 'http://localhost:3001';
@@ -93,8 +100,9 @@ class CommunityCatalogService {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Origin: 'https://datacat.run',
-            Referer: 'https://datacat.run/'
+            ...(Platform.OS !== 'web'
+              ? { Origin: 'https://datacat.run', Referer: 'https://datacat.run/' }
+              : {}),
           },
           body: JSON.stringify({ deviceToken })
         });
@@ -129,10 +137,8 @@ class CommunityCatalogService {
     const limit = params.limit || 12;
     const offset = params.offset || 0;
 
-    const isSortedWindow = params.sort === 'popular' || params.sort === 'trending';
-    const fetchLimit = isSortedWindow ? Math.min(48, Math.max(limit * 2, 24)) : limit;
-    const pageIndex = Math.floor(offset / limit);
-    const realOffset = isSortedWindow ? pageIndex * fetchLimit : offset;
+    const fetchLimit = params.sfwOnly ? Math.min(36, Math.max(limit * 2, 24)) : limit;
+    const realOffset = offset;
 
     const query = new URLSearchParams({
       limit: String(fetchLimit),
@@ -151,8 +157,9 @@ class CommunityCatalogService {
         signal: controller.signal,
         headers: {
           'X-Session-Token': sessionToken,
-          Origin: 'https://datacat.run',
-          Referer: 'https://datacat.run/'
+          ...(Platform.OS !== 'web'
+            ? { Origin: 'https://datacat.run', Referer: 'https://datacat.run/' }
+            : {}),
         }
       });
     } finally {
@@ -236,7 +243,7 @@ class CommunityCatalogService {
     return {
       characters: sliced,
       totalCount: Number(data.totalCount || data.count || 214500),
-      hasMore: characters.length >= limit
+      hasMore: rawList.length >= fetchLimit || characters.length > limit
     };
   }
 
@@ -249,8 +256,9 @@ class CommunityCatalogService {
       const res = await fetch(`https://datacat.run/api/characters/${encodeURIComponent(id)}`, {
         headers: {
           'X-Session-Token': sessionToken,
-          Origin: 'https://datacat.run',
-          Referer: 'https://datacat.run/'
+          ...(Platform.OS !== 'web'
+            ? { Origin: 'https://datacat.run', Referer: 'https://datacat.run/' }
+            : {}),
         }
       });
       if (!res.ok) return null;
@@ -364,8 +372,14 @@ class CommunityCatalogService {
     if (params.search?.trim()) {
       q.set('search', params.search.trim());
     }
-    if (params.tag && params.tag !== 'all' && params.tag !== 'All') {
-      q.set('topics', params.tag.toLowerCase());
+    if (params.tag) {
+      const cleanTopics = params.tag
+        .split(',')
+        .map(t => t.trim().toLowerCase())
+        .filter(t => t && t !== 'all' && t !== 'any');
+      if (cleanTopics.length > 0) {
+        q.set('topics', cleanTopics.join(','));
+      }
     }
 
     const url = `https://api.chub.ai/search?${q.toString()}`;
@@ -412,7 +426,11 @@ class CommunityCatalogService {
           creatorId: node?.creatorId ? String(node.creatorId) : undefined,
           avatarUrl,
           shortDescription: rawDesc.slice(0, 240) || 'Chub AI companion ready to roleplay.',
-          isNsfw: Boolean(node?.nsfw_image || (node?.topics || []).includes('NSFW')),
+          isNsfw: Boolean(
+            node?.nsfw_image ||
+            node?.nsfw ||
+            (node?.topics || []).some((t: any) => String(t).toLowerCase() === 'nsfw')
+          ),
           totalTokens: Number(node?.nTokens) || 0,
           chatCount: Number(node?.starCount || node?.nChats || 0),
           messageCount: Number(node?.nMessages || 0),
@@ -436,10 +454,12 @@ class CommunityCatalogService {
         };
       });
 
+      const filteredCharacters = params.sfwOnly ? characters.filter(c => !c.isNsfw) : characters;
+
       return {
-        characters,
-        totalCount: Number(json?.data?.count) || characters.length,
-        hasMore: characters.length >= limit,
+        characters: filteredCharacters,
+        totalCount: Number(json?.data?.count) || filteredCharacters.length,
+        hasMore: nodes.length >= limit,
       };
     } catch (err: any) {
       console.warn('[CommunityCatalogService] Chub.ai fetch failed:', err);
@@ -547,7 +567,7 @@ class CommunityCatalogService {
         characters: [],
         totalCount: 0,
         hasMore: false,
-        error: `Datacat Proxy Offline (Port 3001). Jalankan 'npm run proxy' di terminal untuk memuat katalog live JanitorAI.`,
+        error: 'Datacat catalog proxy is offline (port 3001). Run "npm run proxy" or switch to Chub.ai.',
       };
     }
   }
@@ -593,7 +613,11 @@ class CommunityCatalogService {
             creatorId: node.creatorId ? String(node.creatorId) : undefined,
             avatarUrl,
             shortDescription: rawDesc.slice(0, 240) || 'Chub AI companion.',
-            isNsfw: Boolean(node.nsfw_image || (node.topics || []).includes('NSFW')),
+            isNsfw: Boolean(
+              node.nsfw_image ||
+              node.nsfw ||
+              (node.topics || []).some((t: any) => String(t).toLowerCase() === 'nsfw')
+            ),
             totalTokens: Number(node.nTokens) || 0,
             chatCount: Number(node.starCount || node.nChats || 0),
             messageCount: Number(node.nMessages || 0),

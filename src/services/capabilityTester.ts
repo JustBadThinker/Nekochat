@@ -9,13 +9,12 @@ import { normalizeEndpointIdentity } from './promptBudget';
 import {
   CAPABILITY_CATEGORIES,
   QUICK_TEST_CATEGORY_IDS,
-  CapabilityMatrixData,
-  CapabilityStatus,
   classifyTestOutcome,
   createEmptyMatrixData,
   recordCapabilityResult,
   stripThinkingForPreview,
 } from './capabilityMatrix';
+import type { CapabilityMatrixData, CapabilityStatus } from './capabilityMatrix';
 
 const STORAGE_KEY_MATRIX = '@nekochat:capability_matrix_v1';
 
@@ -136,6 +135,12 @@ export type TransportProbeFn = (
   prompt: string
 ) => Promise<{ httpStatus?: number; errorMessage?: string; responseText?: string; timedOut?: boolean; networkError?: boolean }>;
 
+export async function clearCapabilityMatrix(): Promise<CapabilityMatrixData> {
+  const empty = createEmptyMatrixData();
+  await saveCapabilityMatrix(empty);
+  return empty;
+}
+
 export async function runCapabilityTests(params: {
   config: ProviderConfig;
   profile: 'quick' | 'full' | 'single';
@@ -143,7 +148,9 @@ export async function runCapabilityTests(params: {
   consentGranted: boolean;
   transport: TransportProbeFn;
   existingData?: CapabilityMatrixData;
+  signal?: AbortSignal;
   onProgress?: (done: number, total: number, categoryLabel: string) => void;
+  onRecordSaved?: (matrix: CapabilityMatrixData) => void;
 }): Promise<CapabilityMatrixData> {
   if (!params.consentGranted) {
     throw new Error('Explicit user consent is required before sending compatibility test prompts.');
@@ -162,6 +169,9 @@ export async function runCapabilityTests(params: {
   const modelId = params.config.model || params.config.defaultModel || 'unknown-model';
 
   for (let i = 0; i < targetIds.length; i++) {
+    if (params.signal?.aborted) {
+      break;
+    }
     const catId = targetIds[i];
     const cat = CAPABILITY_CATEGORIES.find(c => c.id === catId);
     const probe = CONTROLLED_PROMPTS[catId] || {
@@ -176,6 +186,10 @@ export async function runCapabilityTests(params: {
       errorMessage: String(err?.message || err || 'Network failure'),
       responseText: undefined as string | undefined,
     }));
+
+    if (params.signal?.aborted) {
+      break;
+    }
 
     const classified = classifyTestOutcome(rawOutcome);
     const snippet = stripThinkingForPreview(rawOutcome.responseText).slice(0, 110);
@@ -203,9 +217,11 @@ export async function runCapabilityTests(params: {
       notes: noteText,
       promptId: probe.promptId,
     });
+    await saveCapabilityMatrix(matrix);
+    params.onRecordSaved?.(matrix);
   }
 
-  params.onProgress?.(targetIds.length, targetIds.length, 'Complete');
+  params.onProgress?.(targetIds.length, targetIds.length, params.signal?.aborted ? 'Cancelled' : 'Complete');
   await saveCapabilityMatrix(matrix);
   return matrix;
 }

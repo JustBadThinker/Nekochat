@@ -187,6 +187,21 @@ export function getThemePalette(themeId?: string): ThemePalette {
  * Applies the selected theme across design tokens AND (on Web) re-colors
  * compiled React Native Web atomic stylesheet classes & SVG strokes in real-time.
  */
+export function normalizeImportantCssRule(ruleText: string): string {
+  const braceOpen = ruleText.indexOf('{');
+  const braceClose = ruleText.lastIndexOf('}');
+  if (braceOpen < 0 || braceClose <= braceOpen) return ruleText;
+  const selector = ruleText.slice(0, braceOpen + 1);
+  const declsRaw = ruleText.slice(braceOpen + 1, braceClose);
+  const normalizedDecls = declsRaw
+    .split(';')
+    .map(part => part.trim())
+    .filter(Boolean)
+    .map(decl => (/!important$/i.test(decl) ? decl : `${decl} !important`))
+    .join('; ');
+  return normalizedDecls ? `${selector} ${normalizedDecls}; }` : `${selector} }`;
+}
+
 export function applyThemePalette(
   themeId?: string,
   customPalette?: ThemePalette | null
@@ -229,14 +244,12 @@ export function applyThemePalette(
               text.toLowerCase().includes('#d4ff00') ||
               text.toLowerCase().includes('#ccff00')
             ) {
-              const replaced = text
+              const replacedRaw = text
                 .replace(/212,\s*255,\s*0/g, palette.accentRgb)
                 .replace(/204,\s*255,\s*0/g, palette.accentRgb)
                 .replace(/#d4ff00/gi, palette.accent)
-                .replace(/#ccff00/gi, palette.accent)
-                .replace(/;\s*\}/g, ' !important; }')
-                .replace(/([^!])\s*\}/g, '$1 !important; }');
-              dynamicRules.push(replaced);
+                .replace(/#ccff00/gi, palette.accent);
+              dynamicRules.push(normalizeImportantCssRule(replacedRaw));
             }
           }
         }
@@ -271,4 +284,81 @@ export function applyThemePalette(
   }
 
   return palette;
+}
+
+/**
+ * Extracts alpha opacity (`0..1`) from a CSS color string (`rgba(...)`,
+ * space-separated `rgb(... / a)`, `#RGBA`, or `#RRGGBBAA`).
+ * Opaque `#RGB`, `#RRGGBB`, `rgb(...)`, or unrecognized values return `1`.
+ */
+export function parseCssColorAlpha(color?: string | null): number {
+  if (typeof color !== 'string') return 1;
+  const trimmed = color.trim();
+  if (!trimmed) return 1;
+
+  const rgbaMatch = trimmed.match(
+    /^rgba?\(\s*\d+(?:\.\d+)?\s*,\s*\d+(?:\.\d+)?\s*,\s*\d+(?:\.\d+)?\s*,\s*([+-]?(?:\d+\.?\d*|\.\d+))\s*\)$/i
+  );
+  if (rgbaMatch) {
+    const a = Number(rgbaMatch[1]);
+    return Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 1;
+  }
+
+  const slashMatch = trimmed.match(
+    /^rgba?\([^/]+\/\s*([+-]?(?:\d+\.?\d*|\.\d+))(%?)\s*\)$/i
+  );
+  if (slashMatch) {
+    const raw = Number(slashMatch[1]);
+    if (!Number.isFinite(raw)) return 1;
+    const a = slashMatch[2] === '%' ? raw / 100 : raw;
+    return Math.max(0, Math.min(1, a));
+  }
+
+  if (trimmed.startsWith('#')) {
+    const hex = trimmed.slice(1);
+    if (/^[0-9a-f]{4}$/i.test(hex)) {
+      return parseInt(hex[3] + hex[3], 16) / 255;
+    }
+    if (/^[0-9a-f]{8}$/i.test(hex)) {
+      return parseInt(hex.slice(6, 8), 16) / 255;
+    }
+  }
+
+  return 1;
+}
+
+/**
+ * Ensures a CSS color has at least `minAlpha` opacity (used as an Android
+ * legibility fallback when a sheet uses a translucent glass surface without
+ * native backdrop blur). Leaves already-opaque colors untouched.
+ */
+export function boostColorOpacity(color: string, minAlpha = 0.92): string {
+  const currentAlpha = parseCssColorAlpha(color);
+  if (currentAlpha >= minAlpha) return color;
+  const trimmed = String(color || '').trim();
+
+  const rgbaMatch = trimmed.match(
+    /^rgba?\(\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)/i
+  );
+  if (rgbaMatch) {
+    return `rgba(${Math.round(Number(rgbaMatch[1]))}, ${Math.round(Number(rgbaMatch[2]))}, ${Math.round(Number(rgbaMatch[3]))}, ${minAlpha})`;
+  }
+
+  if (trimmed.startsWith('#')) {
+    const hex = trimmed.slice(1);
+    if (/^[0-9a-f]{4}$/i.test(hex)) {
+      const r = parseInt(hex[0] + hex[0], 16);
+      const g = parseInt(hex[1] + hex[1], 16);
+      const b = parseInt(hex[2] + hex[2], 16);
+      return `rgba(${r}, ${g}, ${b}, ${minAlpha})`;
+    }
+    if (/^[0-9a-f]{8}$/i.test(hex)) {
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${minAlpha})`;
+    }
+  }
+
+  return color;
 }

@@ -14,6 +14,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { migrateLegacyProviderConfig } from './promptBudget';
 import { getSqliteConversationRepository, SqliteConversationRepository } from './sqliteDatabase';
+import { remapConversationForImport } from './vaultCrypto';
 import {
   getDefaultSecureStoreDriver,
   hydrateProviderSecrets,
@@ -24,7 +25,8 @@ import {
   hydratePasscodeFromSettings,
   preparePasscodeSettingsForSave,
 } from './passcodeService';
-import {
+import type { LorebookRuntimeState } from './lorebookService';
+import type {
   Character,
   ChatMessage,
   Conversation,
@@ -87,6 +89,7 @@ const KEYS = {
   FOLLOWED_CREATORS: '@nekochat:followed_creators',
   COMMUNITY_FAVORITES: '@nekochat:community_favorites',
   DYNAMIC_CAST: '@nekochat:dynamic_cast_',
+  LOREBOOK_RUNTIME: '@nekochat:lorebook_runtime_',
 };
 
 const MAX_PERSISTED_BACKEND_PROMPT_CHARS = 8000;
@@ -146,13 +149,13 @@ const DEFAULT_SETTINGS: AppSettings = {
     thoughts: '#38BDF8',
     emphasis: '#CCFF00',
   },
-  showTokenCounter: true,
   currency: 'IDR',
   language: 'en-US',
   uiLanguage: 'en',
   autoLanguagePrompt: false,
   languageCustomPrompt: '',
   hasCompletedOnboarding: false,
+  ageConfirmed: false,
   passcodeEnabled: false,
   passcodePin: '',
   passcodeHash: '',
@@ -312,7 +315,7 @@ export const storageService = {
         return false;
       });
       if (keysToRemove.length > 0) {
-        await AsyncStorage.multiRemove(keysToRemove).catch(() => {});
+        await AsyncStorage.multiRemove(keysToRemove).catch(() => { });
       }
       if (!Array.isArray(incomingConversations) && convList.length > 0) {
         const hasPersistedPrompts = convList.some(
@@ -320,10 +323,10 @@ export const storageService = {
         );
         if (hasPersistedPrompts) {
           const compact = sanitizeConversationsForStorage(convList, { stripAllBackendPrompts: true });
-          await AsyncStorage.setItem(KEYS.CONVERSATIONS, JSON.stringify(compact)).catch(() => {});
+          await AsyncStorage.setItem(KEYS.CONVERSATIONS, JSON.stringify(compact)).catch(() => { });
         }
       }
-    } catch {}
+    } catch { }
   },
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -342,7 +345,7 @@ export const storageService = {
           !c.id.startsWith('ren-') &&
           !c.id.startsWith('lunaria-') &&
           !c.id.startsWith('haru-') &&
-          !c.avatar.includes('images.unsplash.com')
+          !(c.avatar || '').includes('images.unsplash.com')
       );
       if (cleaned.length !== list.length) {
         await this.saveCharacters(cleaned);
@@ -385,14 +388,38 @@ export const storageService = {
   },
 
   async deleteCharacter(characterId: string): Promise<void> {
-    const list = await this.getCharacters();
+    const [list, userList, favs, convs] = await Promise.all([
+      this.getCharacters(),
+      this.getUserCharacters(),
+      this.getCommunityFavorites().catch(() => []),
+      this.getConversations(),
+    ]);
     await this.saveCharacters(list.filter(c => c.id !== characterId));
+    if (userList.some(c => c.id === characterId)) {
+      await AsyncStorage.setItem(
+        KEYS.USER_CHARACTERS,
+        JSON.stringify(userList.filter(c => c.id !== characterId))
+      ).catch(() => { });
+    }
+    if (favs.some(f => f.id === characterId)) {
+      await AsyncStorage.setItem(
+        KEYS.COMMUNITY_FAVORITES,
+        JSON.stringify(favs.filter(f => f.id !== characterId))
+      ).catch(() => { });
+    }
+    const castKeysToRemove = convs
+      .filter(c => c.characterId === characterId)
+      .map(c => `${KEYS.DYNAMIC_CAST}${c.id}:${characterId}`);
+    await AsyncStorage.multiRemove([
+      `${KEYS.MESSAGES}:${characterId}`,
+      ...castKeysToRemove,
+    ]).catch(() => { });
+
     const repo = await ensureSqliteRepo();
     if (repo) {
       await repo.deleteConversationsForCharacter(characterId);
       return;
     }
-    const convs = await this.getConversations();
     await this.saveConversations(convs.filter(c => c.characterId !== characterId));
   },
 
@@ -512,8 +539,8 @@ export const storageService = {
   },
 
   /**
-   * Native SQLite-only atomic conversation branching.
-   * Returns `null` on Web (AsyncStorage lacks atomic multi-key transactions).
+   * Atomic conversation branching up to `branchMessageId` (inclusive).
+   * Uses SQLite transactions on native platforms and pure-JS slicing on Web.
    */
   async branchConversation(params: {
     sourceConversationId: string;
@@ -528,8 +555,55 @@ export const storageService = {
     excludedMemoriesCount: number;
   } | null> {
     const repo = await ensureSqliteRepo();
-    if (!repo) return null;
-    return await repo.branchConversationAtMessage(params);
+    if (repo) {
+      return await repo.branchConversationAtMessage(params);
+    }
+
+    // Pure-JS Web / AsyncStorage fallback
+    const list = await this.getConversations();
+    const source = list.find(c => c.id === params.sourceConversationId);
+    if (!source || !Array.isArray(source.messages)) return null;
+
+    const branchIdx = source.messages.findIndex(m => m.id === params.branchMessageId);
+    if (branchIdx < 0) return null;
+
+    const nowIso = new Date().toISOString();
+    const newConvId = `conv_branch_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const slicedMessages = source.messages.slice(0, branchIdx + 1).map(m => ({
+      ...m,
+      conversationId: newConvId,
+    }));
+
+    const newConv: Conversation = {
+      ...source,
+      id: newConvId,
+      characterId: params.characterId || source.characterId,
+      personaId: source.personaId,
+      parentConversationId: source.id,
+      branchedFromMessageId: params.branchMessageId,
+      title: params.title || `Branch: ${source.title || 'Chat'}`,
+      messages: slicedMessages,
+      messageCount: slicedMessages.length,
+      isArchived: false,
+      isPinned: false,
+      summary: undefined,
+      keyMemories: undefined,
+      lastSummaryAt: undefined,
+      memoryCheckpoint: undefined,
+      cumulativeUsage: undefined,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    const updatedList = [newConv, ...list];
+    await this.saveConversations(updatedList);
+    return {
+      conversation: newConv,
+      branchTurnIndex: branchIdx,
+      sourceMessageCount: source.messages.length,
+      copiedMemoriesCount: 0,
+      excludedMemoriesCount: 0,
+    };
   },
 
   async appendMessageToConversation(conversationId: string, message: ChatMessage): Promise<void> {
@@ -561,7 +635,7 @@ export const storageService = {
     await this.saveConversations(list);
 
     // Clean up any legacy duplicate message key for this character
-    AsyncStorage.removeItem(`${KEYS.MESSAGES}:${conv.characterId}`).catch(() => {});
+    AsyncStorage.removeItem(`${KEYS.MESSAGES}:${conv.characterId}`).catch(() => { });
 
     // Update character's lastActive and totalChats
     const chars = await this.getCharacters();
@@ -609,7 +683,7 @@ export const storageService = {
   },
 
   async deleteConversation(conversationId: string): Promise<void> {
-    await AsyncStorage.removeItem(`${KEYS.DYNAMIC_CAST}${conversationId}`).catch(() => {});
+    await AsyncStorage.removeItem(`${KEYS.DYNAMIC_CAST}${conversationId}`).catch(() => { });
     const repo = await ensureSqliteRepo();
     if (repo) {
       await repo.deleteConversation(conversationId);
@@ -727,6 +801,11 @@ export const storageService = {
     const conv = list.find(c => c.id === conversationId);
     if (!conv) return false;
     conv.isPinned = !conv.isPinned;
+    const repo = await ensureSqliteRepo();
+    if (repo) {
+      await repo.setConversationPinFlag(conversationId, conv.isPinned);
+      return !!conv.isPinned;
+    }
     await this.saveConversations(list);
     return !!conv.isPinned;
   },
@@ -736,6 +815,11 @@ export const storageService = {
     const conv = list.find(c => c.id === conversationId);
     if (!conv) return false;
     conv.isArchived = !conv.isArchived;
+    const repo = await ensureSqliteRepo();
+    if (repo) {
+      await repo.setConversationArchiveFlag(conversationId, conv.isArchived);
+      return !!conv.isArchived;
+    }
     await this.saveConversations(list);
     return !!conv.isArchived;
   },
@@ -745,32 +829,35 @@ export const storageService = {
   // ═══════════════════════════════════════════════════════════════════════
   async getMessages(characterId: string): Promise<ChatMessage[]> {
     try {
-      const data = await AsyncStorage.getItem(`${KEYS.MESSAGES}:${characterId}`);
-      if (data) return JSON.parse(data);
-
-      // Check if a Conversation exists for this character
+      // Canonical Conversation / SQLite history takes priority over legacy per-character cache
       const convs = await this.getConversationsForCharacter(characterId);
       if (convs.length > 0 && convs[0].messages) {
         return convs[0].messages;
       }
+
+      const data = await AsyncStorage.getItem(`${KEYS.MESSAGES}:${characterId}`);
+      if (data) return JSON.parse(data);
       return [];
     } catch {
       return [];
     }
   },
 
-  async saveMessages(characterId: string, messages: ChatMessage[]): Promise<void> {
+  async saveMessages(characterId: string, messages: ChatMessage[], conversationId?: string): Promise<void> {
     const sanitized = sanitizeMessagesForStorage(messages);
 
-    // Mirror to active conversation if exists
-    const allConvs = await this.getConversations();
-    const convIndex = allConvs.findIndex(c => c.characterId === characterId);
-    if (convIndex >= 0) {
-      allConvs[convIndex].messages = sanitized;
-      allConvs[convIndex].messageCount = sanitized.length;
-      allConvs[convIndex].updatedAt = new Date().toISOString();
-      await this.saveConversations(allConvs);
-      AsyncStorage.removeItem(`${KEYS.MESSAGES}:${characterId}`).catch(() => {});
+    // Update only the target conversation (never rewrite all conversations)
+    const target = conversationId
+      ? await this.getConversation(conversationId)
+      : (await this.getConversationsForCharacter(characterId))[0] || null;
+    if (target) {
+      await this.updateConversation({
+        ...target,
+        messages: sanitized,
+        messageCount: sanitized.length,
+        updatedAt: new Date().toISOString(),
+      });
+      AsyncStorage.removeItem(`${KEYS.MESSAGES}:${characterId}`).catch(() => { });
     } else {
       try {
         await AsyncStorage.setItem(`${KEYS.MESSAGES}:${characterId}`, JSON.stringify(sanitized));
@@ -791,7 +878,11 @@ export const storageService = {
     }
   },
 
-  async appendMessage(characterId: string, message: ChatMessage): Promise<void> {
+  async appendMessage(characterId: string, message: ChatMessage, conversationId?: string): Promise<void> {
+    if (conversationId) {
+      await this.appendMessageToConversation(conversationId, message);
+      return;
+    }
     const messages = await this.getMessages(characterId);
     messages.push(message);
     await this.saveMessages(characterId, messages);
@@ -831,6 +922,27 @@ export const storageService = {
     const list = await this.getLorebooks();
     const filtered = list.filter(l => l.id !== lorebookId);
     await this.saveLorebooks(filtered);
+  },
+
+  async getLorebookRuntimeState(conversationId: string): Promise<LorebookRuntimeState> {
+    if (!conversationId) return {};
+    try {
+      const raw = await AsyncStorage.getItem(`${KEYS.LOREBOOK_RUNTIME}${conversationId}`);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  },
+
+  async saveLorebookRuntimeState(conversationId: string, state: LorebookRuntimeState): Promise<void> {
+    if (!conversationId) return;
+    try {
+      await AsyncStorage.setItem(`${KEYS.LOREBOOK_RUNTIME}${conversationId}`, JSON.stringify(state || {}));
+    } catch {
+      // Non-fatal persistence failure for transient cooldown/sticky counters
+    }
   },
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -967,12 +1079,14 @@ export const storageService = {
   },
 
   async toggleFollowCreator(creator: string): Promise<boolean> {
-    const cleanHandle = creator.replace(/^@/, '').trim();
+    const cleanHandle = creator.replace(/^@+/, '').trim();
+    const norm = cleanHandle.toLowerCase();
+    if (!norm) return false;
     const list = await this.getFollowedCreators();
-    const exists = list.includes(cleanHandle);
+    const exists = list.some(c => c.replace(/^@+/, '').trim().toLowerCase() === norm);
     let updated: string[];
     if (exists) {
-      updated = list.filter(c => c !== cleanHandle);
+      updated = list.filter(c => c.replace(/^@+/, '').trim().toLowerCase() !== norm);
     } else {
       updated = [...list, cleanHandle];
     }
@@ -981,9 +1095,10 @@ export const storageService = {
   },
 
   async isFollowingCreator(creator: string): Promise<boolean> {
-    const cleanHandle = creator.replace(/^@/, '').trim();
+    const norm = creator.replace(/^@+/, '').trim().toLowerCase();
+    if (!norm) return false;
     const list = await this.getFollowedCreators();
-    return list.includes(cleanHandle);
+    return list.some(c => c.replace(/^@+/, '').trim().toLowerCase() === norm);
   },
 
   async getCommunityFavorites(): Promise<Character[]> {
@@ -1064,7 +1179,7 @@ export const storageService = {
         driver
       );
       if (needsPersist) {
-        await AsyncStorage.setItem(KEYS.APP_SETTINGS, JSON.stringify(asyncStorageCopy)).catch(() => {});
+        await AsyncStorage.setItem(KEYS.APP_SETTINGS, JSON.stringify(asyncStorageCopy)).catch(() => { });
       }
       return hydrated;
     } catch {
@@ -1110,14 +1225,16 @@ export const storageService = {
         parsed = hydrated;
       }
 
-      // Also inspect the multi-provider list so a saved Custom Endpoint / OpenRouter / OpenAI key is never missed
+      // Also inspect the multi-provider list only when active config has no explicit endpoint/key
       const list = await this.getProviders();
+      if (parsed) {
+        if (parsed.apiKey || parsed.baseUrl || parsed.customEndpoint || parsed.provider === 'custom') {
+          return parsed;
+        }
+      }
       if (list.length > 0) {
         const defaultWithKey =
           list.find(p => p.isDefault && p.apiKey) || list.find(p => p.apiKey) || list.find(p => p.isDefault);
-        if (parsed && parsed.apiKey) {
-          return parsed;
-        }
         if (defaultWithKey) {
           return { ...DEFAULT_PROVIDER_CONFIG, ...(parsed || {}), ...defaultWithKey };
         }
@@ -1135,7 +1252,8 @@ export const storageService = {
     const { sanitized } = await stripAndPersistProviderSecrets(
       [updated],
       driver,
-      updated.id || 'active_provider'
+      updated.id || 'active_provider',
+      { deleteEmptySecrets: true }
     );
     await AsyncStorage.setItem(KEYS.PROVIDER_CONFIG, JSON.stringify(sanitized[0]));
     return updated;
@@ -1172,7 +1290,9 @@ export const storageService = {
 
   async saveProviders(providers: ProviderConfig[]): Promise<void> {
     const driver = await getDefaultSecureStoreDriver();
-    const { sanitized } = await stripAndPersistProviderSecrets(providers, driver);
+    const { sanitized } = await stripAndPersistProviderSecrets(providers, driver, 'active_provider', {
+      deleteEmptySecrets: true,
+    });
     await AsyncStorage.setItem(KEYS.PROVIDERS, JSON.stringify(sanitized));
   },
 
@@ -1221,23 +1341,46 @@ export const storageService = {
   },
 
   async exportVaultData(): Promise<string> {
-    const characters = await this.getCharacters();
-    const personas = await this.getPersonas();
-    const conversations = await this.getConversations();
-    const rules = await this.getBotRulePresets();
-    const lorebooks = await this.getLorebooks();
-    const globalBackground = await this.getGlobalChatBackground();
+    const [
+      characters,
+      userCharacters,
+      personas,
+      conversations,
+      rules,
+      lorebooks,
+      globalBackground,
+      followedCreators,
+      communityFavorites,
+      rawSettings,
+    ] = await Promise.all([
+      this.getCharacters(),
+      this.getUserCharacters(),
+      this.getPersonas(),
+      this.getConversations(),
+      this.getBotRulePresets(),
+      this.getLorebooks(),
+      this.getGlobalChatBackground(),
+      this.getFollowedCreators(),
+      this.getCommunityFavorites(),
+      this.getSettings(),
+    ]);
+
+    const { passcodeHash: _h, passcodeSalt: _s, ...sanitizedSettings } = (rawSettings || {}) as unknown as Record<string, any>;
 
     const payload = {
       app: 'NekoChat',
       version: 1,
       exportedAt: new Date().toISOString(),
       characters,
+      userCharacters,
       personas,
       conversations,
       botRulePresets: rules.filter(r => !r.isBuiltin),
       lorebooks,
-      globalBackground
+      globalBackground,
+      followedCreators,
+      communityFavorites,
+      appSettings: sanitizedSettings,
     };
     return JSON.stringify(payload, null, 2);
   },
@@ -1254,6 +1397,11 @@ export const storageService = {
         characters++;
       }
     }
+    if (Array.isArray(data.userCharacters)) {
+      for (const uc of data.userCharacters) {
+        await this.upsertUserCharacter(uc);
+      }
+    }
     if (Array.isArray(data.personas)) {
       for (const p of data.personas) {
         await this.upsertPersona(p);
@@ -1261,8 +1409,12 @@ export const storageService = {
       }
     }
     if (Array.isArray(data.conversations)) {
+      const existingConvs = await this.getConversations();
+      const existingConvIds = new Set(existingConvs.map(c => c.id));
       for (const conv of data.conversations) {
-        await this.upsertConversation(conv);
+        const safeConv = remapConversationForImport(conv, existingConvIds);
+        await this.upsertConversation(safeConv);
+        existingConvIds.add(safeConv.id);
         conversations++;
       }
     }
@@ -1276,8 +1428,23 @@ export const storageService = {
         await this.upsertLorebook(lb);
       }
     }
+    if (data.globalBackground) {
+      await this.saveGlobalChatBackground(data.globalBackground);
+    }
+    if (Array.isArray(data.followedCreators)) {
+      for (const h of data.followedCreators) {
+        const already = await this.isFollowingCreator(h);
+        if (!already) await this.toggleFollowCreator(h);
+      }
+    }
+    if (Array.isArray(data.communityFavorites)) {
+      for (const fav of data.communityFavorites) {
+        const already = await this.isCommunityFavorite(fav.id);
+        if (!already) await this.toggleCommunityFavorite(fav);
+      }
+    }
     return { characters, personas, conversations };
   },
 };
 
-export { BotRulePreset };
+export type { BotRulePreset };

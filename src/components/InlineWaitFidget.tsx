@@ -273,8 +273,9 @@ export const InlineWaitFidget: React.FC<InlineWaitFidgetProps> = ({
     return () => loop.stop();
   }, [isWaiting, pulseAnim]);
 
-  // Continuous 1-thumb timing spark oscillation (0 -> 1 -> 0)
+  // Continuous 1-thumb timing spark oscillation (0 -> 1 -> 0), skipped in Dino mode
   useEffect(() => {
+    if (gameMode === 'dino') return;
     const listenerId = sparkAnim.addListener(({ value }) => {
       sparkValRef.current = value;
     });
@@ -299,7 +300,7 @@ export const InlineWaitFidget: React.FC<InlineWaitFidgetProps> = ({
       sparkAnim.removeListener(listenerId);
       loop.stop();
     };
-  }, [sparkAnim]);
+  }, [sparkAnim, gameMode]);
 
   const triggerHitFeedback = (label: string) => {
     setHitLabel(label);
@@ -422,6 +423,8 @@ export const InlineWaitFidget: React.FC<InlineWaitFidgetProps> = ({
               style={styles.iconActionBtn}
               onPress={() => {
                 onReset();
+                setDinoRunScore(0);
+                dinoStateRef.current.runScore = 0;
                 const resetW = calcTargetWidth(0);
                 setTargetWidth(resetW);
                 setTargetLeft(randomTargetLeft(resetW));

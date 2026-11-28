@@ -8,11 +8,12 @@
  * - HTML entities (&nbsp;, &amp;, &lt;, &gt;, &quot;, &#39;, numeric entities)
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
   Image,
+  Platform,
   StyleSheet,
   TextStyle,
 } from 'react-native';
@@ -34,6 +35,8 @@ interface InlineSpan {
   italic?: boolean;
   underline?: boolean;
   strike?: boolean;
+  code?: boolean;
+  mark?: boolean;
   color?: string;
   href?: string;
 }
@@ -62,12 +65,50 @@ function decodeHtmlEntities(str: string): string {
     .replace(/&hellip;/gi, '…')
     .replace(/&#(\d+);/g, (_, num) => {
       const code = parseInt(num, 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+      if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return '';
+      try {
+        return String.fromCodePoint(code);
+      } catch {
+        return '';
+      }
     })
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
       const code = parseInt(hex, 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+      if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return '';
+      try {
+        return String.fromCodePoint(code);
+      } catch {
+        return '';
+      }
     });
+}
+
+function isSafeCssColor(raw?: string): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (!trimmed || /[!()]/.test(trimmed) && !/^(?:rgb|rgba|hsl|hsla)\([^()!]+?\)$/i.test(trimmed)) {
+    return false;
+  }
+  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(trimmed)) return true;
+  if (/^(?:rgb|rgba|hsl|hsla)\(\s*[\d.%\s,]+\)$/i.test(trimmed)) return true;
+  if (/^[a-z]{3,20}$/i.test(trimmed)) return true;
+  return false;
+}
+
+function isSafeImageUri(rawUrl?: string | null): string | null {
+  const http = sanitizeExternalHttpUrl(rawUrl);
+  if (http) return http;
+  if (typeof rawUrl === 'string') {
+    const trimmed = rawUrl.trim();
+    if (/^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return null;
+}
+
+function stripUnknownHtmlTags(text: string): string {
+  return text.replace(/<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?>/gi, '');
 }
 
 function extractAlignment(attrs: string, fallback: TextAlignMode): TextAlignMode {
@@ -89,9 +130,15 @@ function extractAlignment(attrs: string, fallback: TextAlignMode): TextAlignMode
 function extractColor(attrs: string): string | undefined {
   if (!attrs) return undefined;
   const styleCol = attrs.match(/(?:^|[;\s"'])color\s*:\s*([^;"']+)/i);
-  if (styleCol) return styleCol[1].trim();
+  if (styleCol) {
+    const candidate = styleCol[1].trim();
+    if (isSafeCssColor(candidate)) return candidate;
+  }
   const fontCol = attrs.match(/\bcolor\s*=\s*["']?([^"'\s>]+)["']?/i);
-  if (fontCol) return fontCol[1].trim();
+  if (fontCol) {
+    const candidate = fontCol[1].trim();
+    if (isSafeCssColor(candidate)) return candidate;
+  }
   return undefined;
 }
 
@@ -117,7 +164,7 @@ function parseInlineSpans(
   let match: RegExpExecArray | null;
   while ((match = tokenRegex.exec(raw)) !== null) {
     if (match.index > lastIndex) {
-      const plain = decodeHtmlEntities(raw.slice(lastIndex, match.index));
+      const plain = decodeHtmlEntities(stripUnknownHtmlTags(raw.slice(lastIndex, match.index)));
       if (plain) spans.push({ text: plain, ...currentStyle() });
     }
 
@@ -135,6 +182,8 @@ function parseInlineSpans(
       else if (tag === 'i' || tag === 'em') next.italic = true;
       else if (tag === 'u') next.underline = true;
       else if (tag === 's' || tag === 'del' || tag === 'strike') next.strike = true;
+      else if (tag === 'code') next.code = true;
+      else if (tag === 'mark') next.mark = true;
       else if (tag === 'a') {
         const hrefMatch = attrs.match(/href\s*=\s*["']?([^"'\s>]+)["']?/i);
         const safeHref = hrefMatch ? sanitizeExternalHttpUrl(hrefMatch[1]) : null;
@@ -150,17 +199,17 @@ function parseInlineSpans(
         stack.push(next);
       }
     } else if (tok.startsWith('**') && tok.endsWith('**')) {
-      spans.push({ text: decodeHtmlEntities(tok.slice(2, -2)), ...currentStyle(), bold: true });
+      spans.push({ text: decodeHtmlEntities(stripUnknownHtmlTags(tok.slice(2, -2))), ...currentStyle(), bold: true });
     } else if (tok.startsWith('*') && tok.endsWith('*')) {
-      spans.push({ text: decodeHtmlEntities(tok.slice(1, -1)), ...currentStyle(), italic: true });
+      spans.push({ text: decodeHtmlEntities(stripUnknownHtmlTags(tok.slice(1, -1))), ...currentStyle(), italic: true });
     } else if (tok.startsWith('~~') && tok.endsWith('~~')) {
-      spans.push({ text: decodeHtmlEntities(tok.slice(2, -2)), ...currentStyle(), strike: true });
+      spans.push({ text: decodeHtmlEntities(stripUnknownHtmlTags(tok.slice(2, -2))), ...currentStyle(), strike: true });
     } else if (tok.startsWith('[') && tok.includes('](')) {
       const mdLink = tok.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
       if (mdLink) {
         const safeMdHref = sanitizeExternalHttpUrl(mdLink[2]);
         spans.push({
-          text: decodeHtmlEntities(mdLink[1]),
+          text: decodeHtmlEntities(stripUnknownHtmlTags(mdLink[1])),
           ...currentStyle(),
           ...(safeMdHref ? { href: safeMdHref, underline: true, color: accentColor } : null),
         });
@@ -171,7 +220,7 @@ function parseInlineSpans(
   }
 
   if (lastIndex < raw.length) {
-    const tail = decodeHtmlEntities(raw.slice(lastIndex));
+    const tail = decodeHtmlEntities(stripUnknownHtmlTags(raw.slice(lastIndex)));
     if (tail) spans.push({ text: tail, ...currentStyle() });
   }
 
@@ -181,10 +230,12 @@ function parseInlineSpans(
 function parseRichContent(input: string, accentColor: string): BlockNode[] {
   if (!input || !input.trim()) return [];
 
-  // Normalize line breaks and strip <script>/<style> tags safely
+  // Normalize line breaks and strip <script>/<style> tags safely (including unclosed trailing tags)
   let src = input
     .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<script\b[\s\S]*$/gi, '')
     .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<style\b[\s\S]*$/gi, '')
     .replace(/\r\n/g, '\n');
 
   // Convert markdown images ![alt](url) into <img src="url" alt="alt" />
@@ -197,9 +248,8 @@ function parseRichContent(input: string, accentColor: string): BlockNode[] {
     /(<\/?(?:center|div|p|h[1-6]|blockquote|ul|ol|li|section|article|header|footer)\b[^>]*>|<br\s*\/?>|<hr\s*\/?>|<img\b[^>]*>)/gi;
 
   const alignStack: TextAlignMode[] = ['left'];
+  const listStack: { type: 'ul' | 'ol'; counter: number }[] = [];
   let inQuote = false;
-  let listType: 'ul' | 'ol' | null = null;
-  let olCounter = 0;
   let activeHeading: number | undefined;
   let buffer = '';
 
@@ -272,19 +322,21 @@ function parseRichContent(input: string, accentColor: string): BlockNode[] {
       flushBuffer();
       const srcMatch = tagStr.match(/src\s*=\s*["']?([^"'\s>]+)["']?/i);
       const altMatch = tagStr.match(/alt\s*=\s*["']([^"']*)["']/i);
-      if (srcMatch?.[1]) {
+      const safeImgUrl = isSafeImageUri(srcMatch?.[1]);
+      if (safeImgUrl) {
         const imgAlign = extractAlignment(tagStr, alignStack[alignStack.length - 1]);
         blocks.push({
           type: 'image',
           align: imgAlign,
-          url: srcMatch[1],
+          url: safeImgUrl,
           alt: altMatch?.[1],
         });
       }
     } else if (lower.startsWith('</')) {
       const closeTag = lower.match(/^<\/([a-z0-9]+)/)?.[1] || '';
       if (closeTag === 'li') {
-        const bullet = listType === 'ol' ? `${olCounter}.` : '•';
+        const activeList = listStack[listStack.length - 1];
+        const bullet = activeList?.type === 'ol' ? `${activeList.counter}.` : '•';
         flushBuffer(bullet);
       } else {
         flushBuffer();
@@ -302,8 +354,7 @@ function parseRichContent(input: string, accentColor: string): BlockNode[] {
       if (closeTag.startsWith('h')) activeHeading = undefined;
       if (closeTag === 'blockquote') inQuote = false;
       if (closeTag === 'ul' || closeTag === 'ol') {
-        listType = null;
-        olCounter = 0;
+        if (listStack.length > 0) listStack.pop();
       }
     } else {
       flushBuffer();
@@ -326,15 +377,16 @@ function parseRichContent(input: string, accentColor: string): BlockNode[] {
       }
       if (openTag === 'blockquote') inQuote = true;
       if (openTag === 'ul') {
-        listType = 'ul';
-        olCounter = 0;
+        listStack.push({ type: 'ul', counter: 0 });
       }
       if (openTag === 'ol') {
-        listType = 'ol';
-        olCounter = 0;
+        listStack.push({ type: 'ol', counter: 0 });
       }
-      if (openTag === 'li' && listType === 'ol') {
-        olCounter += 1;
+      if (openTag === 'li') {
+        const activeList = listStack[listStack.length - 1];
+        if (activeList && activeList.type === 'ol') {
+          activeList.counter += 1;
+        }
       }
     }
 
@@ -347,7 +399,7 @@ function parseRichContent(input: string, accentColor: string): BlockNode[] {
   return blocks;
 }
 
-const RichImageBlock: React.FC<{ url: string; align: TextAlignMode }> = ({ url, align }) => {
+const RichImageBlock: React.FC<{ url: string; align: TextAlignMode; alt?: string }> = ({ url, align, alt }) => {
   const [aspectRatio, setAspectRatio] = useState<number>(16 / 10);
   const [failed, setFailed] = useState(false);
 
@@ -380,6 +432,7 @@ const RichImageBlock: React.FC<{ url: string; align: TextAlignMode }> = ({ url, 
         source={{ uri: url }}
         style={[styles.inlineImage, { aspectRatio }]}
         resizeMode="contain"
+        accessibilityLabel={alt || 'Embedded illustration'}
         onError={() => setFailed(true)}
       />
     </View>
@@ -393,7 +446,7 @@ export const RichHtmlRenderer: React.FC<RichHtmlRendererProps> = ({
   lineHeight = 20,
 }) => {
   const { palette } = useTheme();
-  const blocks = parseRichContent(content, palette.accent);
+  const blocks = useMemo(() => parseRichContent(content, palette.accent), [content, palette.accent]);
 
   if (blocks.length === 0) return null;
 
@@ -405,7 +458,7 @@ export const RichHtmlRenderer: React.FC<RichHtmlRendererProps> = ({
         }
 
         if (block.type === 'image') {
-          return <RichImageBlock key={idx} url={block.url} align={block.align} />;
+          return <RichImageBlock key={idx} url={block.url} align={block.align} alt={block.alt} />;
         }
 
         const headingScale =
@@ -464,6 +517,17 @@ export const RichHtmlRenderer: React.FC<RichHtmlRendererProps> = ({
                         ? 'line-through'
                         : 'none',
                     color: sp.color || baseColor,
+                    ...(sp.code
+                      ? {
+                          fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+                          backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                        }
+                      : null),
+                    ...(sp.mark
+                      ? {
+                          backgroundColor: `rgba(${palette.accentRgb}, 0.24)`,
+                        }
+                      : null),
                   };
 
                   if (sp.href) {

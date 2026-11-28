@@ -69,14 +69,37 @@ export const CommunityCharacterCard: React.FC<CommunityCharacterCardProps> = Rea
   const { palette, skin } = useTheme();
   const styles = useMemo(() => getCachedCardStyles(palette), [palette]);
   const [imgError, setImgError] = useState(false);
+  const callbacksRef = useRef({
+    onSelect,
+    onStartChat,
+    onImport,
+    onToggleBookmark,
+    onToggleLike,
+    onToggleFollowCreator,
+    onCreatorClick,
+    onTagClick,
+  });
+  callbacksRef.current = {
+    onSelect,
+    onStartChat,
+    onImport,
+    onToggleBookmark,
+    onToggleLike,
+    onToggleFollowCreator,
+    onCreatorClick,
+    onTagClick,
+  };
+  useEffect(() => {
+    setImgError(false);
+  }, [character.avatarUrl, character.id]);
   const [isLiked, setIsLiked] = useState<boolean>(
-    Boolean(isLikedProp ?? isBookmarked ?? matchAlgorithmService.isCharacterLiked(character.id))
+    Boolean(isLikedProp ?? matchAlgorithmService.isCharacterLiked(character.id))
   );
   const [likesCount, setLikesCount] = useState<number>(character.favoritesCount || 0);
 
   useEffect(() => {
-    setIsLiked(Boolean(isLikedProp ?? isBookmarked ?? matchAlgorithmService.isCharacterLiked(character.id)));
-  }, [isLikedProp, isBookmarked, character.id]);
+    setIsLiked(Boolean(isLikedProp ?? matchAlgorithmService.isCharacterLiked(character.id)));
+  }, [isLikedProp, character.id]);
 
   useEffect(() => {
     setLikesCount(character.favoritesCount || 0);
@@ -115,12 +138,11 @@ export const CommunityCharacterCard: React.FC<CommunityCharacterCardProps> = Rea
       Animated.spring(likeScale, { toValue: 1, friction: 3, tension: 45, useNativeDriver: true }),
     ]).start();
 
-    // Immediately record in algorithm service & trigger callback
-    matchAlgorithmService.recordUserLike(character, next);
-    if (onToggleLike) {
-      onToggleLike(character, next);
+    // Update parent Favorite + Taste Engine cleanly when onToggleLike is supplied
+    if (callbacksRef.current.onToggleLike) {
+      callbacksRef.current.onToggleLike(character, next);
     } else {
-      onToggleBookmark(character.id);
+      matchAlgorithmService.recordUserLike(character, next);
     }
   };
 
@@ -136,8 +158,211 @@ export const CommunityCharacterCard: React.FC<CommunityCharacterCardProps> = Rea
     return creator.replace(/^@/, '');
   };
 
-  const displayTags = (character.tags || []).slice(0, 3);
-  const remainingTagCount = (character.tags || []).length - displayTags.length;
+  const cardLayout = skin.cardLayout || 'default';
+  const isPoster = cardLayout === 'poster';
+  const isCompact = cardLayout === 'compact';
+  const maxVisibleTags = cardLayout === 'default' ? 3 : 2;
+  const allTags = character.tags || [];
+  const displayTags = allTags.slice(0, maxVisibleTags);
+  const remainingTagCount = allTags.length - displayTags.length;
+
+  const renderArtwork = () =>
+    !imgError && character.avatarUrl ? (
+      <Image
+        source={{ uri: character.avatarUrl }}
+        style={styles.bannerImage}
+        onError={() => setImgError(true)}
+      />
+    ) : (
+      <View style={styles.fallbackBanner}>
+        <View style={styles.fallbackAvatar}>
+          <Text style={styles.fallbackAvatarText}>
+            {character.name.charAt(0).toUpperCase()}
+          </Text>
+        </View>
+        <Text style={styles.fallbackName} numberOfLines={1}>
+          {character.name}
+        </Text>
+      </View>
+    );
+
+  const renderTopOverlays = () => (
+    <>
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(12, 14, 20, 0.62)', 'rgba(12, 14, 20, 0.22)', 'transparent']}
+        locations={[0, 0.55, 1]}
+        style={styles.bannerTopScrim}
+      />
+
+      <View style={styles.topBadgesRow}>
+        {character.isNsfw ? (
+          <View style={styles.nsfwBadge}>
+            <Text style={styles.badgeText}>18+</Text>
+          </View>
+        ) : (
+          <View style={styles.sfwBadge}>
+            <Text style={styles.badgeText}>SFW</Text>
+          </View>
+        )}
+
+        {character.totalTokens > 0 && (
+          <View style={styles.tokenBadge}>
+            <Coins size={10} color={palette.accent} style={{ marginRight: 3 }} />
+            <Text style={styles.tokenText}>{formatCount(character.totalTokens)}</Text>
+          </View>
+        )}
+      </View>
+
+      <TouchableOpacity
+        style={styles.bookmarkBtn}
+        onPress={e => {
+          e.stopPropagation();
+          callbacksRef.current.onToggleBookmark(character.id);
+        }}
+        activeOpacity={0.7}
+        accessibilityLabel={isBookmarked ? 'Remove local bookmark' : 'Save local bookmark'}
+      >
+        <Bookmark
+          size={13}
+          color={isBookmarked ? palette.accent : '#e2e8f0'}
+          fill={isBookmarked ? palette.accent : 'transparent'}
+        />
+      </TouchableOpacity>
+    </>
+  );
+
+  const renderMetaAndFooter = () => (
+    <>
+      <Text style={styles.charTitle} numberOfLines={1}>
+        {character.name}
+      </Text>
+
+      {character.chatName && !isCompact ? (
+        <Text style={[styles.chatSubtitle, { color: palette.accent }]} numberOfLines={1}>
+          {character.chatName}
+        </Text>
+      ) : null}
+
+      <View style={styles.creatorRow}>
+        <TouchableOpacity
+          style={styles.creatorHandleWrap}
+          onPress={e => {
+            e.stopPropagation();
+            callbacksRef.current.onCreatorClick?.(character.creatorName);
+          }}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.creatorBy}>by</Text>
+          <Text style={styles.creatorHandle} numberOfLines={1}>
+            @{cleanHandle(character.creatorName || 'community')}
+          </Text>
+          {Boolean((character as any).creatorVerified) && (
+            <CheckCircle2 size={11} color={palette.accent} style={{ marginLeft: 2 }} />
+          )}
+        </TouchableOpacity>
+
+        {onToggleFollowCreator && (
+          <TouchableOpacity
+            style={[styles.followBtn, isFollowingCreator && styles.followBtnActive]}
+            onPress={e => {
+              e.stopPropagation();
+              callbacksRef.current.onToggleFollowCreator?.(character.creatorName, character.avatarUrl);
+            }}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.followBtnText, isFollowingCreator && styles.followBtnTextActive]}>
+              {isFollowingCreator ? 'Following' : '+ Follow'}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {!isPoster && !isCompact && (
+        <Text style={styles.snippetText} numberOfLines={2}>
+          {character.shortDescription || 'Roleplay companion ready to chat.'}
+        </Text>
+      )}
+
+      <View style={styles.tagsRow}>
+        {displayTags.map(tag => {
+          const tagName = typeof tag === 'string' ? tag : tag.name;
+          const tagId = typeof tag === 'string' ? tag : String(tag.id || tag.slug);
+          const cleanName = tagName.replace(/^[^\w\s]+/, '').trim();
+          return (
+            <TouchableOpacity
+              key={tagId}
+              style={[styles.tagChip, isPoster && styles.posterTagChip]}
+              onPress={e => {
+                e.stopPropagation();
+                callbacksRef.current.onTagClick?.(tagId, cleanName);
+              }}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.tagChipText} numberOfLines={1}>
+                #{cleanName}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+        {remainingTagCount > 0 && (
+          <View style={styles.moreTagChip}>
+            <Text style={styles.moreTagText}>+{remainingTagCount}</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={[styles.cardFooter, isCompact && styles.compactFooter, isPoster && styles.posterFooter]}>
+        <View style={styles.statsGroup}>
+          <View style={styles.statItem}>
+            <Heart
+              size={11}
+              color={isLiked ? '#EF4444' : '#9ca3af'}
+              fill={isLiked ? '#EF4444' : 'transparent'}
+              style={{ marginRight: 3 }}
+            />
+            <Text style={[styles.statCount, isLiked && { color: '#EF4444', fontWeight: '700' }]}>
+              {formatCount(likesCount)}
+            </Text>
+          </View>
+          <View style={styles.statItem}>
+            <MessageSquare size={11} color="#9ca3af" style={{ marginRight: 3 }} />
+            <Text style={styles.statCount}>
+              {formatCount(character.chatCount || character.messageCount)}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.actionsGroup}>
+          <TouchableOpacity
+            style={[styles.likeActionBtn, isLiked && styles.likeActionBtnActive]}
+            onPress={handlePressLike}
+            activeOpacity={0.7}
+            accessibilityLabel={isLiked ? 'Unlike Companion' : 'Like Companion'}
+          >
+            <Animated.View style={{ transform: [{ scale: likeScale }] }}>
+              <Heart
+                size={13}
+                color={isLiked ? '#EF4444' : palette.accent}
+                fill={isLiked ? '#EF4444' : 'transparent'}
+              />
+            </Animated.View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.playBtn, { backgroundColor: palette.accent, shadowColor: palette.accent }]}
+            onPress={e => {
+              e.stopPropagation();
+              callbacksRef.current.onStartChat(character);
+            }}
+            activeOpacity={0.8}
+          >
+            <Play size={10} color="#000000" fill="#000000" style={{ marginLeft: 1 }} />
+          </TouchableOpacity>
+        </View>
+      </View>
+    </>
+  );
 
   return (
     <Animated.View
@@ -155,221 +380,40 @@ export const CommunityCharacterCard: React.FC<CommunityCharacterCardProps> = Rea
     >
       <TouchableOpacity
         style={{ flex: 1 }}
-        onPress={() => onSelect(character)}
+        onPress={() => callbacksRef.current.onSelect(character)}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         activeOpacity={0.92}
       >
-        {/* 1. Artwork Banner with 16/11 Aspect Ratio & Badges */}
-        <View style={styles.bannerWrapper}>
-          {!imgError && character.avatarUrl ? (
-            <Image
-              source={{ uri: character.avatarUrl }}
-              style={styles.bannerImage}
-              onError={() => setImgError(true)}
-            />
-          ) : (
-            <View style={styles.fallbackBanner}>
-              <View style={styles.fallbackAvatar}>
-                <Text style={styles.fallbackAvatarText}>
-                  {character.name.charAt(0).toUpperCase()}
-                </Text>
-              </View>
-              <Text style={styles.fallbackName} numberOfLines={1}>
-                {character.name}
-              </Text>
-            </View>
-          )}
-
-          {/* Progressive Top Gradient Scrim behind badges */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={['rgba(12, 14, 20, 0.62)', 'rgba(12, 14, 20, 0.22)', 'transparent']}
-            locations={[0, 0.55, 1]}
-            style={styles.bannerTopScrim}
-          />
-
-          {/* Top Badges Row */}
-          <View style={styles.topBadgesRow}>
-            {character.isNsfw ? (
-              <View style={styles.nsfwBadge}>
-                <Text style={styles.badgeText}>18+</Text>
-              </View>
-            ) : (
-              <View style={styles.sfwBadge}>
-                <Text style={styles.badgeText}>SFW</Text>
-              </View>
-            )}
-
-            {character.totalTokens > 0 && (
-              <View style={styles.tokenBadge}>
-                <Coins size={10} color={palette.accent} style={{ marginRight: 3 }} />
-                <Text style={styles.tokenText}>{formatCount(character.totalTokens)}</Text>
-              </View>
-            )}
-          </View>
-
-          {/* Top-Right Bookmark Button */}
-          <TouchableOpacity
-            style={styles.bookmarkBtn}
-            onPress={e => {
-              e.stopPropagation();
-              onToggleBookmark(character.id);
-            }}
-            activeOpacity={0.7}
-          >
-            <Bookmark
-              size={13}
-              color={isBookmarked ? palette.accent : '#e2e8f0'}
-              fill={isBookmarked ? palette.accent : 'transparent'}
-            />
-          </TouchableOpacity>
-
-          {/* Linear Transparent Gradient Scrim */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', 'rgba(15, 18, 29, 0.22)', 'rgba(15, 18, 29, 0.72)']}
-            locations={[0, 0.45, 1]}
-            style={styles.bannerGradientScrim}
-          />
-        </View>
-
-        {/* 2. Card Content Body */}
-        <View style={styles.cardBody}>
-          {/* Character Title */}
-          <Text style={styles.charTitle} numberOfLines={1}>
-            {character.name}
-          </Text>
-
-          {/* Chat Name / Subtitle (Theme Accent) */}
-          {character.chatName ? (
-            <Text style={[styles.chatSubtitle, { color: palette.accent }]} numberOfLines={1}>
-              {character.chatName}
-            </Text>
-          ) : null}
-
-          {/* Creator Attribution with Verified Check & + Follow Button */}
-          <View style={styles.creatorRow}>
-            <TouchableOpacity
-              style={styles.creatorHandleWrap}
-              onPress={e => {
-                e.stopPropagation();
-                onCreatorClick?.(character.creatorName);
-              }}
-              activeOpacity={0.7}
+        {isPoster ? (
+          <View style={styles.posterWrapper}>
+            <View style={StyleSheet.absoluteFill}>{renderArtwork()}</View>
+            {renderTopOverlays()}
+            <LinearGradient
+              colors={['transparent', 'rgba(8, 10, 16, 0.32)', 'rgba(8, 10, 16, 0.88)', 'rgba(8, 10, 16, 0.97)']}
+              locations={[0, 0.28, 0.68, 1]}
+              style={styles.posterOverlayGradient}
             >
-              <Text style={styles.creatorBy}>by</Text>
-              <Text style={styles.creatorHandle} numberOfLines={1}>
-                @{cleanHandle(character.creatorName || 'community')}
-              </Text>
-              <CheckCircle2 size={11} color={palette.accent} style={{ marginLeft: 2 }} />
-            </TouchableOpacity>
-
-            {onToggleFollowCreator && (
-              <TouchableOpacity
-                style={[styles.followBtn, isFollowingCreator && styles.followBtnActive]}
-                onPress={e => {
-                  e.stopPropagation();
-                  onToggleFollowCreator(character.creatorName, character.avatarUrl);
-                }}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[styles.followBtnText, isFollowingCreator && styles.followBtnTextActive]}
-                >
-                  {isFollowingCreator ? 'Following' : '+ Follow'}
-                </Text>
-              </TouchableOpacity>
-            )}
+              {renderMetaAndFooter()}
+            </LinearGradient>
           </View>
-
-          {/* 2-line Description Snippet */}
-          <Text style={styles.snippetText} numberOfLines={2}>
-            {character.shortDescription || 'Roleplay companion ready to chat.'}
-          </Text>
-
-          {/* Tag Chips Row */}
-          <View style={styles.tagsRow}>
-            {displayTags.map(tag => {
-              const tagName = typeof tag === 'string' ? tag : tag.name;
-              const tagId = typeof tag === 'string' ? tag : String(tag.id || tag.slug);
-              const cleanName = tagName.replace(/^[^\w\s]+/, '').trim();
-              return (
-                <TouchableOpacity
-                  key={tagId}
-                  style={styles.tagChip}
-                  onPress={e => {
-                    e.stopPropagation();
-                    onTagClick?.(tagId, cleanName);
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.tagChipText} numberOfLines={1}>
-                    #{cleanName}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-            {remainingTagCount > 0 && (
-              <View style={styles.moreTagChip}>
-                <Text style={styles.moreTagText}>+{remainingTagCount}</Text>
-              </View>
-            )}
-          </View>
-
-          {/* 3. Card Footer: Stats & Actions */}
-          <View style={styles.cardFooter}>
-            <View style={styles.statsGroup}>
-              <View style={styles.statItem}>
-                <Heart
-                  size={11}
-                  color={isLiked ? '#EF4444' : '#9ca3af'}
-                  fill={isLiked ? '#EF4444' : 'transparent'}
-                  style={{ marginRight: 3 }}
-                />
-                <Text style={[styles.statCount, isLiked && { color: '#EF4444', fontWeight: '700' }]}>
-                  {formatCount(likesCount)}
-                </Text>
-              </View>
-              <View style={styles.statItem}>
-                <MessageSquare size={11} color="#9ca3af" style={{ marginRight: 3 }} />
-                <Text style={styles.statCount}>
-                  {formatCount(character.chatCount || character.messageCount)}
-                </Text>
-              </View>
+        ) : (
+          <>
+            <View style={[styles.bannerWrapper, isCompact && styles.compactBannerWrapper]}>
+              {renderArtwork()}
+              {renderTopOverlays()}
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', 'rgba(15, 18, 29, 0.22)', 'rgba(15, 18, 29, 0.72)']}
+                locations={[0, 0.45, 1]}
+                style={styles.bannerGradientScrim}
+              />
             </View>
-
-            <View style={styles.actionsGroup}>
-              {/* Social Media Style Instant-Feedback Like Button */}
-              <TouchableOpacity
-                style={[styles.likeActionBtn, isLiked && styles.likeActionBtnActive]}
-                onPress={handlePressLike}
-                activeOpacity={0.7}
-                accessibilityLabel={isLiked ? "Unlike Companion" : "Like Companion"}
-              >
-                <Animated.View style={{ transform: [{ scale: likeScale }] }}>
-                  <Heart
-                    size={13}
-                    color={isLiked ? '#EF4444' : palette.accent}
-                    fill={isLiked ? '#EF4444' : 'transparent'}
-                  />
-                </Animated.View>
-              </TouchableOpacity>
-
-              {/* Glowing Accent Circular Play Button */}
-              <TouchableOpacity
-                style={[styles.playBtn, { backgroundColor: palette.accent, shadowColor: palette.accent }]}
-                onPress={e => {
-                  e.stopPropagation();
-                  onStartChat(character);
-                }}
-                activeOpacity={0.8}
-              >
-                <Play size={10} color="#000000" fill="#000000" style={{ marginLeft: 1 }} />
-              </TouchableOpacity>
+            <View style={[styles.cardBody, isCompact && styles.compactCardBody]}>
+              {renderMetaAndFooter()}
             </View>
-          </View>
-        </View>
+          </>
+        )}
       </TouchableOpacity>
     </Animated.View>
   );
@@ -377,6 +421,10 @@ export const CommunityCharacterCard: React.FC<CommunityCharacterCardProps> = Rea
   prev.character.id === next.character.id &&
   prev.character.name === next.character.name &&
   prev.character.avatarUrl === next.character.avatarUrl &&
+  prev.character.isNsfw === next.character.isNsfw &&
+  prev.character.totalTokens === next.character.totalTokens &&
+  prev.character.shortDescription === next.character.shortDescription &&
+  (prev.character.tags?.length || 0) === (next.character.tags?.length || 0) &&
   prev.character.favoritesCount === next.character.favoritesCount &&
   prev.character.chatCount === next.character.chatCount &&
   prev.isBookmarked === next.isBookmarked &&
@@ -421,6 +469,39 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     backgroundColor: palette.bgDark,
     position: 'relative',
     overflow: 'hidden',
+  },
+  compactBannerWrapper: {
+    aspectRatio: 1.38,
+  },
+  posterWrapper: {
+    width: '100%',
+    aspectRatio: 0.72,
+    backgroundColor: palette.bgDark,
+    position: 'relative',
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  posterOverlayGradient: {
+    paddingHorizontal: 10,
+    paddingBottom: 10,
+    paddingTop: 34,
+    zIndex: 8,
+  },
+  posterTagChip: {
+    backgroundColor: 'rgba(18, 22, 34, 0.78)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  posterFooter: {
+    borderTopColor: 'rgba(255, 255, 255, 0.14)',
+    marginTop: 7,
+    paddingTop: 7,
+  },
+  compactCardBody: {
+    padding: 8,
+  },
+  compactFooter: {
+    marginTop: 6,
+    paddingTop: 6,
   },
   bannerImage: {
     width: '100%',

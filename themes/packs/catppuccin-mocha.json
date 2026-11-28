@@ -35,7 +35,9 @@
       "bgSurface": "#303446",
       "bgSurfaceSubtle": "#414559",
       "webFrameBg": "#1A1C26",
-      "dockBg": "rgba(41, 44, 60, 0.92)"
+      "dockBg": "rgba(41, 44, 60, 0.92)",
+      "userBubbleBg": "rgba(244, 184, 228, 0.18)",
+      "aiBubbleBg": "#303446"
     }
   ],
   "layout": {

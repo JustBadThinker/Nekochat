@@ -159,6 +159,13 @@ export function normalizeCreatorHandle(raw?: string): string {
     .toLowerCase();
 }
 
+export function normalizeCandidateNameKey(name?: string): string {
+  return String(name || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{N}]/gu, '');
+}
+
 export function extractCharacterTags(character: any): string[] {
   if (!character || !Array.isArray(character.tags)) return [];
   const seen = new Set<string>();
@@ -240,9 +247,13 @@ export function isCharacterExplicitlyMale(c: any): boolean {
   }
 
   const descPool = `${c.shortDescription || ''} ${c.description || ''} ${c.personality || ''}`.toLowerCase();
-  const hasMalePronouns = /\b(he|him|his)\b/i.test(descPool);
-  const hasFemalePronouns = /\b(she|her|hers)\b/i.test(descPool);
-  if (hasMalePronouns && !hasFemalePronouns && !charTags.some(t => FEMALE_TAGS.has(t))) {
+  const malePronounCount = (descPool.match(/\b(?:he|him|his)\b/gi) || []).length;
+  const femalePronounCount = (descPool.match(/\b(?:she|her|hers)\b/gi) || []).length;
+  if (
+    malePronounCount >= 2 &&
+    femalePronounCount === 0 &&
+    !charTags.some(t => FEMALE_TAGS.has(t))
+  ) {
     return true;
   }
 
@@ -265,9 +276,13 @@ export function isCharacterExplicitlyFemale(c: any): boolean {
   }
 
   const descPool = `${c.shortDescription || ''} ${c.description || ''} ${c.personality || ''}`.toLowerCase();
-  const hasFemalePronouns = /\b(she|her|hers)\b/i.test(descPool);
-  const hasMalePronouns = /\b(he|him|his)\b/i.test(descPool);
-  if (hasFemalePronouns && !hasMalePronouns && !charTags.some(t => MALE_TAGS.has(t))) {
+  const femalePronounCount = (descPool.match(/\b(?:she|her|hers)\b/gi) || []).length;
+  const malePronounCount = (descPool.match(/\b(?:he|him|his)\b/gi) || []).length;
+  if (
+    femalePronounCount >= 2 &&
+    malePronounCount === 0 &&
+    !charTags.some(t => MALE_TAGS.has(t))
+  ) {
     return true;
   }
 
@@ -326,7 +341,7 @@ export function buildTasteProfileFromInputs(inputs: {
     const isMale = isCharacterExplicitlyMale(c);
     const isFemale = isCharacterExplicitlyFemale(c);
     if (isFemale) femaleInteractions += 2;
-    else if (isMale) maleInteractions += 2;
+    if (isMale) maleInteractions += 2;
 
     for (const tag of extractCharacterTags(c)) {
       if (mutedSet.has(tag)) continue;
@@ -344,7 +359,7 @@ export function buildTasteProfileFromInputs(inputs: {
     const isMale = isCharacterExplicitlyMale(char);
     const isFemale = isCharacterExplicitlyFemale(char);
     if (isFemale) femaleInteractions += Math.min(6, msgCount);
-    else if (isMale) maleInteractions += Math.min(6, msgCount);
+    if (isMale) maleInteractions += Math.min(6, msgCount);
 
     const createdAt = typeof conv.createdAt === 'number' ? conv.createdAt : 0;
     const updatedAt = typeof conv.updatedAt === 'number' ? conv.updatedAt : createdAt;
@@ -463,8 +478,9 @@ export function scoreCandidateWithTaste(params: {
   followedCreators?: Set<string>;
   creatorWeights?: Record<string, DecayingWeight>;
   nowMs?: number;
+  ignoreGenderBlock?: boolean;
 }): { score: number; reasons: string[]; blocked: boolean } {
-  const { candidate, activePersona, profile, followedCreators, creatorWeights } = params;
+  const { candidate, activePersona, profile, followedCreators, creatorWeights, ignoreGenderBlock } = params;
   const nowMs = params.nowMs ?? Date.now();
   const reasons: string[] = [];
 
@@ -478,11 +494,13 @@ export function scoreCandidateWithTaste(params: {
   const isFemale = isCharacterExplicitlyFemale(candidate);
   const effectiveGender = profile?.effectiveGender || 'none';
 
-  if (effectiveGender === 'female' && isMale) {
-    return { score: 0, reasons: [], blocked: true };
-  }
-  if (effectiveGender === 'male' && isFemale) {
-    return { score: 0, reasons: [], blocked: true };
+  if (!ignoreGenderBlock) {
+    if (effectiveGender === 'female' && isMale) {
+      return { score: 0, reasons: [], blocked: true };
+    }
+    if (effectiveGender === 'male' && isFemale) {
+      return { score: 0, reasons: [], blocked: true };
+    }
   }
 
   let score = 0;
@@ -533,7 +551,7 @@ export function scoreCandidateWithTaste(params: {
   }
 
   // 4. Creator affinity: followed (+18) or implicit learned creator weight (up to +14 / down to -8)
-  const creatorKey = normalizeCreatorHandle(candidate?.creatorName);
+  const creatorKey = normalizeCreatorHandle(candidate?.creatorName || candidate?.creator);
   if (creatorKey) {
     if (followedCreators?.has(creatorKey)) {
       score += 18;

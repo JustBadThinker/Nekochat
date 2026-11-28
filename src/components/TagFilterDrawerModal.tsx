@@ -370,7 +370,7 @@ export const TagFilterDrawerModal: React.FC<TagFilterDrawerModalProps> = ({
                             activeOpacity={0.8}
                           >
                             {isSelected && (
-                              <Check size={11} color="#FFFFFF" style={{ marginRight: 4 }} />
+                              <Check size={11} color={palette.bgDark} style={{ marginRight: 4 }} />
                             )}
                             <Text
                               style={[
@@ -410,7 +410,14 @@ export const TagFilterDrawerModal: React.FC<TagFilterDrawerModalProps> = ({
               activeOpacity={0.8}
             >
               <Text style={styles.applyBtnText}>
-                Apply Filters {selectedTagSlugs.length > 0 ? `(${selectedTagSlugs.length})` : ''}
+                {(() => {
+                  const activeTagCount = selectedTagSlugs.filter(s => s !== 'all').length;
+                  const countLabel =
+                    typeof matchingCount === 'number' && matchingCount > 0
+                      ? ` · ${matchingCount >= 1000 ? `${(matchingCount / 1000).toFixed(0)}k+` : matchingCount}`
+                      : '';
+                  return `Apply Filters${activeTagCount > 0 ? ` (${activeTagCount})` : ''}${countLabel}`;
+                })()}
               </Text>
             </TouchableOpacity>
           </View>

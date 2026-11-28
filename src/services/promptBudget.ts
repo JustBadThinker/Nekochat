@@ -235,7 +235,14 @@ export function resolveContextBudget(config: ProviderBudgetInput): ResolvedConte
 
 export function estimateTokensRough(text: string): number {
   if (!text) return 0;
-  return Math.ceil(text.length / 4);
+  // CJK, Hangul, Kana, and Thai characters tokenize roughly at ~1.8 chars/token vs ~4 chars/token for Latin.
+  const denseScriptMatches = text.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0e00-\u0e7f]/g);
+  const denseCount = denseScriptMatches ? denseScriptMatches.length : 0;
+  if (denseCount === 0) {
+    return Math.ceil(text.length / 4);
+  }
+  const restCount = text.length - denseCount;
+  return Math.ceil(denseCount / 1.8 + restCount / 4);
 }
 
 export function applyPromptMacros(text: string, charName: string, userName: string): string {
@@ -284,9 +291,10 @@ export function buildTurns(
     .filter(m => m.content && m.content !== '...');
 
   if (!opts.isContinue && userMessage.trim()) {
+    const normalizedUserMessage = applyPromptMacros(userMessage, opts.charName, opts.userName).trim();
     const last = clean[clean.length - 1];
-    if (!(last && last.role === 'user' && last.content === userMessage.trim())) {
-      clean.push({ role: 'user', content: userMessage.trim() });
+    if (!(last && last.role === 'user' && last.content === normalizedUserMessage)) {
+      clean.push({ role: 'user', content: normalizedUserMessage });
     }
   }
 
@@ -322,6 +330,9 @@ export function toGeminiContents(turns: SimpleTurn[]) {
   }
   if (merged.length > 0 && merged[0].role === 'model') {
     merged.unshift({ role: 'user', parts: [{ text: '[Begin roleplay]' }] });
+  }
+  if (merged.length === 0) {
+    merged.push({ role: 'user', parts: [{ text: '[Begin roleplay]' }] });
   }
   return merged;
 }

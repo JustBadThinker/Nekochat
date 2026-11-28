@@ -17,7 +17,83 @@ try {
   // Optional local MySQL module not present in standalone GitHub builds
 }
 
-const PORT = 3001;
+const PORT = Number(process.env.PORT || 3001);
+const HOST = process.env.HOST || '127.0.0.1';
+const ALLOW_LOCAL_LLM_PROXY = process.env.ALLOW_LOCAL_LLM_PROXY === 'true';
+const MAX_PROXY_BODY_BYTES = 4 * 1024 * 1024;
+const MAX_CACHE_ENTRIES = 200;
+
+function setBoundedCache(cache, key, value) {
+  if (cache.has(key)) {
+    cache.delete(key);
+  } else if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+  cache.set(key, value);
+}
+
+function isAllowedCorsOrigin(origin) {
+  if (!origin || typeof origin !== 'string') return false;
+  const trimmed = origin.trim();
+  if (process.env.CORS_ORIGIN) {
+    const allowed = process.env.CORS_ORIGIN.split(',').map(s => s.trim()).filter(Boolean);
+    if (allowed.includes(trimmed)) return true;
+  }
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    const h = u.hostname.toLowerCase();
+    return (
+      h === 'localhost' ||
+      h === '127.0.0.1' ||
+      h === '[::1]' ||
+      h === '::1' ||
+      h.startsWith('192.168.') ||
+      h.startsWith('10.')
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function validateProxyTargetUrl(rawUrl, allowLocal = ALLOW_LOCAL_LLM_PROXY) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch {
+    return { ok: false, reason: 'Invalid target URL' };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, reason: 'Only http and https protocols are permitted' };
+  }
+  const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (
+    host === '169.254.169.254' ||
+    host === 'metadata.google.internal' ||
+    host === '100.100.100.200' ||
+    host.startsWith('169.254.')
+  ) {
+    return { ok: false, reason: 'Cloud metadata addresses are blocked' };
+  }
+
+  const isLocalOrPrivate =
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.startsWith('127.') ||
+    host.startsWith('10.') ||
+    host.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+    host.startsWith('fe80:') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd');
+
+  if (isLocalOrPrivate && !allowLocal) {
+    return { ok: false, reason: 'Private/loopback proxy targets require ALLOW_LOCAL_LLM_PROXY=true' };
+  }
+  return { ok: true, url: parsed.toString() };
+}
 
 function cleanCreatorString(raw) {
   if (!raw) return 'Community Creator';
@@ -85,6 +161,7 @@ class DatacatService {
             Referer: 'https://datacat.run/',
           },
           body: JSON.stringify({ deviceToken: this.deviceToken }),
+          signal: AbortSignal.timeout(20000),
         });
 
         if (!res.ok) {
@@ -123,14 +200,22 @@ class DatacatService {
       ...(options.headers || {}),
     };
 
-    let res = await fetch(`https://datacat.run${endpoint}`, { ...options, headers });
+    let res = await fetch(`https://datacat.run${endpoint}`, {
+      ...options,
+      headers,
+      signal: options.signal || AbortSignal.timeout(20000),
+    });
 
     if (res.status === 401) {
       console.warn('[DatacatProxy] Received 401, renewing session token...');
       token = await this.ensureSession(true);
       headers['X-Session-Token'] = token;
       headers['X-Device-Token'] = this.deviceToken;
-      res = await fetch(`https://datacat.run${endpoint}`, { ...options, headers });
+      res = await fetch(`https://datacat.run${endpoint}`, {
+        ...options,
+        headers,
+        signal: options.signal || AbortSignal.timeout(20000),
+      });
     }
 
     return res;
@@ -256,7 +341,7 @@ class DatacatService {
       hasMore: characters.length >= limit,
     };
 
-    this.queryCache.set(cacheKey, { data: result, expiresAt: now + 5 * 60 * 1000 });
+    setBoundedCache(this.queryCache, cacheKey, { data: result, expiresAt: now + 5 * 60 * 1000 });
     return result;
   }
 
@@ -318,7 +403,7 @@ class DatacatService {
         : [],
     };
 
-    this.detailCache.set(id, { data: detailObj, expiresAt: now + 10 * 60 * 1000 });
+    setBoundedCache(this.detailCache, id, { data: detailObj, expiresAt: now + 10 * 60 * 1000 });
     return detailObj;
   }
 
@@ -365,7 +450,7 @@ class DatacatService {
       topTags: Array.isArray(c.topTags) ? c.topTags : [],
     };
 
-    this.detailCache.set(cacheKey, { data: profileObj, expiresAt: now + 10 * 60 * 1000 });
+    setBoundedCache(this.detailCache, cacheKey, { data: profileObj, expiresAt: now + 10 * 60 * 1000 });
     return profileObj;
   }
 }
@@ -373,169 +458,232 @@ class DatacatService {
 const datacatService = new DatacatService();
 
 const server = http.createServer(async (req, res) => {
-  // CORS Headers
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', '*');
-  res.setHeader('Access-Control-Allow-Private-Network', 'true');
-
-  if (req.method === 'OPTIONS') {
-    res.statusCode = 204;
-    res.end();
-    return;
-  }
-
-  const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
-  const pathname = parsedUrl.pathname;
-
-  console.log(`[DatacatProxy] ${req.method} ${pathname}`);
-
-  if (pathname === '/' || pathname === '/health') {
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ status: 'ok', service: 'NekoChat Backend & Proxy', port: PORT }));
-    return;
-  }
-
-  // Optional local MySQL Auth, Character Storage & File Uploads
-  if (mysqlBackend?.handleMysqlRequest && (await mysqlBackend.handleMysqlRequest(req, res, pathname, parsedUrl.searchParams))) {
-    return;
-  }
-
-  if (pathname === '/api/community/characters') {
-    try {
-      const search = parsedUrl.searchParams.get('search') || '';
-      const tagIds = parsedUrl.searchParams.get('tagIds') || '';
-      const creators = parsedUrl.searchParams.get('creators') || '';
-      const limit = parseInt(parsedUrl.searchParams.get('limit') || '12', 10);
-      const offset = parseInt(parsedUrl.searchParams.get('offset') || '0', 10);
-      const sort = parsedUrl.searchParams.get('sort') || 'recent';
-      const sfwOnly = parsedUrl.searchParams.get('sfwOnly') === 'true' || parsedUrl.searchParams.get('sfwOnly') === '1';
-
-      const result = await datacatService.getCharacters({
-        search,
-        tagIds,
-        creators,
-        limit,
-        offset,
-        sort,
-        sfwOnly,
-      });
-
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ success: true, ...result }));
-    } catch (err) {
-      console.error('[DatacatProxy] Error:', err);
-      res.statusCode = 502;
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ success: false, error: err.message }));
+  try {
+    // CORS Headers (restricted to localhost / LAN dev origins or configured CORS_ORIGIN)
+    const reqOrigin = req.headers.origin;
+    if (reqOrigin && isAllowedCorsOrigin(reqOrigin)) {
+      res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-Target-Url, X-Requested-With, HTTP-Referer, X-Title'
+      );
     }
-    return;
-  }
 
-  const detailMatch = pathname.match(/^\/api\/community\/characters\/([^/]+)$/);
-  if (detailMatch) {
-    try {
-      const charId = decodeURIComponent(detailMatch[1]);
-      const character = await datacatService.getCharacterDetail(charId);
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ success: true, character }));
-    } catch (err) {
-      console.error('[DatacatProxy] Detail Error:', err);
-      res.statusCode = 502;
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ success: false, error: err.message }));
-    }
-    return;
-  }
-
-  const creatorMatch = pathname.match(/^\/api\/community\/creators\/([^/]+)$/);
-  if (creatorMatch) {
-    try {
-      const creatorId = decodeURIComponent(creatorMatch[1]);
-      const creator = await datacatService.getCreatorProfile(creatorId);
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ success: true, creator }));
-    } catch (err) {
-      console.error('[DatacatProxy] Creator Detail Error:', err);
-      res.statusCode = 502;
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ success: false, error: err.message }));
-    }
-    return;
-  }
-
-  // Transparent CORS relay for custom LLM endpoints on web builds
-  if (pathname === '/llm-proxy') {
-    const targetUrl = req.headers['x-target-url'];
-    if (!targetUrl) {
-      res.statusCode = 400;
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ error: 'Missing x-target-url header' }));
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.end();
       return;
     }
 
-    try {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      const bodyBuffer = Buffer.concat(chunks);
+    const parsedUrl = new URL(req.url || '/', `http://localhost:${PORT}`);
+    const pathname = parsedUrl.pathname;
 
-      const forwardHeaders = {};
-      for (const [k, v] of Object.entries(req.headers)) {
-        const lower = k.toLowerCase();
-        if (['host', 'origin', 'referer', 'x-target-url', 'connection', 'content-length'].includes(lower)) continue;
-        if (v !== undefined) forwardHeaders[k] = v;
-      }
+    console.log(`[DatacatProxy] ${req.method} ${pathname}`);
 
-      const upstreamController = new AbortController();
-      req.on('close', () => {
-        if (!res.writableEnded) {
-          upstreamController.abort();
-        }
-      });
-
-      const upstream = await fetch(String(targetUrl), {
-        method: req.method || 'POST',
-        headers: forwardHeaders,
-        body: req.method === 'GET' || req.method === 'HEAD' ? undefined : bodyBuffer,
-        signal: upstreamController.signal,
-      });
-
-      res.statusCode = upstream.status;
-      const ct = upstream.headers.get('content-type') || 'application/json';
-      res.setHeader('Content-Type', ct);
-
-      if (upstream.body && typeof upstream.body.getReader === 'function') {
-        const reader = upstream.body.getReader();
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          res.write(Buffer.from(value));
-        }
-        res.end();
-      } else {
-        const text = await upstream.text();
-        res.end(text);
-      }
-    } catch (err) {
-      console.error('[DatacatProxy] LLM Proxy Error:', err);
-      res.statusCode = 502;
+    if (pathname === '/' || pathname === '/health') {
       res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ error: err.message || 'Upstream LLM proxy failed' }));
+      res.end(JSON.stringify({ status: 'ok', service: 'NekoChat Backend & Proxy', port: PORT }));
+      return;
     }
-    return;
-  }
 
-  res.statusCode = 404;
-  res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify({ success: false, error: 'Not found' }));
+    // Optional local MySQL Auth, Character Storage & File Uploads
+    if (mysqlBackend?.handleMysqlRequest && (await mysqlBackend.handleMysqlRequest(req, res, pathname, parsedUrl.searchParams))) {
+      return;
+    }
+
+    if (pathname === '/api/community/characters') {
+      try {
+        const search = parsedUrl.searchParams.get('search') || '';
+        const tagIds = parsedUrl.searchParams.get('tagIds') || '';
+        const creators = parsedUrl.searchParams.get('creators') || '';
+        const limit = Math.min(50, Math.max(1, Number.parseInt(parsedUrl.searchParams.get('limit') || '12', 10) || 12));
+        const offset = Math.max(0, Number.parseInt(parsedUrl.searchParams.get('offset') || '0', 10) || 0);
+        const sort = parsedUrl.searchParams.get('sort') || 'recent';
+        const sfwOnly = parsedUrl.searchParams.get('sfwOnly') === 'true' || parsedUrl.searchParams.get('sfwOnly') === '1';
+
+        const result = await datacatService.getCharacters({
+          search,
+          tagIds,
+          creators,
+          limit,
+          offset,
+          sort,
+          sfwOnly,
+        });
+
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ success: true, ...result }));
+      } catch (err) {
+        console.error('[DatacatProxy] Error:', err);
+        if (!res.headersSent) {
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ success: false, error: err.message }));
+        } else {
+          res.end();
+        }
+      }
+      return;
+    }
+
+    const detailMatch = pathname.match(/^\/api\/community\/characters\/([^/]+)$/);
+    if (detailMatch) {
+      try {
+        const charId = decodeURIComponent(detailMatch[1]);
+        const character = await datacatService.getCharacterDetail(charId);
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ success: true, character }));
+      } catch (err) {
+        console.error('[DatacatProxy] Detail Error:', err);
+        if (!res.headersSent) {
+          res.statusCode = err instanceof URIError ? 400 : 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ success: false, error: err.message }));
+        } else {
+          res.end();
+        }
+      }
+      return;
+    }
+
+    const creatorMatch = pathname.match(/^\/api\/community\/creators\/([^/]+)$/);
+    if (creatorMatch) {
+      try {
+        const creatorId = decodeURIComponent(creatorMatch[1]);
+        const creator = await datacatService.getCreatorProfile(creatorId);
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ success: true, creator }));
+      } catch (err) {
+        console.error('[DatacatProxy] Creator Detail Error:', err);
+        if (!res.headersSent) {
+          res.statusCode = err instanceof URIError ? 400 : 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ success: false, error: err.message }));
+        } else {
+          res.end();
+        }
+      }
+      return;
+    }
+
+    // CORS relay for custom LLM endpoints on web builds (SSRF-guarded)
+    if (pathname === '/llm-proxy') {
+      const targetUrl = req.headers['x-target-url'];
+      if (!targetUrl) {
+        res.statusCode = 400;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ error: 'Missing x-target-url header' }));
+        return;
+      }
+
+      const targetCheck = validateProxyTargetUrl(targetUrl);
+      if (!targetCheck.ok) {
+        res.statusCode = 403;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ error: targetCheck.reason }));
+        return;
+      }
+
+      try {
+        const chunks = [];
+        let totalBytes = 0;
+        for await (const chunk of req) {
+          totalBytes += chunk.length;
+          if (totalBytes > MAX_PROXY_BODY_BYTES) {
+            res.statusCode = 413;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: 'Proxy request payload too large (max 4MB)' }));
+            return;
+          }
+          chunks.push(chunk);
+        }
+        const bodyBuffer = Buffer.concat(chunks);
+
+        const forwardHeaders = {};
+        for (const [k, v] of Object.entries(req.headers)) {
+          const lower = k.toLowerCase();
+          if (['host', 'origin', 'referer', 'x-target-url', 'connection', 'content-length'].includes(lower)) continue;
+          if (v !== undefined) forwardHeaders[k] = v;
+        }
+
+        const upstreamController = new AbortController();
+        const proxyTimeout = setTimeout(() => upstreamController.abort(), 120000);
+        req.on('close', () => {
+          if (!res.writableEnded) {
+            upstreamController.abort();
+          }
+        });
+
+        try {
+          const upstream = await fetch(targetCheck.url, {
+            method: req.method || 'POST',
+            headers: forwardHeaders,
+            body: req.method === 'GET' || req.method === 'HEAD' ? undefined : bodyBuffer,
+            signal: upstreamController.signal,
+          });
+
+          res.statusCode = upstream.status;
+          const ct = upstream.headers.get('content-type') || 'application/json';
+          res.setHeader('Content-Type', ct);
+
+          if (upstream.body && typeof upstream.body.getReader === 'function') {
+            const reader = upstream.body.getReader();
+            try {
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                res.write(Buffer.from(value));
+              }
+            } finally {
+              try { reader.releaseLock(); } catch {}
+            }
+            res.end();
+          } else {
+            const text = await upstream.text();
+            res.end(text);
+          }
+        } finally {
+          clearTimeout(proxyTimeout);
+        }
+      } catch (err) {
+        console.error('[DatacatProxy] LLM Proxy Error:', err);
+        if (!res.headersSent) {
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: err.message || 'Upstream LLM proxy failed' }));
+        } else if (!res.writableEnded) {
+          res.end();
+        }
+      }
+      return;
+    }
+
+    res.statusCode = 404;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ success: false, error: 'Not found' }));
+  } catch (err) {
+    console.error('[DatacatProxy] Unhandled Request Error:', err);
+    if (!res.headersSent) {
+      res.statusCode = 400;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ success: false, error: err?.message || 'Bad request' }));
+    } else if (!res.writableEnded) {
+      res.end();
+    }
+  }
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[NekoChatServer] Running at http://localhost:${PORT}`);
-  if (mysqlBackend?.ensureMysqlPool) {
-    mysqlBackend.ensureMysqlPool().catch(err => {
-      console.warn(`[MySQL] Not connected yet (${err?.message}). Start MySQL in XAMPP when ready.`);
-    });
-  }
-});
+const isMainEntry = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop());
+if (isMainEntry) {
+  server.listen(PORT, HOST, () => {
+    console.log(`[NekoChatServer] Running at http://${HOST}:${PORT}`);
+    if (mysqlBackend?.ensureMysqlPool) {
+      mysqlBackend.ensureMysqlPool().catch(err => {
+        console.warn(`[MySQL] Not connected yet (${err?.message}). Start MySQL in XAMPP when ready.`);
+      });
+    }
+  });
+}
 

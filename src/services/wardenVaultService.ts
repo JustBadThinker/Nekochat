@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import CryptoJS from 'crypto-js';
-import { Share } from 'react-native';
+import { Platform, Share } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import {
   Character,
   Conversation,
@@ -14,6 +15,11 @@ import {
   BotRulePreset
 } from '../types';
 import { storageService } from './storageService';
+import {
+  decryptVaultEnvelope,
+  encryptVaultPayload,
+  remapConversationForImport,
+} from './vaultCrypto';
 
 export interface WardenVaultPayload {
   format: 'warden-vault';
@@ -23,17 +29,21 @@ export interface WardenVaultPayload {
   personas: Persona[];
   conversations: Conversation[];
   characters: Character[];
+  userCharacters?: Character[];
   botRulePresets: BotRulePreset[];
   lorebooks?: Lorebook[];
   globalBackground?: GlobalChatBackground;
+  followedCreators?: string[];
+  communityFavorites?: any[];
 }
 
 export interface WardenEncryptedEnvelope {
   wardenEnvelope: 'WARDEN_VAULT_V1';
   format: 'warden';
-  version: 1;
+  version: 1 | 2;
   algorithm: 'AES-256' | 'AES-GCM-256';
-  kdf: 'PBKDF2';
+  kdf: 'PBKDF2' | 'PBKDF2-SHA256';
+  iterations?: number;
   hasCustomPassword: boolean;
   ciphertext: string;
   salt?: string;
@@ -66,20 +76,28 @@ export class WardenVaultService {
    * Uses pure-JS AES encryption so it works seamlessly on Android, iOS, and Web.
    */
   public async exportVault(
-    userId: string = 'default-user',
+    userId: string = 'user_local_01',
     password?: string
   ): Promise<{ filename: string; stats: VaultExportStats; rawContent: string }> {
-    const hasCustomPassword = Boolean(password && password.trim().length > 0);
-    const effectivePass = hasCustomPassword ? password!.trim() : DEFAULT_VAULT_KEY;
+    const cleanPassword = (password || '').trim();
+    if (!cleanPassword) {
+      throw new Error('Password is required to create an encrypted .warden backup. Use .neko JSON export for unencrypted backups.');
+    }
 
     // Collect all data entities asynchronously from storage
     const personas = await storageService.getPersonas();
-    const conversations = await storageService.getConversations(userId);
+    const conversations =
+      !userId || userId === 'user_local_01' || userId === 'default-user'
+        ? await storageService.getConversations()
+        : await storageService.getConversations(userId);
     const characters = await storageService.getCharacters();
+    const userCharacters = await storageService.getUserCharacters();
     const allRules = await storageService.getBotRulePresets();
     const customRules = allRules.filter(p => !p.isBuiltin);
     const lorebooks = await storageService.getLorebooks();
     const globalBackground = await storageService.getGlobalChatBackground();
+    const followedCreators = await storageService.getFollowedCreators();
+    const communityFavorites = await storageService.getCommunityFavorites();
 
     const messagesCount = conversations.reduce((acc, c) => acc + (c.messages?.length || 0), 0);
 
@@ -99,24 +117,28 @@ export class WardenVaultService {
       personas,
       conversations,
       characters,
+      userCharacters,
       botRulePresets: customRules,
       lorebooks,
-      globalBackground: globalBackground || undefined
+      globalBackground: globalBackground || undefined,
+      followedCreators,
+      communityFavorites
     };
 
     const plaintextJson = JSON.stringify(payload);
-
-    // Encrypt payload with AES-256
-    const encryptedCiphertext = CryptoJS.AES.encrypt(plaintextJson, effectivePass).toString();
+    const cryptoOut = encryptVaultPayload(plaintextJson, cleanPassword);
 
     const envelope: WardenEncryptedEnvelope = {
       wardenEnvelope: 'WARDEN_VAULT_V1',
       format: 'warden',
-      version: 1,
+      version: cryptoOut.version,
       algorithm: 'AES-256',
-      kdf: 'PBKDF2',
-      hasCustomPassword,
-      ciphertext: encryptedCiphertext,
+      kdf: cryptoOut.kdf,
+      iterations: cryptoOut.iterations,
+      hasCustomPassword: true,
+      salt: cryptoOut.salt,
+      iv: cryptoOut.iv,
+      ciphertext: cryptoOut.ciphertext,
       exportedAt: payload.exportedAt
     };
 
@@ -154,7 +176,7 @@ export class WardenVaultService {
       }
       return {
         isValid: true,
-        hasCustomPassword: Boolean(parsed.hasCustomPassword),
+        hasCustomPassword: Boolean(parsed.salt || parsed.hasCustomPassword),
         version: parsed.version || 1,
         exportedAt: parsed.exportedAt
       };
@@ -173,7 +195,7 @@ export class WardenVaultService {
    */
   public async importVault(
     rawContent: string,
-    currentUserId: string = 'default-user',
+    currentUserId: string = 'user_local_01',
     password?: string
   ): Promise<{ success: boolean; stats: VaultImportStats; error?: string }> {
     try {
@@ -186,36 +208,14 @@ export class WardenVaultService {
         };
       }
 
-      const effectivePass = envelope.hasCustomPassword
-        ? (password || '').trim()
-        : DEFAULT_VAULT_KEY;
-
-      if (envelope.hasCustomPassword && !effectivePass) {
-        return {
-          success: false,
-          stats: { personasAdded: 0, conversationsAdded: 0, messagesAdded: 0, rulesAdded: 0, charactersAdded: 0 },
-          error: 'Password is required to decrypt this .warden vault.'
-        };
-      }
-
       let decryptedJson = '';
-
-      // Decrypt using CryptoJS AES
       try {
-        const bytes = CryptoJS.AES.decrypt(envelope.ciphertext, effectivePass);
-        decryptedJson = bytes.toString(CryptoJS.enc.Utf8);
-        if (!decryptedJson) {
-          return {
-            success: false,
-            stats: { personasAdded: 0, conversationsAdded: 0, messagesAdded: 0, rulesAdded: 0, charactersAdded: 0 },
-            error: 'Decryption failed: Incorrect password or corrupted vault file.'
-          };
-        }
-      } catch {
+        decryptedJson = decryptVaultEnvelope(envelope, password, DEFAULT_VAULT_KEY);
+      } catch (err: any) {
         return {
           success: false,
           stats: { personasAdded: 0, conversationsAdded: 0, messagesAdded: 0, rulesAdded: 0, charactersAdded: 0 },
-          error: 'Decryption failed: Incorrect password or corrupted vault file.'
+          error: err?.message || 'Decryption failed: Incorrect password or corrupted vault file.'
         };
       }
 
@@ -254,28 +254,19 @@ export class WardenVaultService {
         }
       }
 
-      // 2. Conversations & History: Preserve existing, append imported
-      const existingConvs = await storageService.getConversations(currentUserId);
+      // 2. Conversations & History: Preserve existing, remap colliding conv & message IDs
+      const existingConvs = await storageService.getConversations();
       const existingConvIds = new Set(existingConvs.map(c => c.id));
 
       let conversationsAdded = 0;
       let messagesAdded = 0;
       if (Array.isArray(payload.conversations)) {
         for (const conv of payload.conversations) {
-          let finalId = conv.id;
-          if (existingConvIds.has(finalId)) {
-            finalId = `conv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-          }
-
-          await storageService.upsertConversation({
-            ...conv,
-            id: finalId,
-            userId: currentUserId
-          });
-
-          existingConvIds.add(finalId);
+          const safeConv = remapConversationForImport(conv, existingConvIds, currentUserId);
+          await storageService.upsertConversation(safeConv);
+          existingConvIds.add(safeConv.id);
           conversationsAdded++;
-          messagesAdded += conv.messages?.length || 0;
+          messagesAdded += safeConv.messages?.length || 0;
         }
       }
 
@@ -304,7 +295,7 @@ export class WardenVaultService {
         }
       }
 
-      // 4. Characters
+      // 4. Characters & User Characters
       const existingChars = await storageService.getCharacters();
       const existingCharIds = new Set(existingChars.map(c => c.id));
 
@@ -325,6 +316,18 @@ export class WardenVaultService {
           charactersAdded++;
         }
       }
+      if (Array.isArray(payload.userCharacters)) {
+        const existingUserChars = await storageService.getUserCharacters();
+        const existingUserIds = new Set(existingUserChars.map(c => c.id));
+        for (const uc of payload.userCharacters) {
+          let finalId = uc.id;
+          if (existingUserIds.has(finalId)) {
+            finalId = `char_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          }
+          await storageService.upsertUserCharacter({ ...uc, id: finalId });
+          existingUserIds.add(finalId);
+        }
+      }
 
       // 5. Lorebooks
       if (Array.isArray(payload.lorebooks)) {
@@ -333,9 +336,21 @@ export class WardenVaultService {
         }
       }
 
-      // 6. Global Background (optional)
+      // 6. Global Background & Social bookmarks
       if (payload.globalBackground) {
         await storageService.saveGlobalChatBackground(payload.globalBackground);
+      }
+      if (Array.isArray(payload.followedCreators)) {
+        for (const h of payload.followedCreators) {
+          const already = await storageService.isFollowingCreator(h);
+          if (!already) await storageService.toggleFollowCreator(h);
+        }
+      }
+      if (Array.isArray(payload.communityFavorites)) {
+        for (const fav of payload.communityFavorites) {
+          const already = await storageService.isCommunityFavorite(fav.id);
+          if (!already) await storageService.toggleCommunityFavorite(fav);
+        }
       }
 
       return {
@@ -358,22 +373,40 @@ export class WardenVaultService {
   }
 
   /**
-   * Shares the encrypted .warden backup file via native platform Share sheet
+   * Shares the encrypted .warden backup file via native file export or Web download.
    */
   public async shareVaultFile(
     rawContent: string,
     filename: string
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      await Share.share(
-        {
-          message: rawContent,
-          title: filename
-        },
-        {
-          dialogTitle: `Export ${filename}`
-        }
-      );
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const blob = new Blob([rawContent], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+        return { success: true };
+      }
+
+      const fileUri = `${FileSystem.cacheDirectory}${filename}`;
+      await FileSystem.writeAsStringAsync(fileUri, rawContent, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      const canShareFile = await Sharing.isAvailableAsync().catch(() => false);
+      if (canShareFile) {
+        await Sharing.shareAsync(fileUri, {
+          mimeType: 'application/octet-stream',
+          dialogTitle: `Export ${filename}`,
+        });
+      } else {
+        await Share.share(
+          { message: rawContent, title: filename },
+          { dialogTitle: `Export ${filename}` }
+        );
+      }
       return { success: true };
     } catch (err: any) {
       return { success: false, error: err?.message || 'Failed to share backup file.' };

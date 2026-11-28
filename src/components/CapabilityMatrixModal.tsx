@@ -4,7 +4,7 @@
  * across all content categories, with separate Model vs Provider evidence and opt-in testing.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -13,20 +13,24 @@ import {
   StyleSheet,
   Platform,
 } from 'react-native';
-import { X, ShieldCheck, Play, RotateCcw } from 'lucide-react-native';
+import { X, ShieldCheck, Play, RotateCcw, Download, Trash2 } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheetModal, BottomSheetScrollView } from './BottomSheetModal';
 import { useTheme } from '../theme/ThemeContext';
 import type { ProviderConfig } from '../types';
+import { confirmAction } from '../utils/platformAlert';
 import { normalizeEndpointIdentity } from '../services/promptBudget';
 import {
   buildEffectiveMatrix,
   CapabilityMatrixData,
   CapabilityStatus,
   createEmptyMatrixData,
+  exportSafeCapabilityReport,
 } from '../services/capabilityMatrix';
 import {
   CAPABILITY_TEST_CONSENT_NOTICE,
+  clearCapabilityMatrix,
   loadCapabilityMatrix,
   recordManualCapabilityResult,
   runCapabilityTests,
@@ -58,11 +62,14 @@ export const CapabilityMatrixModal: React.FC<CapabilityMatrixModalProps> = ({
   const [running, setRunning] = useState(false);
   const [progressText, setProgressText] = useState('');
   const [errorText, setErrorText] = useState('');
+  const [noticeText, setNoticeText] = useState('');
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (visible) {
       loadCapabilityMatrix().then(setMatrix).catch(() => {});
       setErrorText('');
+      setNoticeText('');
     }
   }, [visible]);
 
@@ -98,7 +105,10 @@ export const CapabilityMatrixModal: React.FC<CapabilityMatrixModalProps> = ({
       return;
     }
     setErrorText('');
+    setNoticeText('');
     setRunning(true);
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     try {
       const updated = await runCapabilityTests({
         config,
@@ -106,28 +116,64 @@ export const CapabilityMatrixModal: React.FC<CapabilityMatrixModalProps> = ({
         categoryIds,
         consentGranted: true,
         existingData: matrix,
+        signal: controller.signal,
         transport: (cfg, prompt) => aiProviderService.probeCapabilityPrompt(cfg, prompt),
         onProgress: (done, total, label) => {
           setProgressText(`${done}/${total} · ${label}`);
+        },
+        onRecordSaved: nextMatrix => {
+          setMatrix(nextMatrix);
         },
       });
       setMatrix(updated);
     } catch (err: any) {
       setErrorText(err?.message || 'Capability test failed');
     } finally {
+      abortControllerRef.current = null;
       setRunning(false);
       setProgressText('');
     }
   };
 
+  const handleCancelRun = () => {
+    abortControllerRef.current?.abort();
+  };
+
+  const handleExportReport = async () => {
+    const safeReport = exportSafeCapabilityReport(matrix);
+    try {
+      await Clipboard.setStringAsync(safeReport);
+      setNoticeText('Sanitized capability report copied to clipboard.');
+    } catch {
+      setNoticeText('Prepared sanitized capability report (clipboard unavailable).');
+    }
+  };
+
+  const handleResetMatrix = async () => {
+    const confirmed = await confirmAction(
+      'Reset Capability Matrix',
+      'Clear all recorded model and provider compatibility results?',
+      'Reset'
+    );
+    if (!confirmed) return;
+    const empty = await clearCapabilityMatrix();
+    setMatrix(empty);
+    setNoticeText('Capability matrix reset.');
+  };
+
   const handleCycleManual = async (catId: string, current: CapabilityStatus) => {
-    const next: CapabilityStatus =
+    const row = rows.find(r => r.category.id === catId);
+    const nextModel: CapabilityStatus =
       current === 'unknown' ? 'supported' : current === 'supported' ? 'unsupported' : 'unknown';
+    const nextProvider: CapabilityStatus =
+      row && row.providerStatus !== 'unknown' && nextModel !== 'unknown'
+        ? row.providerStatus
+        : nextModel;
     const updated = await recordManualCapabilityResult({
       config,
       categoryId: catId,
-      modelStatus: next,
-      providerStatus: next,
+      modelStatus: nextModel,
+      providerStatus: nextProvider,
       notes: 'Manual user check',
       existingData: matrix,
     });
@@ -150,9 +196,17 @@ export const CapabilityMatrixModal: React.FC<CapabilityMatrixModalProps> = ({
             </Text>
           </View>
         </View>
-        <TouchableOpacity onPress={onClose} style={{ padding: 6 }}>
-          <X size={18} color="#9ca3af" />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <TouchableOpacity onPress={handleExportReport} style={{ padding: 6 }} accessibilityLabel="Export safe report">
+            <Download size={16} color="#9ca3af" />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleResetMatrix} style={{ padding: 6 }} accessibilityLabel="Reset matrix">
+            <Trash2 size={16} color="#f87171" />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={onClose} style={{ padding: 6 }}>
+            <X size={18} color="#9ca3af" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Summary & Filter Pills */}
@@ -257,6 +311,7 @@ export const CapabilityMatrixModal: React.FC<CapabilityMatrixModalProps> = ({
         </TouchableOpacity>
 
         {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
+        {noticeText ? <Text style={[styles.errorText, { color: palette.accent }]}>{noticeText}</Text> : null}
 
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
           <TouchableOpacity
@@ -273,15 +328,23 @@ export const CapabilityMatrixModal: React.FC<CapabilityMatrixModalProps> = ({
               </>
             )}
           </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => handleRunTests('full')}
-            disabled={running}
-            style={[styles.runBtn, { backgroundColor: '#1f2937', borderWidth: 1, borderColor: '#374151' }]}
-          >
-            <Text style={[styles.runBtnText, { color: '#e5e7eb' }]}>
-              {running && progressText ? progressText : 'Full Test (22)'}
-            </Text>
-          </TouchableOpacity>
+          {running ? (
+            <TouchableOpacity
+              onPress={handleCancelRun}
+              style={[styles.runBtn, { backgroundColor: 'rgba(239, 68, 68, 0.16)', borderWidth: 1, borderColor: '#f87171' }]}
+            >
+              <Text style={[styles.runBtnText, { color: '#f87171' }]}>
+                {progressText ? `Cancel (${progressText})` : 'Cancel Test'}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={() => handleRunTests('full')}
+              style={[styles.runBtn, { backgroundColor: '#1f2937', borderWidth: 1, borderColor: '#374151' }]}
+            >
+              <Text style={[styles.runBtnText, { color: '#e5e7eb' }]}>Full Test (22)</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </BottomSheetModal>

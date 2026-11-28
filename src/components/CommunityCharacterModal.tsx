@@ -41,6 +41,7 @@ import {
 } from 'lucide-react-native';
 import { CommunityCharacter, CommunityCharacterDetail, Character } from '../types';
 import { communityCatalogService } from '../services/communityCatalogService';
+import { matchAlgorithmService } from '../services/matchAlgorithmService';
 import { storageService } from '../services/storageService';
 import { RichHtmlRenderer } from './RichHtmlRenderer';
 import { GLASS } from '../theme/glassTheme';
@@ -147,6 +148,7 @@ interface CommunityCharacterModalProps {
   onClose: () => void;
   onStartChat: (character: any, detail?: CommunityCharacterDetail) => void;
   onImport?: (character: any, detail?: CommunityCharacterDetail) => void;
+  isFavorite?: boolean;
   onToggleFavorite?: (character: any, nextState?: boolean) => void;
   onTagClick?: (tagName: string) => void;
   onCreatorClick?: (creatorName: string, creatorId?: string) => void;
@@ -159,6 +161,7 @@ export const CommunityCharacterModal: React.FC<CommunityCharacterModalProps> = (
   onClose,
   onStartChat,
   onImport,
+  isFavorite,
   onToggleFavorite,
   onTagClick,
   onCreatorClick,
@@ -251,29 +254,55 @@ export const CommunityCharacterModal: React.FC<CommunityCharacterModalProps> = (
 
   const cleanHandle = creatorName.replace(/^@/, '');
 
+  const characterRef = useRef(character);
+  characterRef.current = character;
+  const creatorNameRef = useRef(creatorName);
+  creatorNameRef.current = creatorName;
+
   useEffect(() => {
-    if (character && visible) {
+    let cancelled = false;
+    const activeChar = characterRef.current;
+    const activeCreator = creatorNameRef.current;
+    if (activeChar && visible) {
       setActiveTab('overview');
       setExpandedGreetingIdx(0);
       setImgError(false);
 
-      storageService.isFollowingCreator(creatorName).then(setIsFollowing);
-      storageService.isCommunityFavorite(character.id).then(setIsFav);
-
-      if ((character as any).source === 'local_db') {
-        setDetail(character as any);
+      storageService.isFollowingCreator(activeCreator).then(val => {
+        if (!cancelled) setIsFollowing(val);
+      });
+      if (typeof isFavorite === 'boolean') {
+        setIsFav(isFavorite);
       } else {
-        communityCatalogService.getCharacterDetail(character.id, {
-          fullPath: (character as any).fullPath,
-          source: (character as any).source,
+        storageService.isCommunityFavorite(activeChar.id).then(val => {
+          if (!cancelled) setIsFav(val);
+        });
+      }
+
+      if ((activeChar as any).source === 'local_db') {
+        setDetail(activeChar as any);
+      } else {
+        setDetail(null);
+        communityCatalogService.getCharacterDetail(activeChar.id, {
+          fullPath: (activeChar as any).fullPath,
+          source: (activeChar as any).source,
         }).then(d => {
-          setDetail(d);
+          if (!cancelled) setDetail(d);
         });
       }
     } else if (!internalVisible) {
       setDetail(null);
     }
-  }, [character?.id, visible, internalVisible]);
+    return () => {
+      cancelled = true;
+    };
+  }, [character?.id, visible, internalVisible, isFavorite]);
+
+  useEffect(() => {
+    if (visible && typeof isFavorite === 'boolean') {
+      setIsFav(isFavorite);
+    }
+  }, [isFavorite, visible]);
 
   if (!character || !internalVisible) return null;
 
@@ -284,26 +313,37 @@ export const CommunityCharacterModal: React.FC<CommunityCharacterModalProps> = (
   };
 
   const handleToggleFav = async () => {
+    if (onToggleFavorite) {
+      const next = !isFav;
+      setIsFav(next);
+      onToggleFavorite(character, next);
+      return;
+    }
     const next = await storageService.toggleCommunityFavorite(character as any);
+    matchAlgorithmService.recordUserLike(character as any, next).catch(() => {});
     setIsFav(next);
-    if (onToggleFavorite) onToggleFavorite(character, next);
   };
 
-  const formatCount = (num: number) => {
-    if (!num) return '0';
+  const formatCount = (num: number | undefined | null) => {
+    if (typeof num !== 'number' || !Number.isFinite(num)) return '—';
+    if (num === 0) return '0';
     if (num >= 1000) {
       return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
     }
     return num.toString();
   };
 
-  const tokens = ('totalTokens' in character && character.totalTokens) ? character.totalTokens : 2200;
-  const favorites = ('favoritesCount' in character && character.favoritesCount) ? character.favoritesCount : 5;
-  const chats = ('chatCount' in character && character.chatCount)
-    ? character.chatCount
-    : ('totalChats' in character && character.totalChats)
-      ? character.totalChats
-      : 10;
+  const rawTokens = detail?.totalTokens ?? ('totalTokens' in character ? character.totalTokens : undefined);
+  const tokens = typeof rawTokens === 'number' && rawTokens > 0 ? rawTokens : 0;
+  const favorites = detail?.favoritesCount ?? ('favoritesCount' in character ? character.favoritesCount : undefined);
+  const chats =
+    detail?.chatCount ??
+    ('chatCount' in character ? character.chatCount : undefined) ??
+    ('totalChats' in character ? character.totalChats : undefined);
+  const isCardNsfw = Boolean(
+    detail?.isNsfw ?? ('isNsfw' in character ? character.isNsfw : (character as any).contentRating === 'NSFW')
+  );
+  const isCreatorVerified = Boolean((detail as any)?.creatorVerified || (character as any)?.creatorVerified);
 
   const tags = character.tags || [];
   const alternateGreetings = detail?.alternateGreetings || [];
@@ -407,16 +447,20 @@ export const CommunityCharacterModal: React.FC<CommunityCharacterModalProps> = (
               style={styles.heroBottomScrim}
             />
 
-            {/* Top-Left Badges: [ 18+ NSFW ] & [ 🔗 2.2k tokens ] */}
+            {/* Top-Left Badges: [ 18+ NSFW ] & [ tokens ] */}
             <View style={styles.heroTopLeftBadges}>
-              <View style={styles.nsfwPill}>
-                <Text style={styles.nsfwPillText}>18+ NSFW</Text>
-              </View>
+              {isCardNsfw && (
+                <View style={styles.nsfwPill}>
+                  <Text style={styles.nsfwPillText}>18+ NSFW</Text>
+                </View>
+              )}
 
-              <View style={styles.tokensPill}>
-                <Coins size={11} color="#d8b4fe" style={{ marginRight: 4 }} />
-                <Text style={styles.tokensPillText}>{formatCount(tokens)} tokens</Text>
-              </View>
+              {tokens > 0 && (
+                <View style={styles.tokensPill}>
+                  <Coins size={11} color="#d8b4fe" style={{ marginRight: 4 }} />
+                  <Text style={styles.tokensPillText}>{formatCount(tokens)} tokens</Text>
+                </View>
+              )}
             </View>
 
             {/* Top-Right Action Buttons: [ ▶ Chat ] [ 📥 ] [ ✕ ] */}
@@ -477,7 +521,9 @@ export const CommunityCharacterModal: React.FC<CommunityCharacterModalProps> = (
                   <Text style={[styles.subTextCreator, onCreatorClick && { textDecorationLine: 'underline' }]}>
                     @{cleanHandle}
                   </Text>
-                  <CheckCircle2 size={13} color={palette.accent} style={{ marginLeft: 3 }} />
+                  {isCreatorVerified && (
+                    <CheckCircle2 size={13} color={palette.accent} style={{ marginLeft: 3 }} />
+                  )}
                 </TouchableOpacity>
 
                 {/* Follow @creator button */}
@@ -568,14 +614,14 @@ export const CommunityCharacterModal: React.FC<CommunityCharacterModalProps> = (
             {(() => {
               const isChubSource =
                 (character as any)?.source === 'chub' ||
-                String(character.id || '').startsWith('chub_') ||
+                /^chub[-_]/i.test(String(character.id || '')) ||
                 String(avatarUrl || '').includes('chub.ai') ||
                 String(avatarUrl || '').includes('characterhub.org');
               const chubPath = (character as any)?.fullPath || (detail as any)?.fullPath;
               const sourceUrl = isChubSource
                 ? chubPath
                   ? `https://chub.ai/characters/${chubPath}`
-                  : `https://chub.ai/characters/${String(character.id || '').replace(/^chub_/, '')}`
+                  : `https://chub.ai/characters/${String(character.id || '').replace(/^chub[-_]/i, '')}`
                 : `https://datacat.run/characters/${character.id}`;
               return (
                 <TouchableOpacity

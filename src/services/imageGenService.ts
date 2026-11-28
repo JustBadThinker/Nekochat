@@ -6,7 +6,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Character, Persona } from '../types';
+import type { Character, Persona } from '../types';
 import { getDefaultSecureStoreDriver, getImageKeyStoreName } from './secureKeyStore';
 
 const IMAGE_GEN_SECURE_KEY_ID = 'image_gen_service';
@@ -102,7 +102,7 @@ export function mapToAnomanStyle(stylePreset?: ImageStylePreset): 'flat-illustra
 export const DEFAULT_IMAGE_GEN_CONFIG: ImageGenConfig = {
   enabled: true,
   provider: 'pollinations',
-  model: 'sana',
+  model: 'flux',
   apiKey: '',
   baseUrl: 'https://image.pollinations.ai/prompt',
   style: 'anime',
@@ -114,6 +114,76 @@ export const DEFAULT_IMAGE_GEN_CONFIG: ImageGenConfig = {
   enhance: true
 };
 
+export const POLLINATIONS_MODELS = ['flux', 'turbo', 'sana'] as const;
+
+export function buildPollinationsModelFallbacks(preferredModel?: string): string[] {
+  const raw = String(preferredModel || '').trim().toLowerCase();
+  const normalized = !raw || raw === 'flux-anime' ? 'flux' : raw;
+  return Array.from(new Set([normalized, ...POLLINATIONS_MODELS]));
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(buffer).toString('base64');
+  }
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+  if (typeof btoa === 'function') {
+    return btoa(binary);
+  }
+  throw new Error('Base64 encoder unavailable in this runtime.');
+}
+
+/**
+ * Extracts a clean, human-readable HTTP error reason from JSON (`{"error": "..."}` or
+ * `{"error": {"message": "..."}}` or `{"message": "..."}`) or plain text responses,
+ * preserving the HTTP status code and adding sanctioned Pollinations guidance.
+ */
+export function formatImageApiError(providerLabel: string, status: number, rawBody: string): string {
+  let detail = '';
+  const trimmed = String(rawBody || '').trim();
+  if (trimmed) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed?.error === 'string') {
+        detail = parsed.error.trim();
+      } else if (parsed?.error?.message) {
+        detail = String(parsed.error.message).trim();
+      } else if (parsed?.detail) {
+        detail = String(parsed.detail).trim();
+      } else if (parsed?.message) {
+        detail = String(parsed.message).trim();
+      }
+    } catch {
+      const plain = trimmed.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (plain && !/^<!doctype/i.test(trimmed)) {
+        detail = plain.slice(0, 160);
+      }
+    }
+  }
+
+  if (providerLabel === 'Pollinations') {
+    const base = detail ? `Pollinations HTTP ${status} (${detail})` : `Pollinations returned HTTP ${status}`;
+    if (status === 403 && /turnstile/i.test(detail)) {
+      return `${base} — anonymous browser requests are blocked by Pollinations' Turnstile anti-bot check. Add a Pollinations API key in Settings → AI Engine → Scene Art, or switch to OpenAI / Custom image provider.`;
+    }
+    if (status === 401 || status === 403) {
+      return `${base} — access denied. Check your Pollinations API key or switch image provider in Settings → AI Engine → Scene Art.`;
+    }
+    if (status === 402 || status === 429) {
+      return `${base} — rate/quota limit reached. Wait ~45s, add a Pollinations API key in Settings → AI Engine → Scene Art, or switch image provider.`;
+    }
+    return base;
+  }
+
+  return detail ? `${providerLabel} HTTP ${status}: ${detail}` : `${providerLabel} returned status ${status}`;
+}
+
 const STORAGE_KEY = '@nekochat:image_gen_config_v1';
 
 /**
@@ -122,22 +192,24 @@ const STORAGE_KEY = '@nekochat:image_gen_config_v1';
  */
 export function inferCharacterSubjectTag(character: Character): string {
   const charName = character.name.split(' ')[0] || character.name;
-  const tagPool = [
+  const maleRe = /\b(male|boy|man|guy|gentleman|prince|king|emperor|duke|husband|boyfriend|brother|he\/him|1boy|ikemen|shota|otoko)\b/i;
+  const femaleRe = /\b(female|girl|woman|lady|princess|queen|empress|duchess|wife|girlfriend|sister|maid|she\/her|1girl|waifu|bishoujo)\b/i;
+
+  const primaryPool = [
     ...(character.tagSlugs || []),
     ...(character.tags || []),
     character.tagline || '',
-    character.personality || '',
-    character.description || '',
   ].join(' ');
 
-  const hasMaleCue =
-    /\b(male|boy|man|guy|gentleman|prince|king|emperor|duke|husband|boyfriend|brother|he\/him|1boy|ikemen|shota|otoko)\b/i.test(
-      tagPool
-    );
-  const hasFemaleCue =
-    /\b(female|girl|woman|lady|princess|queen|empress|duchess|wife|girlfriend|sister|maid|she\/her|1girl|waifu|bishoujo)\b/i.test(
-      tagPool
-    );
+  const primaryMale = maleRe.test(primaryPool);
+  const primaryFemale = femaleRe.test(primaryPool);
+  if (primaryMale && !primaryFemale) return `1boy, ${charName}`;
+  if (primaryFemale && !primaryMale) return `1girl, ${charName}`;
+  if (primaryMale && primaryFemale) return charName;
+
+  const secondaryPool = `${character.personality || ''} ${character.description || ''}`;
+  const hasMaleCue = maleRe.test(secondaryPool);
+  const hasFemaleCue = femaleRe.test(secondaryPool);
 
   if (hasMaleCue && !hasFemaleCue) return `1boy, ${charName}`;
   if (hasFemaleCue && !hasMaleCue) return `1girl, ${charName}`;
@@ -147,9 +219,18 @@ export function inferCharacterSubjectTag(character: Character): string {
 class ImageGenService {
   private config: ImageGenConfig = { ...DEFAULT_IMAGE_GEN_CONFIG };
   private initialized = false;
+  private initPromise: Promise<ImageGenConfig> | null = null;
 
   constructor() {
-    this.loadConfig();
+    this.initPromise = this.loadConfig();
+  }
+
+  private async ensureInitialized(): Promise<ImageGenConfig> {
+    if (this.initialized) return this.config;
+    if (!this.initPromise) {
+      this.initPromise = this.loadConfig();
+    }
+    return this.initPromise;
   }
 
   public async loadConfig(): Promise<ImageGenConfig> {
@@ -183,7 +264,7 @@ class ImageGenService {
             const readBack = await driver.getItemAsync(keyName);
             if (readBack === plaintextKey) {
               const strippedCopy: ImageGenConfig = { ...this.config, apiKey: '' };
-              await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(strippedCopy)).catch(() => {});
+              await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(strippedCopy)).catch(() => { });
             }
           } else {
             const stored = await driver.getItemAsync(keyName);
@@ -218,7 +299,7 @@ class ImageGenService {
             toPersist.apiKey = '';
           }
         } else if ('apiKey' in updates && !toPersist.apiKey.trim()) {
-          await driver.deleteItemAsync(keyName).catch(() => {});
+          await driver.deleteItemAsync(keyName).catch(() => { });
         }
       }
     } catch {
@@ -373,34 +454,105 @@ class ImageGenService {
     prompt: string,
     overrideConfig?: Partial<ImageGenConfig>
   ): Promise<{ imageUrl: string; prompt: string }> {
+    await this.ensureInitialized();
     const cfg = { ...this.config, ...overrideConfig };
+    if (cfg.enabled === false) {
+      throw new Error('Scene art generation is disabled in Settings.');
+    }
     const seed = Math.floor(Math.random() * 10000000);
 
+    const hasExplicitDimensions =
+      (typeof overrideConfig?.width === 'number' && overrideConfig.width > 0) ||
+      (typeof overrideConfig?.height === 'number' && overrideConfig.height > 0);
     let width = cfg.width || 832;
     let height = cfg.height || 1216;
-    if (cfg.aspectRatio === 'square') {
-      width = 1024;
-      height = 1024;
-    } else if (cfg.aspectRatio === 'landscape') {
-      width = 1216;
-      height = 832;
-    } else {
-      width = 832;
-      height = 1216;
+    if (!hasExplicitDimensions) {
+      if (cfg.aspectRatio === 'square') {
+        width = 1024;
+        height = 1024;
+      } else if (cfg.aspectRatio === 'landscape') {
+        width = 1216;
+        height = 832;
+      } else {
+        width = 832;
+        height = 1216;
+      }
     }
 
-    // 1. POLLINATIONS AI (FREE / ZERO KEY)
+    // 1. POLLINATIONS AI (FREE / OPTIONAL KEY, WITH VERIFIED BYTES & MODEL FALLBACK)
     if (cfg.provider === 'pollinations' || !cfg.provider) {
-      const model = cfg.model && cfg.model !== 'flux-anime' && cfg.model !== 'flux' ? cfg.model : 'sana';
       const cleanPrompt = prompt.trim();
       const encodedPrompt = encodeURIComponent(cleanPrompt);
       const negativePart = cfg.negativePrompt ? `&negative=${encodeURIComponent(cfg.negativePrompt)}` : '';
-      const targetUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${width}&height=${height}&model=${model}&nologo=true&seed=${seed}${negativePart}`;
+      const trimmedKey = cfg.apiKey?.trim() || '';
+      const rawPollinationsBase = (cfg.baseUrl || '').trim().replace(/\/+$/, '');
+      const hasCustomPollinationsBase =
+        Boolean(rawPollinationsBase) &&
+        /pollinations\.ai/i.test(rawPollinationsBase) &&
+        rawPollinationsBase !== 'https://image.pollinations.ai/prompt';
+      const basePrefix = hasCustomPollinationsBase
+        ? rawPollinationsBase
+        : trimmedKey
+          ? 'https://gen.pollinations.ai/image'
+          : 'https://image.pollinations.ai/prompt';
 
-      return {
-        imageUrl: targetUrl,
-        prompt: cleanPrompt
-      };
+      const headers: Record<string, string> = {};
+      if (trimmedKey) {
+        headers['Authorization'] = `Bearer ${trimmedKey}`;
+      }
+
+      const candidateModels = buildPollinationsModelFallbacks(cfg.model);
+      let lastError = 'Pollinations did not return an image.';
+
+      for (const candidateModel of candidateModels) {
+        const targetUrl = `${basePrefix}/${encodedPrompt}?width=${width}&height=${height}&model=${encodeURIComponent(candidateModel)}&nologo=true&seed=${seed}${negativePart}`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 45000);
+        let res: Response;
+        try {
+          res = await fetch(targetUrl, {
+            method: 'GET',
+            headers,
+            signal: controller.signal,
+          });
+        } catch (err: any) {
+          lastError = err?.name === 'AbortError'
+            ? 'Pollinations image request timed out (45s).'
+            : (err?.message || 'Network error while contacting Pollinations.');
+          continue;
+        } finally {
+          clearTimeout(timer);
+        }
+
+        const contentType = String(res.headers?.get?.('content-type') || '').toLowerCase();
+        if (res.ok && contentType.startsWith('image/')) {
+          const buf = await res.arrayBuffer();
+          if (buf.byteLength > 512) {
+            const mime = contentType.split(';')[0] || 'image/jpeg';
+            return {
+              imageUrl: `data:${mime};base64,${arrayBufferToBase64(buf)}`,
+              prompt: cleanPrompt,
+            };
+          }
+          lastError = `Pollinations model "${candidateModel}" returned an empty image (${buf.byteLength} bytes).`;
+          continue;
+        }
+
+        const rawErr = await res.text().catch(() => '');
+        const errMsg = formatImageApiError('Pollinations', res.status, rawErr);
+        lastError = errMsg;
+
+        // Stop immediately on auth/anti-bot errors (401/403) or when flux hits 402/429 IP limit
+        if (
+          res.status === 401 ||
+          res.status === 403 ||
+          ((res.status === 402 || res.status === 429) && candidateModel !== 'sana')
+        ) {
+          throw new Error(errMsg);
+        }
+      }
+
+      throw new Error(lastError);
     }
 
     // 2. OPENAI DALL-E 3
@@ -412,30 +564,37 @@ class ImageGenService {
       const endpoint = rawBase.endsWith('/images/generations') ? rawBase : `${rawBase}/images/generations`;
       const sizeStr = cfg.aspectRatio === 'landscape' ? '1792x1024' : cfg.aspectRatio === 'portrait' ? '1024x1792' : '1024x1024';
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${cfg.apiKey.trim()}`
-        },
-        body: JSON.stringify({
-          model: cfg.model || 'dall-e-3',
-          prompt: prompt.trim(),
-          n: 1,
-          size: sizeStr,
-          quality: 'standard'
-        })
-      });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+      let res: Response;
+      try {
+        res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${cfg.apiKey.trim()}`
+          },
+          body: JSON.stringify({
+            model: cfg.model || 'dall-e-3',
+            prompt: prompt.trim(),
+            n: 1,
+            size: sizeStr,
+            quality: 'standard'
+          }),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
 
       const rawText = await res.text();
       let resJson: any = null;
       try {
         resJson = JSON.parse(rawText);
-      } catch {}
+      } catch { }
 
       if (!res.ok) {
-        const errMsg = resJson?.error?.message || resJson?.message || `OpenAI returned status ${res.status}`;
-        throw new Error(errMsg);
+        throw new Error(formatImageApiError('OpenAI', res.status, rawText));
       }
 
       const firstItem = resJson?.data?.[0] || resJson?.images?.[0];
@@ -468,8 +627,10 @@ class ImageGenService {
       }
 
       let sizeStr: string;
-      const isFlux = /flux/i.test(modelName) || cfg.provider === 'custom';
-      if (isFlux) {
+      const isFlux = /flux/i.test(modelName);
+      if (hasExplicitDimensions) {
+        sizeStr = `${width}x${height}`;
+      } else if (isFlux) {
         if (cfg.aspectRatio === 'square') {
           sizeStr = '1024x1024';
         } else if (cfg.aspectRatio === 'landscape') {
@@ -487,32 +648,44 @@ class ImageGenService {
         }
       }
 
-      const anomanStyle = mapToAnomanStyle(cfg.style);
+      const isAnomanEndpoint = /anoman/i.test(rawBase);
       const requestBody: Record<string, any> = {
         model: modelName,
         prompt: prompt.trim(),
         n: 1,
         size: sizeStr,
-        enhance: cfg.enhance !== false,
-        style: anomanStyle,
-        response_format: 'b64_json'
+        response_format: 'b64_json',
       };
+      if (isAnomanEndpoint) {
+        requestBody.enhance = cfg.enhance !== false;
+        requestBody.style = mapToAnomanStyle(cfg.style);
+      }
+      if (cfg.negativePrompt?.trim()) {
+        requestBody.negative_prompt = cfg.negativePrompt.trim();
+      }
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(requestBody)
-      });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+      let res: Response;
+      try {
+        res = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(requestBody),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
 
       const rawText = await res.text();
       let resJson: any = null;
       try {
         resJson = JSON.parse(rawText);
-      } catch {}
+      } catch { }
 
       if (!res.ok) {
-        const errMsg = resJson?.error?.message || resJson?.detail || resJson?.message || `Custom image API returned status ${res.status}`;
-        throw new Error(errMsg);
+        throw new Error(formatImageApiError('Custom image API', res.status, rawText));
       }
 
       const firstItem = resJson?.data?.[0] || resJson?.images?.[0];

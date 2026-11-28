@@ -10,6 +10,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
+  TextInput,
   FlatList,
   StyleSheet,
   TouchableOpacity,
@@ -37,8 +38,13 @@ import {
   ArrowUpDown,
   Eye,
   Bell,
+  Search,
+  Pin,
+  Archive,
+  GitBranch,
 } from 'lucide-react-native';
 import { Character, Persona, Conversation } from '../types';
+import { confirmAction } from '../utils/platformAlert';
 import { useTheme } from '../theme/ThemeContext';
 import {
   UiSkinTokens,
@@ -94,13 +100,16 @@ const AccordionAnimatedBody: React.FC<{ isExpanded: boolean; children: React.Rea
   const { skin } = useTheme();
   const anim = useRef(new Animated.Value(isExpanded ? 1 : 0)).current;
   const [rendered, setRendered] = useState(isExpanded);
+  const prevExpandedRef = useRef(isExpanded);
 
   useEffect(() => {
-    if (isExpanded) {
+    const wasExpanded = prevExpandedRef.current;
+    prevExpandedRef.current = isExpanded;
+    if (isExpanded && !wasExpanded) {
       setRendered(true);
       anim.setValue(0);
       runToggleAnimation(anim, true, skin.animation);
-    } else if (rendered) {
+    } else if (!isExpanded && wasExpanded) {
       Animated.timing(anim, {
         toValue: 0,
         duration: Math.max(140, Math.round(skin.animation.enterDuration * 0.65)),
@@ -110,7 +119,7 @@ const AccordionAnimatedBody: React.FC<{ isExpanded: boolean; children: React.Rea
         if (finished) setRendered(false);
       });
     }
-  }, [isExpanded, skin.animation, anim, rendered]);
+  }, [isExpanded, skin.animation, anim]);
 
   if (!rendered) return null;
 
@@ -204,6 +213,9 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
 
   // Grouped Sessions State
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
+  const [personasById, setPersonasById] = useState<Record<string, Persona>>({});
   const [selectedGroupChar, setSelectedGroupChar] = useState<Character | null>(null);
   const [sessionsSheetVisible, setSessionsSheetVisible] = useState(false);
 
@@ -251,7 +263,11 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
 
     // 2. Query algorithmic recommendation engine: if affinity pattern detected (>= 50%), compute Top 3 For You
     try {
-      const topMatches = await matchAlgorithmService.getLearnedRecommendations(3, userPersona || undefined);
+      const topMatches = await matchAlgorithmService.getLearnedRecommendations(
+        3,
+        userPersona || undefined,
+        { sfwOnly: true, callerKey: 'chats' }
+      );
       if (topMatches && topMatches.length > 0) {
         setRecommendations(
           topMatches.map(c => ({
@@ -265,10 +281,13 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
             firstMessage: c.firstMessage || '',
             tags: Array.isArray(c.tags) ? c.tags.map(t => (typeof t === 'string' ? t : t.name)) : [],
             creator: c.creatorName,
+            contentRating: c.isNsfw ? 'NSFW' : 'SFW',
+            source: c.source,
+            fullPath: c.fullPath,
             totalChats: c.chatCount || 0,
             lastActive: Date.now(),
             isFavorite: false,
-          }))
+          } as any))
         );
       } else {
         // If under 50% pattern or no dominant affinity found:
@@ -282,13 +301,25 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
 
   const loadAllConversations = async () => {
     try {
-      const list = await storageService.getConversations();
+      const [list, persList] = await Promise.all([
+        storageService.getConversations(),
+        storageService.getPersonas().catch(() => [] as Persona[]),
+      ]);
       setConversations(list);
+      const map: Record<string, Persona> = {};
+      for (const p of persList) map[p.id] = p;
+      setPersonasById(map);
     } catch {}
   };
 
   const allTrayStories = useMemo(() => {
-    return [...recommendations, ...(trendingList.length > 0 ? trendingList : trendingCharacters)];
+    const merged = [...recommendations, ...(trendingList.length > 0 ? trendingList : trendingCharacters)];
+    const seen = new Set<string>();
+    return merged.filter(c => {
+      if (!c?.id || seen.has(c.id)) return false;
+      seen.add(c.id);
+      return true;
+    });
   }, [recommendations, trendingList, trendingCharacters]);
 
   const handleOpenStory = (char: Character, index: number) => {
@@ -296,20 +327,45 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
     setStoryModalVisible(true);
   };
 
-  // Group sessions by characterId
+  const archivedSessionsCount = useMemo(
+    () => conversations.filter(c => Boolean(c.isArchived)).length,
+    [conversations]
+  );
+
+  // Group sessions by characterId honoring Active vs Archived filter
   const sessionsByCharId = useMemo(() => {
     const map = new Map<string, Conversation[]>();
     for (const c of conversations) {
+      if (showArchived ? !c.isArchived : Boolean(c.isArchived)) continue;
       const existing = map.get(c.characterId) || [];
       existing.push(c);
       map.set(c.characterId, existing);
     }
     return map;
-  }, [conversations]);
+  }, [conversations, showArchived]);
 
-  // Compute character list with real session counts and timestamps, sorted by most recent chat
+  // Compute character list with real session counts, search filter, and pin/recency sorting
   const groupedCharacters = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return characters
+      .filter(char => {
+        const charSessions = sessionsByCharId.get(char.id) || [];
+        if (showArchived && charSessions.length === 0) return false;
+        if (!q) return true;
+        if (
+          char.name?.toLowerCase().includes(q) ||
+          char.chatName?.toLowerCase().includes(q) ||
+          char.tagline?.toLowerCase().includes(q)
+        ) {
+          return true;
+        }
+        return charSessions.some(
+          s =>
+            s.title?.toLowerCase().includes(q) ||
+            s.scenarioTitle?.toLowerCase().includes(q) ||
+            s.messages?.[s.messages.length - 1]?.content?.toLowerCase().includes(q)
+        );
+      })
       .map(char => {
         const charSessions = sessionsByCharId.get(char.id) || [];
         const convTime = charSessions.reduce((maxT, s) => {
@@ -318,18 +374,21 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
         }, 0);
         const updatedTime = char.updatedAt ? new Date(char.updatedAt).getTime() : 0;
         const hasChats = charSessions.length > 0;
+        const hasPinned = charSessions.some(s => Boolean(s.isPinned));
         return {
           ...char,
           totalChats: charSessions.length,
           hasChats,
+          hasPinned,
           lastActive: hasChats ? Math.max(convTime, char.lastActive || 0) : Math.max(updatedTime, char.lastActive || 0),
         };
       })
       .sort((a, b) => {
+        if (a.hasPinned !== b.hasPinned) return a.hasPinned ? -1 : 1;
         if (a.hasChats !== b.hasChats) return a.hasChats ? -1 : 1;
         return (b.lastActive || 0) - (a.lastActive || 0);
       });
-  }, [characters, sessionsByCharId]);
+  }, [characters, sessionsByCharId, searchQuery, showArchived]);
 
   const [expandedDateKeys, setExpandedDateKeys] = useState<Record<string, boolean>>({});
 
@@ -400,6 +459,12 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
   };
 
   const handleDeleteSession = async (sessionId: string, characterId?: string) => {
+    const confirmed = await confirmAction(
+      'Delete Chat Session',
+      'Delete this chat session and its history? This cannot be undone.',
+      'Delete'
+    );
+    if (!confirmed) return;
     await storageService.deleteConversation(sessionId);
     const updatedList = await storageService.getConversations();
     setConversations(updatedList);
@@ -418,6 +483,12 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
   const handleBulkDeleteSessions = async (characterId: string) => {
     const idsToDelete = Object.keys(selectedSessionIds).filter(id => selectedSessionIds[id]);
     if (idsToDelete.length === 0) return;
+    const confirmed = await confirmAction(
+      'Delete Selected Sessions',
+      `Delete ${idsToDelete.length} selected chat session(s)? This cannot be undone.`,
+      'Delete'
+    );
+    if (!confirmed) return;
     for (const id of idsToDelete) {
       await storageService.deleteConversation(id);
     }
@@ -432,6 +503,12 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
   };
 
   const handleDeleteCharCard = async (characterId: string) => {
+    const confirmed = await confirmAction(
+      'Remove Character',
+      'Remove this character and all its chat sessions from My Chats?',
+      'Remove'
+    );
+    if (!confirmed) return;
     setExitingCharIds(prev => ({ ...prev, [characterId]: true }));
     await new Promise(resolve => setTimeout(resolve, 210));
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -468,15 +545,28 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
     setSessionSort(prev => (prev === 'latest' ? 'oldest' : prev === 'oldest' ? 'messages' : 'latest'));
   };
 
+  const handleTogglePinSession = async (conversationId: string) => {
+    await storageService.togglePinConversation(conversationId);
+    await loadAllConversations();
+  };
+
+  const handleToggleArchiveSession = async (conversationId: string) => {
+    await storageService.toggleArchiveConversation(conversationId);
+    await loadAllConversations();
+  };
+
   const getSortedSessions = (list: Conversation[]) => {
     const copy = [...list];
-    if (sessionSort === 'oldest') {
-      copy.sort((a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime());
-    } else if (sessionSort === 'messages') {
-      copy.sort((a, b) => (b.messages?.length || 0) - (a.messages?.length || 0));
-    } else {
-      copy.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-    }
+    copy.sort((a, b) => {
+      if (Boolean(a.isPinned) !== Boolean(b.isPinned)) return a.isPinned ? -1 : 1;
+      if (sessionSort === 'oldest') {
+        return new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
+      }
+      if (sessionSort === 'messages') {
+        return (b.messages?.length || 0) - (a.messages?.length || 0);
+      }
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    });
     return copy;
   };
 
@@ -490,7 +580,7 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
   };
 
   const activeCharSessions = selectedGroupChar
-    ? sessionsByCharId.get(selectedGroupChar.id) || []
+    ? getSortedSessions(sessionsByCharId.get(selectedGroupChar.id) || [])
     : [];
 
   const { palette, skin } = useTheme();
@@ -620,6 +710,58 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                   <Layers size={13} color={viewMode === 'accordion' ? palette.bgDark : '#94a3b8'} />
                 </TouchableOpacity>
               </View>
+            </View>
+
+            {/* Live Search + Active / Archived Filter Row */}
+            <View style={{ paddingHorizontal: 18, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: 'rgba(255,255,255,0.05)',
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.09)',
+                  paddingHorizontal: 10,
+                  height: 36,
+                }}
+              >
+                <Search size={14} color="#64748b" style={{ marginRight: 6 }} />
+                <TextInput
+                  style={{ flex: 1, color: '#ffffff', fontSize: 12.5, paddingVertical: 0 }}
+                  placeholder="Search characters or sessions..."
+                  placeholderTextColor="#64748b"
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                />
+                {searchQuery.length > 0 && (
+                  <TouchableOpacity onPress={() => setSearchQuery('')} style={{ padding: 2 }}>
+                    <X size={13} color="#94a3b8" />
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setShowArchived(v => !v)}
+                activeOpacity={0.8}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  height: 36,
+                  paddingHorizontal: 10,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: showArchived ? palette.accent : 'rgba(255,255,255,0.1)',
+                  backgroundColor: showArchived ? `rgba(${palette.accentRgb}, 0.16)` : 'rgba(255,255,255,0.05)',
+                }}
+              >
+                <Archive size={13} color={showArchived ? palette.accent : '#94a3b8'} />
+                <Text style={{ color: showArchived ? palette.accent : '#cbd5e1', fontSize: 11.5, fontWeight: '700' }}>
+                  {showArchived ? `Archived (${archivedSessionsCount})` : archivedSessionsCount > 0 ? `Archived (${archivedSessionsCount})` : 'Active'}
+                </Text>
+              </TouchableOpacity>
             </View>
           </>
         }
@@ -824,10 +966,11 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                       ]}
                       onPress={async () => {
                         try {
+                          const activeProv = await storageService.getActiveProvider();
                           const newConv = await storageService.createConversation(
                             item,
                             userPersona?.id || 'persona_default',
-                            'prov_gemini'
+                            activeProv?.id || 'prov_gemini'
                           );
                           await loadAllConversations();
                           onSelectCharacter(item, undefined, newConv.id);
@@ -949,11 +1092,32 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                                   </View>
                                 )}
                                 <Text style={styles.accordionSessionTime}>{timeAgo}</Text>
-                                {userPersona?.name ? (
-                                  <View style={styles.accordionPersonaPill}>
-                                    <Text style={styles.accordionPersonaText} numberOfLines={1}>
-                                      as {userPersona.name}
-                                    </Text>
+                                {(() => {
+                                  const sessionPersonaName =
+                                    personasById[session.personaId]?.name || userPersona?.name;
+                                  return sessionPersonaName ? (
+                                    <View style={styles.accordionPersonaPill}>
+                                      <Text style={styles.accordionPersonaText} numberOfLines={1}>
+                                        as {sessionPersonaName}
+                                      </Text>
+                                    </View>
+                                  ) : null;
+                                })()}
+                                {session.parentConversationId ? (
+                                  <View
+                                    style={{
+                                      flexDirection: 'row',
+                                      alignItems: 'center',
+                                      gap: 3,
+                                      paddingHorizontal: 6,
+                                      paddingVertical: 2,
+                                      borderRadius: 999,
+                                      backgroundColor: 'rgba(139, 92, 246, 0.16)',
+                                      marginLeft: 4,
+                                    }}
+                                  >
+                                    <GitBranch size={9} color="#c4b5fd" />
+                                    <Text style={{ color: '#c4b5fd', fontSize: 9.5, fontWeight: '700' }}>Branched</Text>
                                   </View>
                                 ) : null}
                                 <View style={{ flex: 1 }} />
@@ -965,6 +1129,7 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                               </View>
 
                               <Text style={styles.accordionSessionTitle} numberOfLines={1}>
+                                {session.isPinned ? '📌 ' : ''}
                                 {session.scenarioTitle || session.title || `Chat Session #${charSessions.length - idx}`}
                               </Text>
                               <Text style={styles.sessionSnippet} numberOfLines={2}>
@@ -973,14 +1138,32 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                             </TouchableOpacity>
 
                             {!isSelectingThis && (
-                              <TouchableOpacity
-                                style={styles.accordionSessionTrash}
-                                onPress={() => handleDeleteSession(session.id, item.id)}
-                                activeOpacity={0.7}
-                                accessibilityLabel="Delete chat session"
-                              >
-                                <Trash2 size={14} color="#ef4444" />
-                              </TouchableOpacity>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                <TouchableOpacity
+                                  style={styles.accordionSessionTrash}
+                                  onPress={() => handleTogglePinSession(session.id)}
+                                  activeOpacity={0.7}
+                                  accessibilityLabel={session.isPinned ? 'Unpin session' : 'Pin session'}
+                                >
+                                  <Pin size={13} color={session.isPinned ? palette.accent : '#64748b'} />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  style={styles.accordionSessionTrash}
+                                  onPress={() => handleToggleArchiveSession(session.id)}
+                                  activeOpacity={0.7}
+                                  accessibilityLabel={session.isArchived ? 'Unarchive session' : 'Archive session'}
+                                >
+                                  <Archive size={13} color={session.isArchived ? palette.accent : '#64748b'} />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  style={styles.accordionSessionTrash}
+                                  onPress={() => handleDeleteSession(session.id, item.id)}
+                                  activeOpacity={0.7}
+                                  accessibilityLabel="Delete chat session"
+                                >
+                                  <Trash2 size={14} color="#ef4444" />
+                                </TouchableOpacity>
+                              </View>
                             )}
                           </View>
                         );
@@ -1060,10 +1243,11 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                     const targetChar = selectedGroupChar;
                     setSessionsSheetVisible(false);
                     try {
+                      const activeProv = await storageService.getActiveProvider();
                       const newConv = await storageService.createConversation(
                         targetChar,
                         userPersona?.id || 'persona_default',
-                        'prov_gemini'
+                        activeProv?.id || 'prov_gemini'
                       );
                       await loadAllConversations();
                       onSelectCharacter(targetChar, undefined, newConv.id);
@@ -1078,7 +1262,19 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                 </TouchableOpacity>
 
                 {/* Sessions List */}
-                <Text style={styles.sessionsListLabel}>EXISTING SCENARIOS & CHATS</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <Text style={styles.sessionsListLabel}>EXISTING SCENARIOS & CHATS</Text>
+                  <TouchableOpacity
+                    style={[styles.accordionSortPill, { marginBottom: 6 }]}
+                    onPress={cycleSessionSort}
+                    activeOpacity={0.8}
+                  >
+                    <ArrowUpDown size={11} color={palette.accent} style={{ marginRight: 4 }} />
+                    <Text style={styles.accordionSortText}>
+                      {sessionSort === 'latest' ? t('chats.latest') : sessionSort === 'oldest' ? t('chats.oldest') : t('chats.mostMsgs')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
                 <BottomSheetScrollView style={styles.sessionsScroll} showsVerticalScrollIndicator={false}>
                   {activeCharSessions.length === 0 ? (
                     <View style={styles.emptySessionsBox}>
@@ -1107,8 +1303,26 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                           >
                             <View style={styles.sessionTitleRow}>
                               <Text style={styles.sessionCardTitle} numberOfLines={1}>
+                                {session.isPinned ? '📌 ' : ''}
                                 {session.scenarioTitle || session.title || `Chat Session #${activeCharSessions.length - idx}`}
                               </Text>
+                              {session.parentConversationId ? (
+                                <View
+                                  style={{
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    gap: 3,
+                                    paddingHorizontal: 6,
+                                    paddingVertical: 2,
+                                    borderRadius: 999,
+                                    backgroundColor: 'rgba(139, 92, 246, 0.16)',
+                                    marginRight: 4,
+                                  }}
+                                >
+                                  <GitBranch size={9} color="#c4b5fd" />
+                                  <Text style={{ color: '#c4b5fd', fontSize: 9.5, fontWeight: '700' }}>Branched</Text>
+                                </View>
+                              ) : null}
                               <View style={styles.sessionMsgPill}>
                                 <Text style={styles.sessionMsgPillText}>
                                   {session.messages?.length || 0} msgs
@@ -1126,15 +1340,32 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                             </View>
                           </TouchableOpacity>
 
-                          {/* Trash button to erase this chat session */}
-                          <TouchableOpacity
-                            style={styles.sessionTrashBtn}
-                            onPress={() => handleDeleteSession(session.id, selectedGroupChar.id)}
-                            activeOpacity={0.7}
-                            accessibilityLabel="Delete chat session"
-                          >
-                            <Trash2 size={16} color="#ef4444" />
-                          </TouchableOpacity>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                            <TouchableOpacity
+                              style={styles.sessionTrashBtn}
+                              onPress={() => handleTogglePinSession(session.id)}
+                              activeOpacity={0.7}
+                              accessibilityLabel={session.isPinned ? 'Unpin session' : 'Pin session'}
+                            >
+                              <Pin size={14} color={session.isPinned ? palette.accent : '#64748b'} />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={styles.sessionTrashBtn}
+                              onPress={() => handleToggleArchiveSession(session.id)}
+                              activeOpacity={0.7}
+                              accessibilityLabel={session.isArchived ? 'Unarchive session' : 'Archive session'}
+                            >
+                              <Archive size={14} color={session.isArchived ? palette.accent : '#64748b'} />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={styles.sessionTrashBtn}
+                              onPress={() => handleDeleteSession(session.id, selectedGroupChar.id)}
+                              activeOpacity={0.7}
+                              accessibilityLabel="Delete chat session"
+                            >
+                              <Trash2 size={16} color="#ef4444" />
+                            </TouchableOpacity>
+                          </View>
                         </View>
                       );
                     })

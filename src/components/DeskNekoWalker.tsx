@@ -62,7 +62,8 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
   const [facing, setFacing] = useState<1 | -1>(1);
   const facingRef = useRef<1 | -1>(1);
   facingRef.current = facing;
-  const [pillowState, setPillowState] = useState<{ x: number; col: number; poofing?: boolean } | null>(null);
+  const [pillowState, setPillowState] = useState<{ col: number; poofing?: boolean } | null>(null);
+  const pillowXAnim = useRef(new Animated.Value(28)).current;
   const pillowOpacity = useRef(new Animated.Value(1)).current;
 
   const maxWalkX = Math.max(24, containerWidth - FRAME_SIZE - 24);
@@ -152,7 +153,8 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
         bounceY.setValue(nextY);
         if (nextY < -12) {
           pillowOpacity.setValue(1);
-          setPillowState({ x: nextX, col: 0, poofing: false });
+          pillowXAnim.setValue(nextX);
+          setPillowState(prev => (prev && prev.col === 0 && !prev.poofing ? prev : { col: 0, poofing: false }));
         }
       },
       onPanResponderRelease: (_evt, gesture) => {
@@ -213,14 +215,15 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
             posX.setValue(x);
             bounceY.setValue(0);
             throwRafRef.current = null;
-            setPillowState({ x, col: 0 });
+            pillowXAnim.setValue(x);
+            setPillowState({ col: 0 });
             setAction('landing');
             return;
           }
 
           posX.setValue(x);
           bounceY.setValue(y);
-          setPillowState({ x, col: 0 });
+          pillowXAnim.setValue(x);
           throwRafRef.current = requestAnimationFrame(step);
         };
 
@@ -488,7 +491,8 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
           const jumpOffset = landX + 26 <= maxWalkXRef.current ? 26 : -26;
           setFacing(jumpOffset >= 0 ? 1 : -1);
           setFrame({ row: 8, col: 3 });
-          setPillowState({ x: landX, col: 1, poofing: true });
+          pillowXAnim.setValue(landX);
+          setPillowState({ col: 1, poofing: true });
 
           const anim = Animated.parallel([
             Animated.sequence([
@@ -547,7 +551,7 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
       }
     }, 320);
     return () => clearInterval(iv);
-  }, [action, bounceY, posX]);
+  }, [action, bounceY, posX, pillowXAnim]);
 
   return (
     <View style={styles.rail} pointerEvents="box-none">
@@ -558,7 +562,7 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
             styles.petAnchor,
             {
               opacity: pillowOpacity,
-              transform: [{ translateX: pillowState.x }, { translateY: 12 }],
+              transform: [{ translateX: pillowXAnim }, { translateY: 12 }],
             },
           ]}
         >

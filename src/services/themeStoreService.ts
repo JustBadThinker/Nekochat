@@ -9,6 +9,7 @@ import type { ThemePalette } from '../theme/colors';
 import {
   NekoThemePack,
   ThemePackManifestItem,
+  stripJsonComments,
   validateThemeCatalog,
   validateThemePack,
 } from '../theme/themePackSchema';
@@ -21,6 +22,7 @@ import rosePineRaw from '../../themes/packs/rose-pine-velvet.json';
 import crtPhosphorRaw from '../../themes/packs/crt-phosphor.json';
 import draculaObsidianRaw from '../../themes/packs/dracula-obsidian.json';
 import aegisScifiRaw from '../../themes/packs/aegis-scifi-hud.json';
+import auroraPrismGlassRaw from '../../themes/packs/aurora-prism-glass.json';
 
 export const THEME_CATALOG_URL =
   'https://raw.githubusercontent.com/JustBadThinker/Nekochat/main/themes/index.json';
@@ -40,6 +42,7 @@ const STARTER_PACK_MAP: Record<string, NekoThemePack> = (() => {
     crtPhosphorRaw,
     draculaObsidianRaw,
     aegisScifiRaw,
+    auroraPrismGlassRaw,
   ]) {
     const validated = validateThemePack(raw);
     if (validated) map[validated.id] = validated;
@@ -48,6 +51,7 @@ const STARTER_PACK_MAP: Record<string, NekoThemePack> = (() => {
 })();
 
 const installedPacksCache = new Map<string, NekoThemePack>();
+const remotePreviewCache = new Map<string, NekoThemePack>();
 let cachedCatalog: ThemePackManifestItem[] = STARTER_CATALOG;
 let hasHydrated = false;
 
@@ -148,7 +152,21 @@ export function findInstalledPaletteByIdSync(paletteId?: string | null): ThemePa
 }
 
 export function getPreviewPackSync(id: string): NekoThemePack | null {
-  return installedPacksCache.get(id) || STARTER_PACK_MAP[id] || null;
+  return installedPacksCache.get(id) || STARTER_PACK_MAP[id] || remotePreviewCache.get(id) || null;
+}
+
+export async function fetchRemotePackPreview(item: ThemePackManifestItem): Promise<NekoThemePack | null> {
+  const cached = getPreviewPackSync(item.id);
+  if (cached) return cached;
+  try {
+    const raw = await fetchJsonWithTimeout(item.packUrl, 6000);
+    const validated = validateThemePack(raw);
+    if (validated) {
+      remotePreviewCache.set(item.id, validated);
+      return validated;
+    }
+  } catch { }
+  return null;
 }
 
 export function getCatalogSync(): ThemePackManifestItem[] {
@@ -188,6 +206,7 @@ async function persistInstalledPacks(): Promise<void> {
 }
 
 export async function installThemePack(item: ThemePackManifestItem): Promise<NekoThemePack> {
+  await hydrateInstalledThemePacks();
   let validated: NekoThemePack | null = null;
   let lastError: string | null = null;
 
@@ -215,7 +234,30 @@ export async function installThemePack(item: ThemePackManifestItem): Promise<Nek
   return validated;
 }
 
+export async function installThemePackFromJson(rawText: string): Promise<NekoThemePack> {
+  await hydrateInstalledThemePacks();
+  const stripped = stripJsonComments(rawText || '').trim();
+  if (!stripped) {
+    throw new Error('Paste a theme pack JSON or JSONC definition first.');
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stripped);
+  } catch (err: any) {
+    throw new Error(`Invalid JSON/JSONC syntax: ${err?.message || 'parse error'}`);
+  }
+  const validated = validateThemePack(parsed);
+  if (!validated) {
+    throw new Error('Theme pack failed schema validation (check id, baseSkin, palette colors).');
+  }
+  installedPacksCache.set(validated.id, validated);
+  hasHydrated = true;
+  await persistInstalledPacks();
+  return validated;
+}
+
 export async function uninstallThemePack(packId: string): Promise<void> {
+  await hydrateInstalledThemePacks();
   installedPacksCache.delete(packId);
   await persistInstalledPacks();
 }

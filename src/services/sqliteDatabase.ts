@@ -22,7 +22,16 @@ import type {
 } from '../types';
 
 export const SQLITE_DB_NAME = 'nekochat.db';
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
+
+function safeJsonParse<T>(raw: unknown, fallback: T): T {
+  if (typeof raw !== 'string' || !raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
 
 export interface SqlQueryExecutor {
   execAsync(sql: string): Promise<void>;
@@ -110,6 +119,9 @@ export async function initializeSqliteSchema(db: SqlExecutor): Promise<SchemaIni
           CREATE INDEX IF NOT EXISTS idx_conversations_char_updated
             ON conversations(character_id, updated_at DESC);
 
+          CREATE INDEX IF NOT EXISTS idx_conversations_user_updated
+            ON conversations(user_id, updated_at DESC);
+
           CREATE TABLE IF NOT EXISTS messages (
             id TEXT PRIMARY KEY,
             conversation_id TEXT NOT NULL,
@@ -118,8 +130,14 @@ export async function initializeSqliteSchema(db: SqlExecutor): Promise<SchemaIni
             role TEXT NOT NULL,
             sender TEXT,
             sender_role TEXT,
+            sender_id TEXT,
+            persona_id TEXT,
+            persona_name TEXT,
             content TEXT NOT NULL,
             thought TEXT,
+            backend_prompt TEXT,
+            finish_reason TEXT,
+            raw_template TEXT,
             swipes_json TEXT,
             swipe_index INTEGER,
             is_error INTEGER NOT NULL DEFAULT 0,
@@ -166,6 +184,26 @@ export async function initializeSqliteSchema(db: SqlExecutor): Promise<SchemaIni
         await q.execAsync('ALTER TABLE conversations ADD COLUMN branched_from_message_id TEXT');
       }
 
+      // Idempotent v4 column & index check for existing v1-v3 databases
+      const msgCols = await q.getAllAsync<{ name: string }>('PRAGMA table_info(messages)');
+      const msgColNames = new Set(msgCols.map(c => c.name));
+      for (const [colName, colDef] of [
+        ['sender_id', 'TEXT'],
+        ['persona_id', 'TEXT'],
+        ['persona_name', 'TEXT'],
+        ['backend_prompt', 'TEXT'],
+        ['finish_reason', 'TEXT'],
+        ['raw_template', 'TEXT'],
+      ] as const) {
+        if (!msgColNames.has(colName)) {
+          await q.execAsync(`ALTER TABLE messages ADD COLUMN ${colName} ${colDef}`);
+        }
+      }
+      await q.execAsync(`
+        CREATE INDEX IF NOT EXISTS idx_conversations_user_updated
+          ON conversations(user_id, updated_at DESC);
+      `);
+
       // v3: Dynamic Cast & Scene Continuity tables (idempotent across fresh & v1/v2 DBs)
       await q.execAsync(`
         CREATE TABLE IF NOT EXISTS cast_members (
@@ -209,6 +247,9 @@ export async function initializeSqliteSchema(db: SqlExecutor): Promise<SchemaIni
 
         CREATE INDEX IF NOT EXISTS idx_cast_facts_member
           ON cast_facts(cast_member_id, status);
+
+        CREATE INDEX IF NOT EXISTS idx_cast_facts_conv_src
+          ON cast_facts(conversation_id, source_message_id);
 
         CREATE TABLE IF NOT EXISTS scene_states (
           conversation_id TEXT PRIMARY KEY,
@@ -309,12 +350,12 @@ export class SqliteConversationRepository {
       isArchived: Boolean(row.is_archived),
       isPinned: Boolean(row.is_pinned),
       summary: row.summary ?? undefined,
-      keyMemories: row.key_memories_json ? JSON.parse(row.key_memories_json) : undefined,
+      keyMemories: row.key_memories_json ? safeJsonParse<string[] | undefined>(row.key_memories_json, undefined) : undefined,
       lastSummaryAt: row.last_summary_at ?? undefined,
       memoryCheckpoint: row.memory_checkpoint ?? undefined,
       customPrompt: row.custom_prompt ?? undefined,
       tokenOptimizer: row.token_optimizer ?? undefined,
-      cumulativeUsage: row.cumulative_usage_json ? JSON.parse(row.cumulative_usage_json) : undefined,
+      cumulativeUsage: row.cumulative_usage_json ? safeJsonParse(row.cumulative_usage_json, undefined) : undefined,
       parentConversationId: row.parent_conversation_id ?? undefined,
       branchedFromMessageId: row.branched_from_message_id ?? undefined,
       createdAt: row.created_at,
@@ -331,10 +372,17 @@ export class SqliteConversationRepository {
       role: row.role,
       sender: row.sender ?? undefined,
       senderRole: row.sender_role ?? undefined,
+      senderId: row.sender_id ?? undefined,
+      personaId: row.persona_id ?? undefined,
+      personaName: row.persona_name ?? undefined,
       content: row.content,
       thought: row.thought ?? undefined,
-      swipes: row.swipes_json ? JSON.parse(row.swipes_json) : undefined,
+      backendPrompt: row.backend_prompt ?? undefined,
+      finishReason: row.finish_reason ?? undefined,
+      rawTemplate: row.raw_template ?? undefined,
+      swipes: row.swipes_json ? safeJsonParse<string[] | undefined>(row.swipes_json, undefined) : undefined,
       swipeIndex: typeof row.swipe_index === 'number' ? row.swipe_index : undefined,
+      isError: row.is_error ? true : undefined,
       imageUrl: row.image_url ?? undefined,
       imagePrompt: row.image_prompt ?? undefined,
       imageStyle: row.image_style ?? undefined,
@@ -415,9 +463,11 @@ export class SqliteConversationRepository {
     await q.runAsync(
       `INSERT INTO messages (
         id, conversation_id, character_id, turn_index, role, sender, sender_role,
-        content, thought, swipes_json, swipe_index, is_error,
+        sender_id, persona_id, persona_name,
+        content, thought, backend_prompt, finish_reason, raw_template,
+        swipes_json, swipe_index, is_error,
         image_url, image_prompt, image_style, image_error, timestamp, token_count
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         conversation_id = excluded.conversation_id,
         character_id = excluded.character_id,
@@ -425,8 +475,14 @@ export class SqliteConversationRepository {
         role = excluded.role,
         sender = excluded.sender,
         sender_role = excluded.sender_role,
+        sender_id = excluded.sender_id,
+        persona_id = excluded.persona_id,
+        persona_name = excluded.persona_name,
         content = excluded.content,
         thought = excluded.thought,
+        backend_prompt = excluded.backend_prompt,
+        finish_reason = excluded.finish_reason,
+        raw_template = excluded.raw_template,
         swipes_json = excluded.swipes_json,
         swipe_index = excluded.swipe_index,
         is_error = excluded.is_error,
@@ -444,8 +500,14 @@ export class SqliteConversationRepository {
         msg.role,
         msg.sender ?? null,
         msg.senderRole ?? null,
+        msg.senderId ?? null,
+        msg.personaId ?? null,
+        msg.personaName ?? null,
         msg.content ?? '',
         msg.thought ?? null,
+        msg.backendPrompt ?? null,
+        msg.finishReason ?? null,
+        msg.rawTemplate ?? null,
         msg.swipes ? JSON.stringify(msg.swipes) : null,
         typeof msg.swipeIndex === 'number' ? msg.swipeIndex : null,
         isErrorTurn(msg) ? 1 : 0,
@@ -514,50 +576,66 @@ export class SqliteConversationRepository {
   }
 
   async upsertConversation(conv: Conversation): Promise<void> {
-    await this.db.withExclusiveTransactionAsync(async () => {
-      await this.upsertConversationRow(conv);
+    await this.db.withExclusiveTransactionAsync(async tx => {
+      const q = tx ?? this.db;
+      await this.upsertConversationRow(conv, q);
       const msgs = conv.messages || [];
-      const existingRows = await this.db.getAllAsync<{ id: string }>(
+      const existingRows = await q.getAllAsync<{ id: string }>(
         'SELECT id FROM messages WHERE conversation_id = ?',
         [conv.id]
       );
       const incomingIds = new Set(msgs.map(m => m.id));
       for (const oldRow of existingRows) {
         if (!incomingIds.has(oldRow.id)) {
-          await this.db.runAsync('DELETE FROM messages WHERE id = ?', [oldRow.id]);
+          await q.runAsync('DELETE FROM messages WHERE id = ?', [oldRow.id]);
           if (this.fts5Supported) {
-            await this.db.runAsync('DELETE FROM messages_fts WHERE message_id = ?', [oldRow.id]);
+            await q.runAsync('DELETE FROM messages_fts WHERE message_id = ?', [oldRow.id]);
           }
         }
       }
       for (let i = 0; i < msgs.length; i++) {
-        await this.upsertMessageRow(msgs[i], conv.id, conv.characterId, i);
+        await this.upsertMessageRow(msgs[i], conv.id, conv.characterId, i, q);
       }
     });
   }
 
+  async setConversationPinFlag(conversationId: string, isPinned: boolean): Promise<void> {
+    await this.db.runAsync(
+      'UPDATE conversations SET is_pinned = ?, updated_at = ? WHERE id = ?',
+      [isPinned ? 1 : 0, new Date().toISOString(), conversationId]
+    );
+  }
+
+  async setConversationArchiveFlag(conversationId: string, isArchived: boolean): Promise<void> {
+    await this.db.runAsync(
+      'UPDATE conversations SET is_archived = ?, updated_at = ? WHERE id = ?',
+      [isArchived ? 1 : 0, new Date().toISOString(), conversationId]
+    );
+  }
+
   async appendMessageToConversation(conversationId: string, message: ChatMessage): Promise<void> {
-    await this.db.withExclusiveTransactionAsync(async () => {
-      const conv = await this.db.getFirstAsync<any>(
+    await this.db.withExclusiveTransactionAsync(async tx => {
+      const q = tx ?? this.db;
+      const conv = await q.getFirstAsync<any>(
         'SELECT id, character_id FROM conversations WHERE id = ?',
         [conversationId]
       );
       if (!conv) return;
 
-      const maxTurnRow = await this.db.getFirstAsync<{ maxTurn: number | null }>(
+      const maxTurnRow = await q.getFirstAsync<{ maxTurn: number | null }>(
         'SELECT MAX(turn_index) AS maxTurn FROM messages WHERE conversation_id = ?',
         [conversationId]
       );
       const nextTurn = typeof maxTurnRow?.maxTurn === 'number' ? maxTurnRow.maxTurn + 1 : 0;
 
       const msgWithConv: ChatMessage = { ...message, conversationId };
-      await this.upsertMessageRow(msgWithConv, conversationId, conv.character_id, nextTurn);
+      await this.upsertMessageRow(msgWithConv, conversationId, conv.character_id, nextTurn, q);
 
-      const countRow = await this.db.getFirstAsync<{ cnt: number }>(
+      const countRow = await q.getFirstAsync<{ cnt: number }>(
         'SELECT COUNT(*) AS cnt FROM messages WHERE conversation_id = ?',
         [conversationId]
       );
-      await this.db.runAsync(
+      await q.runAsync(
         'UPDATE conversations SET message_count = ?, updated_at = ? WHERE id = ?',
         [countRow?.cnt ?? nextTurn + 1, new Date().toISOString(), conversationId]
       );
@@ -565,16 +643,17 @@ export class SqliteConversationRepository {
   }
 
   async deleteConversation(conversationId: string): Promise<void> {
-    await this.db.withExclusiveTransactionAsync(async () => {
+    await this.db.withExclusiveTransactionAsync(async tx => {
+      const q = tx ?? this.db;
       if (this.fts5Supported) {
-        await this.db.runAsync('DELETE FROM messages_fts WHERE conversation_id = ?', [conversationId]);
+        await q.runAsync('DELETE FROM messages_fts WHERE conversation_id = ?', [conversationId]);
       }
-      await this.db.runAsync('DELETE FROM cast_facts WHERE conversation_id = ?', [conversationId]);
-      await this.db.runAsync('DELETE FROM cast_members WHERE conversation_id = ?', [conversationId]);
-      await this.db.runAsync('DELETE FROM scene_states WHERE conversation_id = ?', [conversationId]);
-      await this.db.runAsync('DELETE FROM session_memories WHERE conversation_id = ?', [conversationId]);
-      await this.db.runAsync('DELETE FROM messages WHERE conversation_id = ?', [conversationId]);
-      await this.db.runAsync('DELETE FROM conversations WHERE id = ?', [conversationId]);
+      await q.runAsync('DELETE FROM cast_facts WHERE conversation_id = ?', [conversationId]);
+      await q.runAsync('DELETE FROM cast_members WHERE conversation_id = ?', [conversationId]);
+      await q.runAsync('DELETE FROM scene_states WHERE conversation_id = ?', [conversationId]);
+      await q.runAsync('DELETE FROM session_memories WHERE conversation_id = ?', [conversationId]);
+      await q.runAsync('DELETE FROM messages WHERE conversation_id = ?', [conversationId]);
+      await q.runAsync('DELETE FROM conversations WHERE id = ?', [conversationId]);
     });
   }
 
@@ -746,6 +825,7 @@ export class SqliteConversationRepository {
         [params.sourceConversationId, params.characterId]
       );
       const castIdMap = new Map<string, string>();
+      const isBranchedBeforeEnd = branchTurnIndex < sourceMessageCount - 1;
       for (const cRow of castRows) {
         const introTurn = typeof cRow.introduced_turn_index === 'number' ? cRow.introduced_turn_index : null;
         if (introTurn !== null && introTurn > branchTurnIndex) {
@@ -757,6 +837,22 @@ export class SqliteConversationRepository {
           cRow.introduced_at_message_id && idMap.has(cRow.introduced_at_message_id)
             ? idMap.get(cRow.introduced_at_message_id)!
             : null;
+        let nextKnowledgeJson = cRow.knowledge_json ?? '{}';
+        if (isBranchedBeforeEnd) {
+          try {
+            const parsedKnowledge = cRow.knowledge_json ? JSON.parse(cRow.knowledge_json) : {};
+            nextKnowledgeJson = JSON.stringify({
+              witnessed: [],
+              communicated: [],
+              unknown: [],
+              ...(parsedKnowledge?.singleTurnOnly ? { singleTurnOnly: true } : {}),
+            });
+          } catch {
+            nextKnowledgeJson = JSON.stringify({ witnessed: [], communicated: [], unknown: [] });
+          }
+        }
+        const nextPresence =
+          isBranchedBeforeEnd && cRow.is_primary ? 'present' : (cRow.presence ?? 'unknown');
         await q.runAsync(
           `INSERT INTO cast_members (
             id, conversation_id, character_id, name, aliases_json, is_primary,
@@ -770,11 +866,11 @@ export class SqliteConversationRepository {
             cRow.name,
             cRow.aliases_json ?? '[]',
             cRow.is_primary ? 1 : 0,
-            cRow.presence ?? 'unknown',
+            nextPresence,
             cRow.ai_controlled ? 1 : 0,
             cRow.profile_status ?? 'stub',
             cRow.unknown_fields_json ?? '[]',
-            cRow.knowledge_json ?? '{}',
+            nextKnowledgeJson,
             remappedIntroMsg,
             introTurn,
             cRow.created_at,
@@ -821,9 +917,9 @@ export class SqliteConversationRepository {
       );
       if (
         sceneRow &&
-        (sceneRow.last_transition_turn_index === null ||
-          sceneRow.last_transition_turn_index === undefined ||
-          sceneRow.last_transition_turn_index <= branchTurnIndex)
+        (typeof sceneRow.last_transition_turn_index === 'number'
+          ? sceneRow.last_transition_turn_index <= branchTurnIndex
+          : !isBranchedBeforeEnd)
       ) {
         const remappedTransitionMsg =
           sceneRow.last_transition_message_id && idMap.has(sceneRow.last_transition_message_id)
@@ -862,38 +958,42 @@ export class SqliteConversationRepository {
   }
 
   async saveAllConversations(conversations: Conversation[]): Promise<void> {
-    await this.db.withExclusiveTransactionAsync(async () => {
-      const existing = await this.db.getAllAsync<{ id: string }>('SELECT id FROM conversations');
+    await this.db.withExclusiveTransactionAsync(async tx => {
+      const q = tx ?? this.db;
+      const existing = await q.getAllAsync<{ id: string }>('SELECT id FROM conversations');
       const keepIds = new Set(conversations.map(c => c.id));
       for (const row of existing) {
         if (!keepIds.has(row.id)) {
           if (this.fts5Supported) {
-            await this.db.runAsync('DELETE FROM messages_fts WHERE conversation_id = ?', [row.id]);
+            await q.runAsync('DELETE FROM messages_fts WHERE conversation_id = ?', [row.id]);
           }
-          await this.db.runAsync('DELETE FROM session_memories WHERE conversation_id = ?', [row.id]);
-          await this.db.runAsync('DELETE FROM messages WHERE conversation_id = ?', [row.id]);
-          await this.db.runAsync('DELETE FROM conversations WHERE id = ?', [row.id]);
+          await q.runAsync('DELETE FROM cast_facts WHERE conversation_id = ?', [row.id]);
+          await q.runAsync('DELETE FROM cast_members WHERE conversation_id = ?', [row.id]);
+          await q.runAsync('DELETE FROM scene_states WHERE conversation_id = ?', [row.id]);
+          await q.runAsync('DELETE FROM session_memories WHERE conversation_id = ?', [row.id]);
+          await q.runAsync('DELETE FROM messages WHERE conversation_id = ?', [row.id]);
+          await q.runAsync('DELETE FROM conversations WHERE id = ?', [row.id]);
         }
       }
 
       for (const conv of conversations) {
-        await this.upsertConversationRow(conv);
+        await this.upsertConversationRow(conv, q);
         const msgs = conv.messages || [];
-        const existingMsgs = await this.db.getAllAsync<{ id: string }>(
+        const existingMsgs = await q.getAllAsync<{ id: string }>(
           'SELECT id FROM messages WHERE conversation_id = ?',
           [conv.id]
         );
         const msgIds = new Set(msgs.map(m => m.id));
         for (const m of existingMsgs) {
           if (!msgIds.has(m.id)) {
-            await this.db.runAsync('DELETE FROM messages WHERE id = ?', [m.id]);
+            await q.runAsync('DELETE FROM messages WHERE id = ?', [m.id]);
             if (this.fts5Supported) {
-              await this.db.runAsync('DELETE FROM messages_fts WHERE message_id = ?', [m.id]);
+              await q.runAsync('DELETE FROM messages_fts WHERE message_id = ?', [m.id]);
             }
           }
         }
         for (let i = 0; i < msgs.length; i++) {
-          await this.upsertMessageRow(msgs[i], conv.id, conv.characterId, i);
+          await this.upsertMessageRow(msgs[i], conv.id, conv.characterId, i, q);
         }
       }
     });
@@ -914,12 +1014,13 @@ export class SqliteConversationRepository {
     const sourceMessages = legacyConversations.reduce((acc, c) => acc + (c.messages?.length || 0), 0);
 
     if (sourceConversations > 0) {
-      await this.db.withExclusiveTransactionAsync(async () => {
+      await this.db.withExclusiveTransactionAsync(async tx => {
+        const q = tx ?? this.db;
         for (const conv of legacyConversations) {
-          await this.upsertConversationRow(conv);
+          await this.upsertConversationRow(conv, q);
           const msgs = conv.messages || [];
           for (let i = 0; i < msgs.length; i++) {
-            await this.upsertMessageRow(msgs[i], conv.id, conv.characterId, i);
+            await this.upsertMessageRow(msgs[i], conv.id, conv.characterId, i, q);
           }
         }
       });
@@ -1354,6 +1455,20 @@ export class SqliteConversationRepository {
           ]
         );
       }
+
+      const activeFactIds = (member.facts || []).map(f => f.id).filter(Boolean);
+      if (activeFactIds.length === 0) {
+        await q.runAsync(
+          'DELETE FROM cast_facts WHERE cast_member_id = ? AND conversation_id = ?',
+          [member.id, member.conversationId]
+        );
+      } else {
+        const placeholders = activeFactIds.map(() => '?').join(', ');
+        await q.runAsync(
+          `DELETE FROM cast_facts WHERE cast_member_id = ? AND conversation_id = ? AND id NOT IN (${placeholders})`,
+          [member.id, member.conversationId, ...activeFactIds]
+        );
+      }
     });
   }
 
@@ -1426,19 +1541,24 @@ export class SqliteConversationRepository {
     conversationId: string;
     messageId: string;
   }): Promise<number> {
-    const rows = await this.db.getAllAsync<{ id: string; confirmed: number }>(
-      'SELECT id, confirmed FROM cast_facts WHERE conversation_id = ? AND source_message_id = ?',
-      [params.conversationId, params.messageId]
-    );
-    const now = Date.now();
-    for (const r of rows) {
-      const nextStatus = r.confirmed ? 'needs_review' : 'stale';
-      await this.db.runAsync(
-        'UPDATE cast_facts SET status = ?, updated_at = ? WHERE id = ?',
-        [nextStatus, now, r.id]
+    let affected = 0;
+    await this.db.withExclusiveTransactionAsync(async tx => {
+      const q = tx ?? this.db;
+      const rows = await q.getAllAsync<{ id: string; confirmed: number }>(
+        'SELECT id, confirmed FROM cast_facts WHERE conversation_id = ? AND source_message_id = ?',
+        [params.conversationId, params.messageId]
       );
-    }
-    return rows.length;
+      const now = Date.now();
+      for (const r of rows) {
+        const nextStatus = r.confirmed ? 'needs_review' : 'stale';
+        await q.runAsync(
+          'UPDATE cast_facts SET status = ?, updated_at = ? WHERE id = ?',
+          [nextStatus, now, r.id]
+        );
+      }
+      affected = rows.length;
+    });
+    return affected;
   }
 
   /**
@@ -1453,19 +1573,21 @@ export class SqliteConversationRepository {
     action: 'edit' | 'delete' | 'regenerate';
   }): Promise<number> {
     const memories = await this.getSessionMemories(params.conversationId, params.characterId);
-    let affected = 0;
-    const now = Date.now();
+    const matching = memories.filter(mem => mem.sourceMessageIds.includes(params.messageId));
+    if (matching.length === 0) return 0;
 
-    for (const mem of memories) {
-      if (!mem.sourceMessageIds.includes(params.messageId)) continue;
-      const nextStatus = mem.isPinned ? 'needs_review' : 'stale';
-      await this.db.runAsync(
-        'UPDATE session_memories SET status = ?, is_dirty = 1, updated_at = ? WHERE id = ?',
-        [nextStatus, now, mem.id]
-      );
-      affected++;
-    }
-    return affected;
+    const now = Date.now();
+    await this.db.withExclusiveTransactionAsync(async tx => {
+      const q = tx ?? this.db;
+      for (const mem of matching) {
+        const nextStatus = mem.isPinned ? 'needs_review' : 'stale';
+        await q.runAsync(
+          'UPDATE session_memories SET status = ?, is_dirty = 1, updated_at = ? WHERE id = ?',
+          [nextStatus, now, mem.id]
+        );
+      }
+    });
+    return matching.length;
   }
 
   /**

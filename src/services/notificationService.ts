@@ -16,6 +16,8 @@ import type { AppSettings, Character, CreatorDropNotificationItem } from '../typ
 import { getThemePalette } from '../theme/colors';
 import { storageService } from './storageService';
 import { communityCatalogService } from './communityCatalogService';
+import { tasteEngineService } from './tasteEngineService';
+import { scoreCandidateWithTaste } from './tasteEngineLogic';
 import {
   adjustForQuietHours,
   diffNewCreatorDrops,
@@ -24,6 +26,8 @@ import {
   formatMissYouNotification,
   isCharacterNsfw,
   pickEligibleCharacter,
+  rankCandidatesForAlgorithmPick,
+  sliceRotatingCreatorBatch,
 } from './notificationLogic';
 
 export const NEKOCHAT_CREATOR_DROP_TASK = 'nekochat-followed-creator-drops';
@@ -32,6 +36,7 @@ const ANDROID_CHANNEL_ID = 'nekochat-companions';
 const KEY_DROPS_INBOX = '@nekochat:creator_drops_inbox_v1';
 const KEY_DROPS_SEEN = '@nekochat:creator_drops_seen_v1';
 const KEY_LAST_CHECK = '@nekochat:creator_drops_last_check_v1';
+const KEY_CREATOR_CURSOR = '@nekochat:creator_drops_cursor_v1';
 const MAX_INBOX_ITEMS = 30;
 const FOREGROUND_CHECK_COOLDOWN_MS = 15 * 60 * 1000;
 
@@ -170,13 +175,22 @@ export async function syncNotificationSchedule(
     const favFirst = recentFirst.filter(c => c.isFavorite).concat(recentFirst.filter(c => !c.isFavorite));
     const chosen = pickEligibleCharacter(favFirst, discreet);
     if (chosen) {
+      const charMeta = chosen as Character & { source?: string; fullPath?: string };
       const copy = formatMissYouNotification(chosen.chatName || chosen.name, discreet);
       const triggerMs = adjustForQuietHours(now + 48 * 60 * 60 * 1000, quietHours);
       await scheduleNotificationAsync({
         content: {
           title: copy.title,
           body: copy.body,
-          data: { kind: 'miss_you', characterId: chosen.id },
+          data: {
+            kind: 'miss_you',
+            characterId: chosen.id,
+            characterName: chosen.chatName || chosen.name,
+            avatarUrl: chosen.avatarUrl || chosen.avatar,
+            creatorHandle: chosen.creator,
+            source: charMeta.source,
+            fullPath: charMeta.fullPath,
+          },
         },
         trigger: {
           type: SchedulableTriggerInputTypes.DATE,
@@ -190,15 +204,32 @@ export async function syncNotificationSchedule(
   if (settings.notifyAlgorithmPicks) {
     const chosenIds = new Set(characters.map(c => c.id));
     const freshPool = candidates.filter(c => !chosenIds.has(c.id));
-    const pick = pickEligibleCharacter(freshPool.length > 0 ? freshPool : candidates, discreet);
+    const candidatePool = freshPool.length > 0 ? freshPool : candidates;
+    const tasteProfile = await tasteEngineService.buildUserTasteProfile().catch(() => null);
+    const pick = tasteProfile
+      ? rankCandidatesForAlgorithmPick(
+          candidatePool,
+          c => scoreCandidateWithTaste({ candidate: c, profile: tasteProfile }),
+          discreet
+        )
+      : pickEligibleCharacter(candidatePool, discreet);
     if (pick) {
+      const pickMeta = pick as Character & { source?: string; fullPath?: string };
       const copy = formatAlgorithmPickNotification(pick.chatName || pick.name, discreet);
       const triggerMs = adjustForQuietHours(now + 24 * 60 * 60 * 1000, quietHours);
       await scheduleNotificationAsync({
         content: {
           title: copy.title,
           body: copy.body,
-          data: { kind: 'algorithm_pick', characterId: pick.id },
+          data: {
+            kind: 'algorithm_pick',
+            characterId: pick.id,
+            characterName: pick.chatName || pick.name,
+            avatarUrl: pick.avatarUrl || pick.avatar,
+            creatorHandle: pick.creator,
+            source: pickMeta.source,
+            fullPath: pickMeta.fullPath,
+          },
         },
         trigger: {
           type: SchedulableTriggerInputTypes.DATE,
@@ -251,18 +282,43 @@ export async function checkFollowedCreatorDropsNow(
 
   let seenMap = await readSeenMap();
   const collectedDrops: CreatorDropNotificationItem[] = [];
-  const slice = followed.slice(0, 8);
+  const rawCursor = await AsyncStorage.getItem(KEY_CREATOR_CURSOR).catch(() => null);
+  const currentCursor = rawCursor ? Number(rawCursor) || 0 : 0;
+  const { batch: slice, nextCursor } = sliceRotatingCreatorBatch(followed, currentCursor, 8);
+  await AsyncStorage.setItem(KEY_CREATOR_CURSOR, String(nextCursor)).catch(() => {});
 
   for (const handle of slice) {
     try {
-      const res = await communityCatalogService.fetchCreatorCharacters(handle, {
-        source: 'janitor',
-        limit: 6,
-        sort: 'latest',
-      });
+      const [janitorRes, chubRes] = await Promise.allSettled([
+        communityCatalogService.fetchCreatorCharacters(handle, {
+          source: 'janitor',
+          limit: 6,
+          sort: 'latest',
+        }),
+        communityCatalogService.fetchCreatorCharacters(handle, {
+          source: 'chub',
+          limit: 6,
+          sort: 'latest',
+        }),
+      ]);
+      const combinedChars = [
+        ...(janitorRes.status === 'fulfilled' ? janitorRes.value.characters : []).map(c => ({
+          ...c,
+          source: c.source || 'janitor',
+        })),
+        ...(chubRes.status === 'fulfilled' ? chubRes.value.characters : []).map(c => ({
+          ...c,
+          source: c.source || 'chub',
+        })),
+      ];
+      const deduped = new Map<string, (typeof combinedChars)[number]>();
+      for (const c of combinedChars) {
+        const key = String(c.id || c.characterId || '').trim();
+        if (key && !deduped.has(key)) deduped.set(key, c);
+      }
       const diff = diffNewCreatorDrops(
         handle,
-        res.characters.map(c => ({
+        Array.from(deduped.values()).map(c => ({
           id: c.id || c.characterId,
           name: c.name,
           avatarUrl: c.avatarUrl,
@@ -317,6 +373,8 @@ export async function checkFollowedCreatorDropsNow(
             data: {
               kind: 'creator_drop',
               characterId: eligibleDrop.characterId,
+              characterName: eligibleDrop.characterName,
+              avatarUrl: eligibleDrop.avatarUrl,
               creatorHandle: eligibleDrop.creatorHandle,
               source: eligibleDrop.source,
               fullPath: eligibleDrop.fullPath,

@@ -4,7 +4,7 @@
  * Avatar, Name, and Tagline docked cleanly at the BOTTOM.
  */
 
-import React, { useState, useEffect , useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,8 @@ import {
   StyleSheet,
   Modal,
   TouchableWithoutFeedback,
+  Animated,
+  Easing,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Heart, MessageCircle } from 'lucide-react-native';
@@ -45,22 +47,74 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
   const styles = useMemo(() => createStyles(palette), [palette]);
   const [currentIndex, setCurrentIndex] = useState(initialIndex || 0);
   const [showFullDesc, setShowFullDesc] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
+  const progressAnim = useRef(new Animated.Value(0)).current;
+  const progressValueRef = useRef(0);
+  const handleNextRef = useRef<() => void>(() => {});
+  const STORY_DURATION_MS = 6000;
+
+  useEffect(() => {
+    const id = progressAnim.addListener(({ value }) => {
+      progressValueRef.current = value;
+    });
+    return () => progressAnim.removeListener(id);
+  }, [progressAnim]);
 
   useEffect(() => {
     setCurrentIndex(initialIndex || 0);
     setShowFullDesc(false);
+    setIsPaused(false);
+    progressAnim.setValue(0);
+    progressValueRef.current = 0;
     if (visible) {
+      const initialLiked = new Set<string>(
+        characters.filter(c => c.isFavorite).map(c => c.id)
+      );
+      setLikedIds(initialLiked);
       storageService.getCommunityFavorites().then(favs => {
-        setLikedIds(new Set(favs.map(f => f.id)));
+        setLikedIds(prev => {
+          const next = new Set(prev);
+          for (const f of favs) next.add(f.id);
+          return next;
+        });
       }).catch(() => {});
     }
-  }, [initialIndex, visible]);
+  }, [initialIndex, visible, characters, progressAnim]);
+
+  useEffect(() => {
+    if (!visible || characters.length === 0) return;
+    progressAnim.setValue(0);
+    progressValueRef.current = 0;
+  }, [currentIndex, visible, characters.length, progressAnim]);
+
+  useEffect(() => {
+    if (!visible || characters.length === 0) return;
+    if (isPaused || showFullDesc) {
+      progressAnim.stopAnimation();
+      return;
+    }
+    const remainingRatio = Math.max(0.05, 1 - progressValueRef.current);
+    const anim = Animated.timing(progressAnim, {
+      toValue: 1,
+      duration: Math.round(STORY_DURATION_MS * remainingRatio),
+      easing: Easing.linear,
+      useNativeDriver: false,
+    });
+    anim.start(({ finished }) => {
+      if (finished) {
+        handleNextRef.current();
+      }
+    });
+    return () => {
+      anim.stop();
+    };
+  }, [visible, currentIndex, isPaused, showFullDesc, characters.length, progressAnim]);
 
   if (!visible || characters.length === 0) return null;
 
   const currentCharacter = characters[currentIndex] || characters[0];
-  const isLiked = Boolean(currentCharacter.isFavorite || likedIds.has(currentCharacter.id));
+  const isLiked = likedIds.has(currentCharacter.id);
 
   const handleLikeStory = async () => {
     const nextLiked = !isLiked;
@@ -99,6 +153,7 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
       onClose();
     }
   };
+  handleNextRef.current = handleNext;
 
   const handlePrev = () => {
     setShowFullDesc(false);
@@ -107,9 +162,10 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
     }
   };
 
-  const shortBio = currentCharacter.description.length > 140
-    ? currentCharacter.description.slice(0, 140) + '...'
-    : currentCharacter.description;
+  const safeDescription = String(currentCharacter.description || '');
+  const shortBio = safeDescription.length > 140
+    ? safeDescription.slice(0, 140) + '...'
+    : safeDescription;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -119,33 +175,57 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
           <Image source={{ uri: currentCharacter.avatar }} style={styles.fullCover} />
 
           {/* Top Progress Bar Segments */}
-          <View style={styles.topProgressRow}>
+          <View style={[styles.topProgressRow, { paddingTop: Math.max(16, insets.top + 8) }]}>
             {characters.map((_, i) => (
               <View
                 key={i}
                 style={[
                   styles.segment,
-                  i === currentIndex
-                    ? styles.segmentActive
-                    : i < currentIndex
-                    ? styles.segmentCompleted
-                    : styles.segmentInactive,
+                  i < currentIndex ? styles.segmentCompleted : styles.segmentInactive,
+                  { overflow: 'hidden' },
                 ]}
-              />
+              >
+                {i === currentIndex && (
+                  <Animated.View
+                    style={[
+                      styles.segmentActive,
+                      {
+                        height: '100%',
+                        width: progressAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: ['0%', '100%'],
+                        }),
+                      },
+                    ]}
+                  />
+                )}
+              </View>
             ))}
           </View>
 
           {/* Pinned Top-Right Close Button (Explicit Absolute Pinning) */}
-          <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={[styles.closeBtn, { top: Math.max(14, insets.top + 6) }]}
+            onPress={onClose}
+            activeOpacity={0.8}
+          >
             <X size={20} color="#FFFFFF" />
           </TouchableOpacity>
 
-          {/* Touch Gestures: Left Tap (Prev) / Right Tap (Next) */}
+          {/* Touch Gestures: Left Tap (Prev) / Right Tap (Next) + Hold-to-Pause */}
           <View style={styles.tapGestureArea}>
-            <TouchableWithoutFeedback onPress={handlePrev}>
+            <TouchableWithoutFeedback
+              onPress={handlePrev}
+              onPressIn={() => setIsPaused(true)}
+              onPressOut={() => setIsPaused(false)}
+            >
               <View style={styles.tapLeft} />
             </TouchableWithoutFeedback>
-            <TouchableWithoutFeedback onPress={handleNext}>
+            <TouchableWithoutFeedback
+              onPress={handleNext}
+              onPressIn={() => setIsPaused(true)}
+              onPressOut={() => setIsPaused(false)}
+            >
               <View style={styles.tapRight} />
             </TouchableWithoutFeedback>
           </View>
@@ -162,10 +242,10 @@ export const StoryViewerModal: React.FC<StoryViewerModalProps> = ({
             </View>
 
             <Text style={styles.bioText}>
-              {showFullDesc ? currentCharacter.description : shortBio}
+              {showFullDesc ? safeDescription : shortBio}
             </Text>
 
-            {currentCharacter.description.length > 140 && !showFullDesc && (
+            {safeDescription.length > 140 && !showFullDesc && (
               <TouchableOpacity onPress={() => setShowFullDesc(true)}>
                 <Text style={styles.readMoreText}>...Read more</Text>
               </TouchableOpacity>

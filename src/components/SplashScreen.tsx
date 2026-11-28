@@ -40,7 +40,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
   useEffect(() => {
     // Breathing cat animation
-    Animated.loop(
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.parallel([
           Animated.timing(pulseAnim, {
@@ -67,12 +67,16 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           }),
         ]),
       ])
-    ).start();
+    );
+    loop.start();
 
     const timer = setTimeout(() => {
       setMinDelayDone(true);
     }, 1600);
-    return () => clearTimeout(timer);
+    return () => {
+      loop.stop();
+      clearTimeout(timer);
+    };
   }, [pulseAnim, glowAnim]);
 
   useEffect(() => {
@@ -92,22 +96,23 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             styles.catWrapper,
             {
               shadowColor: palette.accent,
+              shadowOpacity: 0.55,
               transform: [{ scale: pulseAnim }],
-              shadowOpacity: glowAnim as any,
             },
           ]}
         >
-          <View
+          <Animated.View
             style={[
               styles.catGlowCircle,
               {
+                opacity: glowAnim,
                 borderColor: palette.accent,
                 backgroundColor: `rgba(${palette.accentRgb}, 0.08)`,
               },
             ]}
           >
             <NekoLogoSvg size={82} color={palette.accent} />
-          </View>
+          </Animated.View>
         </Animated.View>
 
         <Text style={styles.title}>NekoChat</Text>

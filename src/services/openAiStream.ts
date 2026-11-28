@@ -53,10 +53,14 @@ function parseBufferedResponseText(raw: string): { text: string; sawSseLines: bo
   let finishReason: string | undefined;
   try {
     const json = JSON.parse(raw);
-    fullText = json.choices?.[0]?.message?.content || json.choices?.[0]?.text || '';
+    const msg = json.choices?.[0]?.message;
+    const reasoning = msg?.reasoning_content || msg?.reasoning || '';
+    const content = msg?.content || json.choices?.[0]?.text || '';
+    fullText = `${reasoning ? `<think>${reasoning}</think>` : ''}${content}`;
     finishReason = json.choices?.[0]?.finish_reason ? String(json.choices[0].finish_reason) : undefined;
     return { text: fullText, sawSseLines: false, finishReason };
   } catch {
+    let inBufferedReasoning = false;
     raw.split('\n').forEach(line => {
       const l = line.trim();
       if (!l.startsWith('data:')) return;
@@ -65,12 +69,23 @@ function parseBufferedResponseText(raw: string): { text: string; sawSseLines: bo
       if (!data || data === '[DONE]') return;
       try {
         const j = JSON.parse(data);
-        fullText += extractDeltaContent(j);
+        const delta = j?.choices?.[0]?.delta || {};
+        const reasoning = delta.reasoning_content || delta.reasoning || '';
+        const content = extractDeltaContent(j);
+        if (reasoning) {
+          fullText += (inBufferedReasoning ? '' : '<think>') + reasoning;
+          inBufferedReasoning = true;
+        }
+        if (content) {
+          fullText += (inBufferedReasoning ? '</think>' : '') + content;
+          inBufferedReasoning = false;
+        }
         if (j?.choices?.[0]?.finish_reason) {
           finishReason = String(j.choices[0].finish_reason);
         }
       } catch {}
     });
+    if (inBufferedReasoning) fullText += '</think>';
     return { text: fullText, sawSseLines, finishReason };
   }
 }
@@ -133,7 +148,7 @@ export async function readOpenAiStream(
 
   const onAbort = () => {
     try {
-      reader.cancel();
+      void Promise.resolve(reader.cancel()).catch(() => {});
     } catch {}
   };
   signal.addEventListener('abort', onAbort, { once: true });
@@ -150,34 +165,38 @@ export async function readOpenAiStream(
       providerFinishAt = providerFinishAt ?? Date.now();
       return;
     }
+    let json: any;
     try {
-      const json = JSON.parse(data);
-      if (json.error) throw new Error(json.error.message || JSON.stringify(json.error));
-      const delta = json.choices?.[0]?.delta || {};
-      const reasoning = delta.reasoning_content || delta.reasoning || '';
-      const content = extractDeltaContent(json);
-      let chunk = '';
-      if (reasoning) {
-        chunk = (inReasoning ? '' : '<think>') + reasoning;
-        inReasoning = true;
-      }
-      if (content) {
-        chunk += (inReasoning ? '</think>' : '') + content;
-        inReasoning = false;
-      }
-      if (chunk) {
-        const now = Date.now();
-        if (firstDeltaAt === undefined) firstDeltaAt = now;
-        deltaTimestamps.push(now);
-        fullText += chunk;
-        options.onDelta(chunk);
-      }
-      if (json.choices?.[0]?.finish_reason) {
-        finishReason = String(json.choices[0].finish_reason);
-        providerFinishAt = providerFinishAt ?? Date.now();
-      }
-    } catch (e: any) {
-      if (e?.message && !/JSON/i.test(e.message)) throw e;
+      json = JSON.parse(data);
+    } catch {
+      // Ignore partial / malformed JSON lines inside SSE stream
+      return;
+    }
+    if (json.error) {
+      throw new Error(json.error.message || JSON.stringify(json.error));
+    }
+    const delta = json.choices?.[0]?.delta || {};
+    const reasoning = delta.reasoning_content || delta.reasoning || '';
+    const content = extractDeltaContent(json);
+    let chunk = '';
+    if (reasoning) {
+      chunk = (inReasoning ? '' : '<think>') + reasoning;
+      inReasoning = true;
+    }
+    if (content) {
+      chunk += (inReasoning ? '</think>' : '') + content;
+      inReasoning = false;
+    }
+    if (chunk) {
+      const now = Date.now();
+      if (firstDeltaAt === undefined) firstDeltaAt = now;
+      deltaTimestamps.push(now);
+      fullText += chunk;
+      options.onDelta(chunk);
+    }
+    if (json.choices?.[0]?.finish_reason) {
+      finishReason = String(json.choices[0].finish_reason);
+      providerFinishAt = providerFinishAt ?? Date.now();
     }
   };
 
@@ -211,9 +230,17 @@ export async function readOpenAiStream(
     }
   } finally {
     signal.removeEventListener('abort', onAbort);
+    if (typeof reader.releaseLock === 'function') {
+      try {
+        reader.releaseLock();
+      } catch {}
+    }
   }
 
-  if (inReasoning) fullText += '</think>';
+  if (inReasoning) {
+    fullText += '</think>';
+    options.onDelta('</think>');
+  }
   providerFinishAt = providerFinishAt ?? Date.now();
 
   const streamMode: StreamMode = signal.aborted

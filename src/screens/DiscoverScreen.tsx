@@ -39,10 +39,8 @@ import {
   Compass,
   Bookmark,
   RefreshCw,
-  Globe,
   Eye,
   EyeOff,
-  Users,
   CheckCircle2,
   Flame,
   LayoutGrid,
@@ -66,6 +64,7 @@ import {
   POPULAR_COMMUNITY_CATEGORIES,
 } from '../services/communityCatalogService';
 import { storageService } from '../services/storageService';
+import { confirmAction } from '../utils/platformAlert';
 import { GLASS } from '../theme/glassTheme';
 import { useTheme } from '../theme/ThemeContext';
 import { UiSkinTokens, getScreenBg, getSubtleSurfaceBg, getSurfaceBg } from '../theme/skins';
@@ -148,8 +147,9 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     if (isRefreshingRef.current || communityLoading) return;
     isRefreshingRef.current = true;
     setIsRefreshing(true);
+    setCurrentPage(1);
     try {
-      await fetchCharactersInitial();
+      await fetchCharactersInitial(1);
     } finally {
       isRefreshingRef.current = false;
       setIsRefreshing(false);
@@ -267,26 +267,6 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     setLoadingForYouDetail(false);
   };
 
-  useEffect(() => {
-    onMatchModeChange?.(topMode === 'match' || topMode === 'foryou');
-    if (topMode !== 'catalog') {
-      setCatalogScrollMode('top');
-      lastCatalogScrollYRef.current = 0;
-    }
-    if (topMode === 'foryou' && forYouItems.length === 0) {
-      setForYouLoading(true);
-      matchAlgorithmService
-        .getNextBatch(20, activePersona)
-        .then(batch => {
-          setForYouItems(batch.length > 0 ? batch : communityCharacters);
-        })
-        .catch(() => {
-          if (communityCharacters.length > 0) setForYouItems(communityCharacters);
-        })
-        .finally(() => setForYouLoading(false));
-    }
-  }, [topMode, onMatchModeChange]);
-
   // Sub-tabs in Catalog Grid
   const [activeTab, setActiveTab] = useState<DiscoverTab>('community');
   const [enableExternalCatalogs] = useState<boolean>(true);
@@ -301,11 +281,57 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
 
   // Segmented Controls State
   const [entityMode, setEntityMode] = useState<EntityMode>('characters');
-  const [sfwOnly, setSfwOnly] = useState<boolean>(false);
+  const [sfwOnly, setSfwOnly] = useState<boolean>(true);
+  const [ageConfirmed, setAgeConfirmed] = useState<boolean>(false);
+
+  useEffect(() => {
+    storageService
+      .getSettings()
+      .then(s => setAgeConfirmed(Boolean(s.ageConfirmed)))
+      .catch(() => { });
+  }, []);
   const [scopeMode, setScopeMode] = useState<ScopeMode>('all');
   const [communitySort, setCommunitySort] = useState<CatalogSort>('trending');
   const [librarySubTab, setLibrarySubTab] = useState<'latest' | 'liked' | 'creators'>('latest');
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const catalogRequestSeqRef = useRef(0);
+  const activePersonaRef = useRef(activePersona);
+  activePersonaRef.current = activePersona;
+  const communityCharsRef = useRef(communityCharacters);
+  communityCharsRef.current = communityCharacters;
+  const lastForYouSfwRef = useRef<boolean | null>(null);
+
+  useEffect(() => {
+    onMatchModeChange?.(topMode === 'match' || topMode === 'foryou');
+    if (topMode !== 'catalog') {
+      setCatalogScrollMode('top');
+      lastCatalogScrollYRef.current = 0;
+    }
+    const sfwChanged = lastForYouSfwRef.current !== sfwOnly;
+    if (topMode === 'foryou' && (forYouItems.length === 0 || sfwChanged)) {
+      lastForYouSfwRef.current = sfwOnly;
+      setForYouLoading(true);
+      matchAlgorithmService
+        .getNextBatch(20, activePersonaRef.current, undefined, {
+          sfwOnly,
+          callerKey: 'foryou',
+          resetPage: sfwChanged,
+        })
+        .then(batch => {
+          const fallback = sfwOnly
+            ? communityCharsRef.current.filter(c => !c.isNsfw)
+            : communityCharsRef.current;
+          setForYouItems(batch.length > 0 ? batch : fallback);
+        })
+        .catch(() => {
+          const fallback = sfwOnly
+            ? communityCharsRef.current.filter(c => !c.isNsfw)
+            : communityCharsRef.current;
+          if (fallback.length > 0) setForYouItems(fallback);
+        })
+        .finally(() => setForYouLoading(false));
+    }
+  }, [topMode, sfwOnly, forYouItems.length, onMatchModeChange]);
 
   // Search & Filter State
   const [communitySearchInput, setCommunitySearchInput] = useState<string>('');
@@ -320,8 +346,6 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     id?: string;
     avatarUrl?: string;
   } | null>(null);
-  const [scopeDropdownOpen, setScopeDropdownOpen] = useState<boolean>(false);
-  const [scopeMenuPos] = useState<{ top: number; left: number }>({ top: 220, left: 12 });
 
   // Social State
   const [followedCreators, setFollowedCreators] = useState<string[]>([]);
@@ -447,7 +471,9 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     };
 
     const tokens = communitySearch.trim().split(/\s+/).filter(Boolean);
-    const resolvedTagValues = new Set(selectedCategoryValues.filter(v => v !== 'all'));
+    const resolvedTagValues = new Set(
+      selectedCategoryValues.filter(v => v !== 'all' && v !== 'any')
+    );
     const extraChubTopics: string[] = [];
     const datacatWords: string[] = [];
     const chubWords: string[] = [];
@@ -461,7 +487,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
         );
         if (matchedCat) {
           resolvedTagValues.add(matchedCat.value);
-        } else if (rawSlug) {
+        } else if (rawSlug && rawSlug !== 'any') {
           extraChubTopics.push(CHUB_TOPIC_ALIASES[rawSlug] || rawSlug);
           datacatWords.push(rawSlug);
         }
@@ -474,13 +500,26 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
       }
     }
 
+    const mappedTagIds: string[] = [];
+    const matchedCategoryValues = new Set<string>();
+    for (const cat of POPULAR_COMMUNITY_CATEGORIES) {
+      if (resolvedTagValues.has(cat.value) && cat.tagId) {
+        mappedTagIds.push(cat.tagId);
+        matchedCategoryValues.add(cat.value);
+      }
+    }
+    for (const val of resolvedTagValues) {
+      if (!matchedCategoryValues.has(val) && !datacatWords.includes(val)) {
+        datacatWords.push(val);
+      }
+    }
+
     const datacatSearch = datacatWords.join(' ').trim();
     const chubSearch = chubWords.join(' ').trim();
-    const tagIds = POPULAR_COMMUNITY_CATEGORIES
-      .filter(c => resolvedTagValues.has(c.value) && c.tagId)
-      .map(c => c.tagId)
+    const tagIds = mappedTagIds.join(',');
+    const chubTopics = Array.from(new Set([...resolvedTagValues, ...extraChubTopics]))
+      .filter(t => t && t !== 'all' && t !== 'any')
       .join(',');
-    const chubTopics = Array.from(new Set([...resolvedTagValues, ...extraChubTopics])).join(',');
 
     return {
       datacatSearch: datacatSearch || undefined,
@@ -491,6 +530,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
   };
 
   const fetchCharactersInitial = async (page = 1) => {
+    const reqSeq = ++catalogRequestSeqRef.current;
     setCommunityLoading(true);
     setCommunityError(null);
     const smartQuery = buildSmartCatalogQuery();
@@ -504,6 +544,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
           sort: communitySort,
           sfwOnly,
         });
+        if (reqSeq !== catalogRequestSeqRef.current) return;
         setCommunityCharacters(res.characters);
         setCommunityTotalCount(res.totalCount);
         setHasMore(res.hasMore);
@@ -517,23 +558,37 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
           sort: communitySort,
           sfwOnly,
         });
+        if (reqSeq !== catalogRequestSeqRef.current) return;
         setCommunityCharacters(res.characters);
         setCommunityTotalCount(res.totalCount);
         setHasMore(res.hasMore);
         if (res.error) setCommunityError(res.error);
       }
     } catch (err: any) {
+      if (reqSeq !== catalogRequestSeqRef.current) return;
       setCommunityCharacters([]);
       setHasMore(false);
       setCommunityError(err?.message || 'Failed to fetch catalog feed');
     } finally {
-      setCommunityLoading(false);
+      if (reqSeq === catalogRequestSeqRef.current) {
+        setCommunityLoading(false);
+      }
     }
   };
 
   // True Infinite Scroll Handler (Triggered on End Reached)
   const handleLoadMore = async () => {
-    if (communityLoading || isLoadingMore || !hasMore || scopeMode === 'favorites' || scopeMode === 'following') return;
+    if (
+      activeTab !== 'community' ||
+      communityLoading ||
+      isLoadingMore ||
+      !hasMore ||
+      scopeMode === 'favorites' ||
+      scopeMode === 'following'
+    ) {
+      return;
+    }
+    const reqSeq = catalogRequestSeqRef.current;
     setIsLoadingMore(true);
     const nextPage = currentPage + 1;
     const smartQuery = buildSmartCatalogQuery();
@@ -563,6 +618,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
         newChars = res.characters;
         nextHasMore = res.hasMore;
       }
+      if (reqSeq !== catalogRequestSeqRef.current) return;
 
       setHasMore(nextHasMore);
       if (newChars.length > 0) {
@@ -574,7 +630,9 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
         setCurrentPage(nextPage);
       }
     } catch { } finally {
-      setIsLoadingMore(false);
+      if (reqSeq === catalogRequestSeqRef.current) {
+        setIsLoadingMore(false);
+      }
     }
   };
 
@@ -618,6 +676,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     setFavoriteCharacters(prev =>
       optimisticNext ? [char, ...prev.filter(f => f.id !== char.id)] : prev.filter(f => f.id !== char.id)
     );
+    matchAlgorithmService.recordUserLike(char, optimisticNext).catch(() => { });
     const next = await storageService.toggleCommunityFavorite(char as any);
     loadSocialData();
     showToast(next ? `❤️ Added ${char.name} to Favorites` : `Removed from Favorites`);
@@ -750,7 +809,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     // 2. Explore All Tab: show live community catalog
     let list = communityCharacters;
     if (scopeMode === 'favorites') {
-      list = favoriteCharacters.length > 0 ? favoriteCharacters : communityCharacters.slice(0, 4);
+      list = favoriteCharacters;
     } else if (scopeMode === 'following') {
       if (followedCreators.length === 0) {
         list = [];
@@ -784,6 +843,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     favoriteCharacters,
     followedCreators,
     activeTab,
+    librarySubTab,
     characters,
     communitySearch,
     sfwOnly,
@@ -1128,7 +1188,23 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 borderColor: 'rgba(244, 63, 94, 0.5)',
               },
             ]}
-            onPress={() => setSfwOnly(prev => !prev)}
+            onPress={async () => {
+              if (!sfwOnly) {
+                setSfwOnly(true);
+                return;
+              }
+              if (!ageConfirmed) {
+                const ok = await confirmAction(
+                  '18+ Content Confirmation',
+                  'Confirm that you are 18 years or older to browse NSFW character cards.',
+                  'I am 18+'
+                );
+                if (!ok) return;
+                setAgeConfirmed(true);
+                storageService.saveSettings({ ageConfirmed: true }).catch(() => { });
+              }
+              setSfwOnly(false);
+            }}
             activeOpacity={0.8}
           >
             {sfwOnly ? (
@@ -1169,7 +1245,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     isSelected && { color: palette.accent, fontWeight: '700' },
                   ]}
                 >
-                  {chip.value === 'all' ? 'All Tags' : `#${chip.value}`}
+                  {chip.value === 'all' ? t('discover.allTags') : `#${chip.value}`}
                 </Text>
               </TouchableOpacity>
             );
@@ -1199,6 +1275,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
           <TinderDeck
             characters={communityCharacters.length > 0 ? communityCharacters : (characters as any)}
             activePersona={activePersona}
+            sfwOnly={sfwOnly}
             onBack={() => {
               LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
               setTopMode('catalog');
@@ -1259,7 +1336,10 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 if (forYouLoading || forYouLoadingMoreRef.current) return;
                 forYouLoadingMoreRef.current = true;
                 matchAlgorithmService
-                  .getNextBatch(12, activePersona)
+                  .getNextBatch(12, activePersona, undefined, {
+                    sfwOnly,
+                    callerKey: 'foryou',
+                  })
                   .then(more => {
                     if (more.length > 0) {
                       setForYouItems(prev => {
@@ -1395,7 +1475,6 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                               onPress={() => {
                                 forYouEngagedIdsRef.current.add(item.id);
                                 handleToggleCommunityFavorite(item);
-                                matchAlgorithmService.recordUserLike(item, !isLiked).catch(() => { });
                               }}
                               activeOpacity={0.8}
                             >
@@ -1519,59 +1598,6 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
         </View>
       ) : (
         <>
-          <Modal
-            visible={scopeDropdownOpen}
-            transparent
-            animationType="fade"
-            onRequestClose={() => setScopeDropdownOpen(false)}
-          >
-            <TouchableOpacity
-              style={styles.scopeDropdownOverlay}
-              activeOpacity={1}
-              onPress={() => setScopeDropdownOpen(false)}
-            >
-              <View
-                style={[styles.scopeMenuCard, { top: scopeMenuPos.top, left: scopeMenuPos.left }]}
-                onStartShouldSetResponder={() => true}
-              >
-                {([
-                  { key: 'all' as ScopeMode, label: 'All Companions', icon: Globe },
-                  { key: 'following' as ScopeMode, label: 'Following Creators', icon: Users, count: followedCreators.length },
-                  { key: 'favorites' as ScopeMode, label: 'Favorites', icon: Heart, count: favoriteCharacters.length },
-                ]).map(opt => {
-                  const Icon = opt.icon;
-                  const isSelected = scopeMode === opt.key;
-                  return (
-                    <TouchableOpacity
-                      key={opt.key}
-                      style={[styles.scopeMenuItem, isSelected && styles.scopeMenuItemActive]}
-                      onPress={() => {
-                        setScopeMode(opt.key);
-                        setScopeDropdownOpen(false);
-                      }}
-                      activeOpacity={0.8}
-                    >
-                      <View style={[styles.scopeMenuIconWrap, isSelected && styles.scopeMenuIconWrapActive]}>
-                        <Icon size={13} color={isSelected ? '#000000' : palette.accent} />
-                      </View>
-                      <Text style={[styles.scopeMenuText, isSelected && styles.scopeMenuTextActive]}>
-                        {opt.label}
-                      </Text>
-                      {typeof opt.count === 'number' && opt.count > 0 && (
-                        <View style={[styles.scopeCountBadge, isSelected && styles.scopeCountBadgeActive]}>
-                          <Text style={[styles.scopeCountBadgeText, isSelected && styles.scopeCountBadgeTextActive]}>
-                            {opt.count}
-                          </Text>
-                        </View>
-                      )}
-                      {isSelected && <Check size={13} color="#000000" style={{ marginLeft: 6 }} />}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </TouchableOpacity>
-          </Modal>
-
           {/* ── Floating Collapsible Header (Transparent Frosted Blur) ── */}
           {catalogScrollMode !== 'top' && (
             <Animated.View
@@ -1649,265 +1675,288 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 style={{ flex: 1 }}
               >
                 {(communityLoading || (scopeMode === 'following' && followingLoading && displayedCharacters.length === 0)) ? (
-              <View style={{ flex: 1 }}>
-                {renderTopPrimarySwitcher()}
-                {renderCatalogControls()}
-                <View style={styles.loaderBox}>
-                  <NekoPulseLoader
-                    size={46}
-                    label={
-                      scopeMode === 'following'
-                        ? 'Loading companions from followed creators...'
-                        : 'Loading NekoChat companions...'
-                    }
-                  />
-                </View>
-              </View>
-            ) : entityMode === 'creators' ? (
-              <FlatList
-                key="creators-list"
-                data={
-                  activeTab === 'library'
-                    ? creatorProfiles.filter(cr =>
-                      followedCreators.some(f => f.toLowerCase() === cr.creatorName.toLowerCase())
-                    )
-                    : creatorProfiles
-                }
-                keyExtractor={item => item.creatorName}
-                contentContainerStyle={styles.creatorsList}
-                ListHeaderComponent={
-                  <View style={{ marginHorizontal: -12 }}>
+                  <View style={{ flex: 1 }}>
                     {renderTopPrimarySwitcher()}
                     {renderCatalogControls()}
+                    <View style={styles.loaderBox}>
+                      <NekoPulseLoader
+                        size={46}
+                        label={
+                          scopeMode === 'following'
+                            ? 'Loading companions from followed creators...'
+                            : 'Loading NekoChat companions...'
+                        }
+                      />
+                    </View>
                   </View>
-                }
-                onScroll={handleCatalogScroll}
-                scrollEventThrottle={16}
-                onEndReached={activeTab === 'community' ? handleLoadMore : undefined}
-                onEndReachedThreshold={0.5}
-                renderItem={({ item: creator }) => {
-                  const isFollowing = followedCreators.some(
-                    f => f.toLowerCase() === creator.creatorName.toLowerCase()
-                  );
-                  return (
-                    <View style={styles.creatorCard}>
-                      <View style={styles.creatorCardTop}>
-                        {creator.avatarUrl ? (
-                          <Image source={{ uri: creator.avatarUrl }} style={styles.creatorAvatar} />
-                        ) : (
-                          <View style={[styles.creatorAvatar, { alignItems: 'center', justifyContent: 'center' }]}>
-                            <Text style={{ fontSize: 16, fontWeight: '800', color: palette.accent }}>
-                              {creator.creatorName.charAt(0).toUpperCase()}
+                ) : entityMode === 'creators' ? (
+                  <FlatList
+                    key="creators-list"
+                    data={
+                      activeTab === 'library'
+                        ? creatorProfiles.filter(cr =>
+                          followedCreators.some(f => f.toLowerCase() === cr.creatorName.toLowerCase())
+                        )
+                        : creatorProfiles
+                    }
+                    keyExtractor={item => item.creatorName}
+                    contentContainerStyle={styles.creatorsList}
+                    ListHeaderComponent={
+                      <View style={{ marginHorizontal: -12 }}>
+                        {renderTopPrimarySwitcher()}
+                        {renderCatalogControls()}
+                        <Text
+                          style={{
+                            color: '#64748b',
+                            fontSize: 11,
+                            paddingHorizontal: 16,
+                            paddingBottom: 8,
+                          }}
+                        >
+                          Creators from loaded catalog results · follows saved on-device
+                        </Text>
+                      </View>
+                    }
+                    onScroll={handleCatalogScroll}
+                    scrollEventThrottle={16}
+                    onEndReached={activeTab === 'community' ? handleLoadMore : undefined}
+                    onEndReachedThreshold={0.5}
+                    renderItem={({ item: creator }) => {
+                      const isFollowing = followedCreators.some(
+                        f => f.toLowerCase() === creator.creatorName.toLowerCase()
+                      );
+                      return (
+                        <View style={styles.creatorCard}>
+                          <View style={styles.creatorCardTop}>
+                            {creator.avatarUrl ? (
+                              <Image source={{ uri: creator.avatarUrl }} style={styles.creatorAvatar} />
+                            ) : (
+                              <View style={[styles.creatorAvatar, { alignItems: 'center', justifyContent: 'center' }]}>
+                                <Text style={{ fontSize: 16, fontWeight: '800', color: palette.accent }}>
+                                  {creator.creatorName.charAt(0).toUpperCase()}
+                                </Text>
+                              </View>
+                            )}
+                            <View style={styles.creatorInfoCol}>
+                              <View style={styles.creatorNameRow}>
+                                <Text style={styles.creatorCardName}>@{creator.creatorName}</Text>
+                                {Boolean((creator as any).creatorVerified) && (
+                                  <CheckCircle2 size={13} color={palette.accent} style={{ marginLeft: 3 }} />
+                                )}
+                              </View>
+                              <Text style={styles.creatorBotCount}>{creator.botCount} public companions</Text>
+                            </View>
+
+                            <TouchableOpacity
+                              style={[
+                                styles.creatorFollowBtn,
+                                isFollowing && [styles.creatorFollowBtnActive, { backgroundColor: palette.accent, borderColor: palette.accent }],
+                              ]}
+                              onPress={() => handleToggleFollowCreator(creator.creatorName)}
+                              activeOpacity={0.8}
+                            >
+                              <Text
+                                style={[
+                                  styles.creatorFollowBtnText,
+                                  isFollowing && styles.creatorFollowBtnTextActive,
+                                ]}
+                              >
+                                {isFollowing ? 'Following' : '+ Follow'}
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+
+                          {creator.sampleBots.length > 0 && (
+                            <Text style={styles.creatorSampleText} numberOfLines={1}>
+                              Notable bots: <Text style={{ color: '#e2e8f0' }}>{creator.sampleBots.join(', ')}</Text>
                             </Text>
-                          </View>
-                        )}
-                        <View style={styles.creatorInfoCol}>
-                          <View style={styles.creatorNameRow}>
-                            <Text style={styles.creatorCardName}>@{creator.creatorName}</Text>
-                            <CheckCircle2 size={13} color={palette.accent} style={{ marginLeft: 3 }} />
-                          </View>
-                          <Text style={styles.creatorBotCount}>{creator.botCount} public companions</Text>
-                        </View>
+                          )}
 
-                        <TouchableOpacity
-                          style={[
-                            styles.creatorFollowBtn,
-                            isFollowing && [styles.creatorFollowBtnActive, { backgroundColor: palette.accent, borderColor: palette.accent }],
-                          ]}
-                          onPress={() => handleToggleFollowCreator(creator.creatorName)}
-                          activeOpacity={0.8}
-                        >
-                          <Text
-                            style={[
-                              styles.creatorFollowBtnText,
-                              isFollowing && styles.creatorFollowBtnTextActive,
-                            ]}
-                          >
-                            {isFollowing ? 'Following' : '+ Follow'}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-
-                      {creator.sampleBots.length > 0 && (
-                        <Text style={styles.creatorSampleText} numberOfLines={1}>
-                          Notable bots: <Text style={{ color: '#e2e8f0' }}>{creator.sampleBots.join(', ')}</Text>
-                        </Text>
-                      )}
-
-                      <TouchableOpacity
-                        style={styles.viewBotsBtn}
-                        onPress={() => {
-                          setSelectedCreator({
-                            name: creator.creatorName,
-                            avatarUrl: creator.avatarUrl,
-                          });
-                        }}
-                        activeOpacity={0.8}
-                      >
-                        <Text style={[styles.viewBotsBtnText, { color: palette.accent }]}>
-                          View Creator Profile & Companions →
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  );
-                }}
-                ListFooterComponent={
-                  isLoadingMore && activeTab === 'community' ? (
-                    <View style={styles.footerLoader}>
-                      <NekoPulseLoader size={26} label="Loading more creators..." />
-                    </View>
-                  ) : undefined
-                }
-              />
-            ) : (
-              <FlatList
-                key="characters-grid"
-                data={displayedCharacters}
-                keyExtractor={item => item.id}
-                numColumns={2}
-                initialNumToRender={6}
-                maxToRenderPerBatch={6}
-                windowSize={5}
-                updateCellsBatchingPeriod={50}
-                removeClippedSubviews={Platform.OS === 'android'}
-                columnWrapperStyle={styles.twoColumnWrapper}
-                contentContainerStyle={styles.cardsContainer}
-                ListHeaderComponent={
-                  <View style={{ marginHorizontal: -12 }}>
-                    {renderTopPrimarySwitcher()}
-                    {renderCatalogControls()}
-                  </View>
-                }
-                onScroll={handleCatalogScroll}
-                scrollEventThrottle={16}
-                onEndReached={handleLoadMore}
-                onEndReachedThreshold={0.5}
-                refreshControl={
-                  <RefreshControl
-                    refreshing={isRefreshing}
-                    onRefresh={handleRefreshCatalog}
-                    tintColor={palette.accent}
-                    colors={[palette.accent]}
-                  />
-                }
-                renderItem={({ item }) => (
-                  <CommunityCharacterCard
-                    character={item}
-                    onSelect={c => {
-                      matchAlgorithmService.recordInteraction(c, 'dwell').catch(() => { });
-                      setSelectedCommunityChar(c);
-                    }}
-                    onStartChat={c => {
-                      matchAlgorithmService.recordInteraction(c, 'chat').catch(() => { });
-                      onStartChat(c);
-                    }}
-                    onImport={c => {
-                      matchAlgorithmService.recordInteraction(c, 'chat').catch(() => { });
-                      onImportCard?.(c);
-                      showToast(`✨ Imported "${c.name}" into My Library!`);
-                    }}
-                    isBookmarked={favoriteIdSet.has(item.id)}
-                    onToggleBookmark={() => handleToggleCommunityFavorite(item)}
-                    isFollowingCreator={followedCreatorSet.has(
-                      (item.creatorName || '').replace(/^@+/, '').toLowerCase()
-                    )}
-                    onToggleFollowCreator={creatorName =>
-                      handleToggleFollowCreator(creatorName)
-                    }
-                    onCreatorClick={cName => {
-                      setSelectedCreator({
-                        name: cName,
-                        id: item.creatorId,
-                      });
-                    }}
-                    onTagClick={(tagId, tagName) => {
-                      const matchedCat = POPULAR_COMMUNITY_CATEGORIES.find(c => c.tagId === tagId);
-                      if (matchedCat) {
-                        handleToggleCategory(matchedCat.value);
-                      } else {
-                        setCommunitySearchInput(tagName);
-                        setCommunitySearch(tagName);
-                      }
-                    }}
-                  />
-                )}
-                ListFooterComponent={
-                  isLoadingMore && scopeMode === 'all' ? (
-                    <View style={styles.footerLoader}>
-                      <NekoPulseLoader size={26} label="Streaming more characters..." />
-                    </View>
-                  ) : undefined
-                }
-                ListEmptyComponent={
-                  communityError ? (
-                    <View style={styles.errorContainer}>
-                      <View style={styles.errorIconCircle}>
-                        <Sparkles size={24} color="#f43f5e" />
-                      </View>
-                      <Text style={styles.errorTitle}>
-                        {catalogSource === 'local_db'
-                          ? 'MySQL Backend Offline'
-                          : catalogSource === 'janitor'
-                            ? 'JanitorAI Gateway Offline (Port 3001)'
-                            : 'Chub.ai Feed Unavailable'}
-                      </Text>
-                      <Text style={styles.errorDesc}>
-                        {catalogSource === 'local_db'
-                          ? `${communityError}\n\nStart MySQL in XAMPP, run "npm run proxy", and set your Backend URL in Settings → Account & MySQL.`
-                          : catalogSource === 'janitor'
-                            ? 'Buka terminal baru di folder NekoChat dan jalankan "npm run proxy" untuk mengaktifkan proxy JanitorAI tanpa mock data.'
-                            : communityError}
-                      </Text>
-                      <View style={styles.errorActionsRow}>
-                        <TouchableOpacity
-                          style={styles.errorRetryBtn}
-                          onPress={() => fetchCharactersInitial(1)}
-                          activeOpacity={0.8}
-                        >
-                          <RefreshCw size={13} color="#000000" style={{ marginRight: 6 }} />
-                          <Text style={styles.errorRetryBtnText}>Retry Connection</Text>
-                        </TouchableOpacity>
-
-                        {catalogSource === 'janitor' && (
                           <TouchableOpacity
-                            style={styles.errorSwitchBtn}
+                            style={styles.viewBotsBtn}
                             onPress={() => {
-                              setCatalogSource('chub');
-                              setCurrentPage(1);
+                              setSelectedCreator({
+                                name: creator.creatorName,
+                                avatarUrl: creator.avatarUrl,
+                              });
                             }}
                             activeOpacity={0.8}
                           >
-                            <Text style={styles.errorSwitchBtnText}>Switch to Chub.ai</Text>
+                            <Text style={[styles.viewBotsBtnText, { color: palette.accent }]}>
+                              View Creator Profile & Companions →
+                            </Text>
                           </TouchableOpacity>
-                        )}
+                        </View>
+                      );
+                    }}
+                    ListFooterComponent={
+                      isLoadingMore && activeTab === 'community' ? (
+                        <View style={styles.footerLoader}>
+                          <NekoPulseLoader size={26} label="Loading more creators..." />
+                        </View>
+                      ) : undefined
+                    }
+                  />
+                ) : (
+                  <FlatList
+                    key="characters-grid"
+                    data={displayedCharacters}
+                    keyExtractor={item => item.id}
+                    numColumns={2}
+                    initialNumToRender={6}
+                    maxToRenderPerBatch={6}
+                    windowSize={5}
+                    updateCellsBatchingPeriod={50}
+                    removeClippedSubviews={Platform.OS === 'android'}
+                    columnWrapperStyle={styles.twoColumnWrapper}
+                    contentContainerStyle={styles.cardsContainer}
+                    ListHeaderComponent={
+                      <View style={{ marginHorizontal: -12 }}>
+                        {renderTopPrimarySwitcher()}
+                        {renderCatalogControls()}
                       </View>
-                    </View>
-                  ) : (
-                    <View style={styles.emptyContainer}>
-                      <Sparkles size={28} color="#9ca3af" style={{ marginBottom: 10 }} />
-                      <Text style={styles.emptyTitle}>
-                        {scopeMode === 'following'
-                          ? followedCreators.length === 0
-                            ? 'No Followed Creators Yet'
-                            : 'No Companions Found'
-                          : scopeMode === 'favorites'
-                            ? 'No Saved Favorites'
-                            : 'No Characters Found'}
-                      </Text>
-                      <Text style={styles.emptyDesc}>
-                        {scopeMode === 'following'
-                          ? followedCreators.length === 0
-                            ? 'Tap "+ Follow" on any character card to see companions from your favorite creators here.'
-                            : `Following ${followedCreators.map(f => '@' + f.replace(/^@+/, '')).join(', ')}, but no matching public companions were found in ${catalogSource === 'janitor' ? 'JanitorAI' : 'Chub.ai'}.`
-                          : scopeMode === 'favorites'
-                            ? 'Tap the Bookmark icon on any card to save it here for fast access.'
-                            : 'Try adjusting your search terms or selecting another tag.'}
-                      </Text>
-                    </View>
-                  )
-                }
-              />
-            )}
+                    }
+                    onScroll={handleCatalogScroll}
+                    scrollEventThrottle={16}
+                    onEndReached={activeTab === 'community' ? handleLoadMore : undefined}
+                    onEndReachedThreshold={0.5}
+                    refreshControl={
+                      <RefreshControl
+                        refreshing={isRefreshing}
+                        onRefresh={handleRefreshCatalog}
+                        tintColor={palette.accent}
+                        colors={[palette.accent]}
+                      />
+                    }
+                    renderItem={({ item }) => (
+                      <CommunityCharacterCard
+                        character={item}
+                        onSelect={c => {
+                          matchAlgorithmService.recordInteraction(c, 'dwell').catch(() => { });
+                          setSelectedCommunityChar(c);
+                        }}
+                        onStartChat={c => {
+                          matchAlgorithmService.recordInteraction(c, 'chat').catch(() => { });
+                          onStartChat(c);
+                        }}
+                        onImport={c => {
+                          matchAlgorithmService.recordInteraction(c, 'chat').catch(() => { });
+                          onImportCard?.(c);
+                          showToast(`✨ Imported "${c.name}" into My Library!`);
+                        }}
+                        isLiked={favoriteIdSet.has(item.id)}
+                        onToggleLike={c => handleToggleCommunityFavorite(c)}
+                        isBookmarked={favoriteIdSet.has(item.id)}
+                        onToggleBookmark={() => handleToggleCommunityFavorite(item)}
+                        isFollowingCreator={followedCreatorSet.has(
+                          (item.creatorName || '').replace(/^@+/, '').toLowerCase()
+                        )}
+                        onToggleFollowCreator={creatorName =>
+                          handleToggleFollowCreator(creatorName)
+                        }
+                        onCreatorClick={cName => {
+                          setSelectedCreator({
+                            name: cName,
+                            id: item.creatorId,
+                          });
+                        }}
+                        onTagClick={(tagId, tagName) => {
+                          const normTag = (tagName || '').toLowerCase().replace(/^#/, '').trim();
+                          const matchedCat = POPULAR_COMMUNITY_CATEGORIES.find(
+                            c =>
+                              (c.tagId && c.tagId === tagId) ||
+                              c.value.toLowerCase() === normTag ||
+                              c.label.replace(/^#/, '').toLowerCase() === normTag
+                          );
+                          if (matchedCat && matchedCat.value !== 'all') {
+                            handleToggleCategory(matchedCat.value);
+                          } else if (tagName) {
+                            setCommunitySearchInput(tagName);
+                            setCommunitySearch(tagName);
+                          }
+                        }}
+                      />
+                    )}
+                    ListFooterComponent={
+                      isLoadingMore && scopeMode === 'all' ? (
+                        <View style={styles.footerLoader}>
+                          <NekoPulseLoader size={26} label="Streaming more characters..." />
+                        </View>
+                      ) : undefined
+                    }
+                    ListEmptyComponent={
+                      communityError ? (
+                        <View style={styles.errorContainer}>
+                          <View style={styles.errorIconCircle}>
+                            <Sparkles size={24} color="#f43f5e" />
+                          </View>
+                          <Text style={styles.errorTitle}>
+                            {catalogSource === 'local_db'
+                              ? 'MySQL Backend Offline'
+                              : catalogSource === 'janitor'
+                                ? 'JanitorAI Gateway Offline (Port 3001)'
+                                : 'Chub.ai Feed Unavailable'}
+                          </Text>
+                          <Text style={styles.errorDesc}>
+                            {catalogSource === 'local_db'
+                              ? `${communityError}\n\nStart MySQL in XAMPP, run "npm run proxy", and set your Backend URL in Settings → Account & MySQL.`
+                              : catalogSource === 'janitor'
+                                ? 'Buka terminal baru di folder NekoChat dan jalankan "npm run proxy" untuk mengaktifkan proxy JanitorAI tanpa mock data.'
+                                : communityError}
+                          </Text>
+                          <View style={styles.errorActionsRow}>
+                            <TouchableOpacity
+                              style={styles.errorRetryBtn}
+                              onPress={() => {
+                                setCurrentPage(1);
+                                fetchCharactersInitial(1);
+                              }}
+                              activeOpacity={0.8}
+                            >
+                              <RefreshCw size={13} color="#000000" style={{ marginRight: 6 }} />
+                              <Text style={styles.errorRetryBtnText}>Retry Connection</Text>
+                            </TouchableOpacity>
+
+                            {catalogSource === 'janitor' && (
+                              <TouchableOpacity
+                                style={styles.errorSwitchBtn}
+                                onPress={() => {
+                                  setCatalogSource('chub');
+                                  setCurrentPage(1);
+                                }}
+                                activeOpacity={0.8}
+                              >
+                                <Text style={styles.errorSwitchBtnText}>Switch to Chub.ai</Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        </View>
+                      ) : (
+                        <View style={styles.emptyContainer}>
+                          <Sparkles size={28} color="#9ca3af" style={{ marginBottom: 10 }} />
+                          <Text style={styles.emptyTitle}>
+                            {scopeMode === 'following'
+                              ? followedCreators.length === 0
+                                ? 'No Followed Creators Yet'
+                                : 'No Companions Found'
+                              : scopeMode === 'favorites'
+                                ? 'No Saved Favorites'
+                                : 'No Characters Found'}
+                          </Text>
+                          <Text style={styles.emptyDesc}>
+                            {scopeMode === 'following'
+                              ? followedCreators.length === 0
+                                ? 'Tap "+ Follow" on any character card to see companions from your favorite creators here.'
+                                : `Following ${followedCreators.map(f => '@' + f.replace(/^@+/, '')).join(', ')}, but no matching public companions were found in ${catalogSource === 'janitor' ? 'JanitorAI' : 'Chub.ai'}.`
+                              : scopeMode === 'favorites'
+                                ? 'Tap the Bookmark icon on any card to save it here for fast access.'
+                                : 'Try adjusting your search terms or selecting another tag.'}
+                          </Text>
+                        </View>
+                      )
+                    }
+                  />
+                )}
               </AnimatedTabTransition>
             );
             return Platform.OS === 'ios' ? (
@@ -2153,6 +2202,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
           onImportCard?.(char);
           showToast(`✨ Imported "${char.name}" into My Library!`);
         }}
+        isFavorite={selectedCommunityChar ? favoriteIdSet.has(selectedCommunityChar.id) : undefined}
         onToggleFavorite={handleToggleCommunityFavorite}
         onTagClick={tagName => {
           setSelectedCommunityChar(null);
@@ -2206,7 +2256,12 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
           setSfwOnly(true);
           setScopeMode('all');
         }}
-        onApply={() => fetchCharactersInitial(1)}
+        onApply={() => {
+          if (communityError && !communityLoading) {
+            setCurrentPage(1);
+            fetchCharactersInitial(1);
+          }
+        }}
         matchingCount={communityTotalCount}
         entityMode={entityMode}
         onChangeEntityMode={setEntityMode}
@@ -2225,764 +2280,764 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const surfaceBg = getSurfaceBg(palette, skin);
   const subtleSurfaceBg = getSubtleSurfaceBg(palette, skin);
   return StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: screenBg,
-  },
-  toastBox: {
-    position: 'absolute',
-    top: 10,
-    left: '10%',
-    right: '10%',
-    zIndex: 9999,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(20, 24, 15, 0.96)',
-    borderWidth: 1,
-    borderColor: palette.accent,
-    borderRadius: 14,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    shadowColor: palette.accent,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-  },
-  toastText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: palette.accent,
-  },
-  topBrandHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingTop: Platform.OS === 'ios' ? 44 : 10,
-    paddingBottom: 8,
-    backgroundColor: screenBg,
-    borderBottomWidth: 1,
-    borderBottomColor: '#121622',
-  },
-  brandLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  brandIconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: surfaceBg,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  brandTitleWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  brandTitleText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.3,
-  },
-  brandDotLime: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: palette.accent,
-    marginLeft: 5,
-  },
-  brandRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  bellUnreadDot: {
-    position: 'absolute',
-    top: 6,
-    right: 7,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: palette.accent,
-  },
-  profileAvatarCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#1b1a2e',
-    borderWidth: 1.5,
-    borderColor: palette.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  profileAvatarLetter: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: palette.accent,
-  },
-  topPrimaryBar: {
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
-    backgroundColor: 'transparent',
-  },
-  topPrimaryPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: surfaceBg,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    padding: 3,
-  },
-  topPrimaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 6.5,
-    borderRadius: 18,
-  },
-  topPrimaryBtnActive: {
-    backgroundColor: palette.accent,
-    shadowColor: palette.accent,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.4,
-    shadowRadius: 4,
-  },
-  topPrimaryBtnText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#9ca3af',
-  },
-  topPrimaryBtnTextActive: {
-    color: '#000000',
-    fontWeight: '800',
-  },
-  subHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
-    backgroundColor: 'transparent',
-  },
-  viewSwitcher: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: surfaceBg,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    padding: 2.5,
-    gap: 4,
-  },
-  viewTabBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingVertical: 5.5,
-    borderRadius: 8,
-  },
-  viewTabBtnActive: {
-    backgroundColor: palette.accent,
-  },
-  viewTabBtnText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  viewTabBtnTextActive: {
-    color: '#000000',
-  },
-  greenPulseDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#000000',
-    marginLeft: 4,
-  },
-  libraryCountPill: {
-    backgroundColor: '#1b1e28',
-    borderRadius: 4,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    marginLeft: 4,
-  },
-  libraryCountText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#d1d5db',
-  },
-  subHeaderRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  sourcePillSwitch: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: surfaceBg,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    padding: 2,
-  },
-  sourcePillBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 6,
-  },
-  sourcePillBtnActive: {
-    backgroundColor: palette.accent,
-  },
-  sourcePillText: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    color: '#9ca3af',
-  },
-  sourcePillTextActive: {
-    color: '#000000',
-  },
-  iconBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 7,
-    backgroundColor: surfaceBg,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchContainer: {
-    paddingHorizontal: 12,
-    paddingTop: 8,
-    paddingBottom: 5,
-  },
-  searchContainerSticky: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    backgroundColor: screenBg,
-    borderBottomWidth: 1,
-    borderBottomColor: '#161a26',
-    zIndex: 20,
-  },
-  stickyFilterToggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: surfaceBg,
-    paddingHorizontal: 10,
-    height: 36,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: `rgba(${palette.accentRgb}, 0.35)`,
-  },
-  stickyFilterToggleText: {
-    color: palette.accent,
-    fontSize: 11,
-    fontWeight: '700',
-    marginLeft: 4,
-  },
-  searchBarWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: GLASS.bgSubtle,
-    borderWidth: 1,
-    borderColor: GLASS.border,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    height: 36,
-    ...GLASS.backdrop,
-  },
-  searchIcon: {
-    marginRight: 7,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 11,
-    color: '#FFFFFF',
-    padding: 0,
-  },
-  clearBtn: {
-    padding: 3,
-  },
-  enterBadge: {
-    backgroundColor: subtleSurfaceBg,
-    borderWidth: 1,
-    borderColor: '#22293d',
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  enterBadgeText: {
-    fontSize: 8.5,
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-    color: '#9ca3af',
-    fontWeight: '700',
-  },
-  tagStripContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    gap: 5,
-  },
-  tagDrawerBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
-    backgroundColor: GLASS.bgSubtle,
-    borderWidth: 1,
-    borderColor: GLASS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...GLASS.backdrop,
-  },
-  tagStripScroll: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  tagStripWrapped: {
-    flexWrap: 'wrap',
-  },
-  communityTagChip: {
-    backgroundColor: GLASS.bgSubtle,
-    borderWidth: 1,
-    borderColor: GLASS.border,
-    borderRadius: 8,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    ...GLASS.backdrop,
-  },
-  communityTagChipActive: {
-    backgroundColor: palette.accent,
-    borderColor: palette.accent,
-  },
-  communityTagText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: '#9ca3af',
-  },
-  communityTagTextActive: {
-    color: '#000000',
-    fontWeight: '800',
-  },
-  expandChevronBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 7,
-    backgroundColor: surfaceBg,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterPillsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingTop: 4,
-    gap: 7,
-  },
-  pillGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: GLASS.bgSubtle,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: GLASS.border,
-    padding: 2,
-    overflow: 'hidden',
-    ...GLASS.backdrop,
-  },
-  pillGroupFull: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: GLASS.bgSubtle,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: GLASS.border,
-    padding: 2,
-    width: '100%',
-    justifyContent: 'space-between',
-    ...GLASS.backdrop,
-  },
-  pillSegment: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6.5,
-    borderRadius: 16,
-    minHeight: 30,
-    flex: 1,
-  },
-  pillSegmentActive: {
-    backgroundColor: palette.accent,
-  },
-  pillSegmentText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#9ca3af',
-  },
-  pillSegmentTextActive: {
-    color: '#000000',
-  },
-  scopeRow: {
-    paddingHorizontal: 12,
-    paddingTop: 5,
-  },
-  sortCountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  sortDropdownBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: GLASS.bgSubtle,
-    borderWidth: 1,
-    borderColor: GLASS.border,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    ...GLASS.backdrop,
-  },
-  sortDropdownText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#e2e8f0',
-  },
-  sortDropdownMenu: {
-    position: 'absolute',
-    top: 215,
-    left: 12,
-    zIndex: 999,
-    backgroundColor: GLASS.bgModal,
-    borderWidth: 1,
-    borderColor: GLASS.borderBright,
-    borderRadius: 10,
-    padding: 4,
-    ...GLASS.backdropStrong,
-    ...GLASS.shadow,
-  },
-  sortMenuItem: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-  },
-  sortMenuItemActive: {
-    backgroundColor: palette.accent,
-  },
-  sortMenuItemText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: '#9ca3af',
-  },
-  sortMenuItemTextActive: {
-    color: '#000000',
-    fontWeight: '800',
-  },
-  sortDropdownBtnActive: {
-    borderColor: `rgba(${palette.accentRgb}, 0.55)`,
-    backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
-  },
-  scopeDropdownOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(5, 7, 12, 0.35)',
-  },
-  scopeMenuCard: {
-    position: 'absolute',
-    minWidth: 215,
-    backgroundColor: GLASS.bgModal,
-    borderWidth: 1,
-    borderColor: GLASS.borderBright,
-    borderRadius: 16,
-    padding: 6,
-    gap: 4,
-    ...GLASS.backdropStrong,
-    ...GLASS.shadow,
-  },
-  scopeMenuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    borderRadius: 11,
-  },
-  scopeMenuItemActive: {
-    backgroundColor: palette.accent,
-  },
-  scopeMenuIconWrap: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 9,
-  },
-  scopeMenuIconWrapActive: {
-    backgroundColor: 'rgba(0, 0, 0, 0.14)',
-  },
-  scopeMenuText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#e2e8f0',
-  },
-  scopeMenuTextActive: {
-    color: '#000000',
-    fontWeight: '800',
-  },
-  scopeCountBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  scopeCountBadgeActive: {
-    backgroundColor: 'rgba(0, 0, 0, 0.16)',
-  },
-  scopeCountBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: palette.accent,
-  },
-  scopeCountBadgeTextActive: {
-    color: '#000000',
-  },
-  countBadge: {
-    backgroundColor: GLASS.bgSubtle,
-    borderWidth: 1,
-    borderColor: GLASS.border,
-    borderRadius: 12,
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    ...GLASS.backdrop,
-  },
-  countBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '600',
-    color: '#9ca3af',
-  },
-  cardsContainer: {
-    paddingHorizontal: 12,
-    paddingBottom: 110,
-  },
-  twoColumnWrapper: {
-    justifyContent: 'space-between',
-  },
-  loaderBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-  },
-  loaderText: {
-    fontSize: 11.5,
-    color: '#9ca3af',
-    marginTop: 10,
-  },
-  footerLoader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    gap: 8,
-  },
-  footerLoaderText: {
-    fontSize: 11,
-    color: palette.accent,
-    fontWeight: '600',
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-    paddingHorizontal: 20,
-    backgroundColor: surfaceBg,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    marginTop: 10,
-  },
-  errorContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 32,
-    paddingHorizontal: 20,
-    backgroundColor: 'rgba(244, 63, 94, 0.05)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(244, 63, 94, 0.25)',
-    marginTop: 10,
-  },
-  errorIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(244, 63, 94, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(244, 63, 94, 0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  errorTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#fda4af',
-    marginBottom: 6,
-    textAlign: 'center',
-  },
-  errorDesc: {
-    fontSize: 11,
-    color: '#9ca3af',
-    textAlign: 'center',
-    lineHeight: 16,
-    maxWidth: 300,
-    marginBottom: 14,
-  },
-  errorActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  errorRetryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: palette.accent,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  errorRetryBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#000000',
-  },
-  errorSwitchBtn: {
-    backgroundColor: '#181c28',
-    borderWidth: 1,
-    borderColor: '#262c3f',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  errorSwitchBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#e2e8f0',
-  },
-  emptyTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#e2e8f0',
-    marginBottom: 4,
-  },
-  emptyDesc: {
-    fontSize: 11,
-    color: '#9ca3af',
-    textAlign: 'center',
-    lineHeight: 16,
-    maxWidth: 280,
-  },
-  creatorsList: {
-    paddingHorizontal: 12,
-    paddingBottom: 110,
-    gap: 10,
-  },
-  creatorCard: {
-    backgroundColor: GLASS.bg,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: GLASS.borderBright,
-    padding: 12,
-    ...GLASS.backdrop,
-    ...GLASS.shadow,
-  },
-  creatorCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  creatorAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: subtleSurfaceBg,
-    borderWidth: 1,
-    borderColor: `rgba(${palette.accentRgb}, 0.3)`,
-    marginRight: 10,
-  },
-  creatorInfoCol: {
-    flex: 1,
-  },
-  creatorNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  creatorCardName: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  creatorBotCount: {
-    fontSize: 10,
-    color: '#9ca3af',
-    marginTop: 2,
-  },
-  creatorFollowBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    backgroundColor: subtleSurfaceBg,
-    borderWidth: 1,
-    borderColor: '#22293d',
-  },
-  creatorFollowBtnActive: {
-    backgroundColor: palette.accent,
-    borderColor: palette.accent,
-  },
-  creatorFollowBtnText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  creatorFollowBtnTextActive: {
-    color: '#000000',
-  },
-  creatorSampleText: {
-    fontSize: 10.5,
-    color: '#9ca3af',
-    marginTop: 8,
-  },
-  viewBotsBtn: {
-    backgroundColor: subtleSurfaceBg,
-    borderRadius: 10,
-    paddingVertical: 7,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  viewBotsBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: palette.accent,
-  },
-});
+    container: {
+      flex: 1,
+      backgroundColor: screenBg,
+    },
+    toastBox: {
+      position: 'absolute',
+      top: 10,
+      left: '10%',
+      right: '10%',
+      zIndex: 9999,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: 'rgba(20, 24, 15, 0.96)',
+      borderWidth: 1,
+      borderColor: palette.accent,
+      borderRadius: 14,
+      paddingVertical: 9,
+      paddingHorizontal: 14,
+      shadowColor: palette.accent,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.5,
+      shadowRadius: 10,
+    },
+    toastText: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: palette.accent,
+    },
+    topBrandHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 14,
+      paddingTop: Platform.OS === 'ios' ? 44 : 10,
+      paddingBottom: 8,
+      backgroundColor: screenBg,
+      borderBottomWidth: 1,
+      borderBottomColor: '#121622',
+    },
+    brandLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    brandIconBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: surfaceBg,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      position: 'relative',
+    },
+    brandTitleWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    brandTitleText: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      letterSpacing: -0.3,
+    },
+    brandDotLime: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: palette.accent,
+      marginLeft: 5,
+    },
+    brandRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    bellUnreadDot: {
+      position: 'absolute',
+      top: 6,
+      right: 7,
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: palette.accent,
+    },
+    profileAvatarCircle: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: '#1b1a2e',
+      borderWidth: 1.5,
+      borderColor: palette.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    profileAvatarLetter: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: palette.accent,
+    },
+    topPrimaryBar: {
+      alignItems: 'center',
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+      backgroundColor: 'transparent',
+    },
+    topPrimaryPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: surfaceBg,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      padding: 3,
+    },
+    topPrimaryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 6.5,
+      borderRadius: 18,
+    },
+    topPrimaryBtnActive: {
+      backgroundColor: palette.accent,
+      shadowColor: palette.accent,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.4,
+      shadowRadius: 4,
+    },
+    topPrimaryBtnText: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: '#9ca3af',
+    },
+    topPrimaryBtnTextActive: {
+      color: '#000000',
+      fontWeight: '800',
+    },
+    subHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderBottomWidth: 1,
+      borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+      backgroundColor: 'transparent',
+    },
+    viewSwitcher: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: surfaceBg,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      padding: 2.5,
+      gap: 4,
+    },
+    viewTabBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 9,
+      paddingVertical: 5.5,
+      borderRadius: 8,
+    },
+    viewTabBtnActive: {
+      backgroundColor: palette.accent,
+    },
+    viewTabBtnText: {
+      fontSize: 10.5,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+    viewTabBtnTextActive: {
+      color: '#000000',
+    },
+    greenPulseDot: {
+      width: 5,
+      height: 5,
+      borderRadius: 2.5,
+      backgroundColor: '#000000',
+      marginLeft: 4,
+    },
+    libraryCountPill: {
+      backgroundColor: '#1b1e28',
+      borderRadius: 4,
+      paddingHorizontal: 4,
+      paddingVertical: 1,
+      marginLeft: 4,
+    },
+    libraryCountText: {
+      fontSize: 9,
+      fontWeight: '700',
+      color: '#d1d5db',
+    },
+    subHeaderRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    sourcePillSwitch: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: surfaceBg,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      padding: 2,
+    },
+    sourcePillBtn: {
+      paddingHorizontal: 8,
+      paddingVertical: 3.5,
+      borderRadius: 6,
+    },
+    sourcePillBtnActive: {
+      backgroundColor: palette.accent,
+    },
+    sourcePillText: {
+      fontSize: 9.5,
+      fontWeight: '700',
+      color: '#9ca3af',
+    },
+    sourcePillTextActive: {
+      color: '#000000',
+    },
+    iconBtn: {
+      width: 26,
+      height: 26,
+      borderRadius: 7,
+      backgroundColor: surfaceBg,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    searchContainer: {
+      paddingHorizontal: 12,
+      paddingTop: 8,
+      paddingBottom: 5,
+    },
+    searchContainerSticky: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 8,
+      backgroundColor: screenBg,
+      borderBottomWidth: 1,
+      borderBottomColor: '#161a26',
+      zIndex: 20,
+    },
+    stickyFilterToggleBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: surfaceBg,
+      paddingHorizontal: 10,
+      height: 36,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: `rgba(${palette.accentRgb}, 0.35)`,
+    },
+    stickyFilterToggleText: {
+      color: palette.accent,
+      fontSize: 11,
+      fontWeight: '700',
+      marginLeft: 4,
+    },
+    searchBarWrapper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: GLASS.bgSubtle,
+      borderWidth: 1,
+      borderColor: GLASS.border,
+      borderRadius: 12,
+      paddingHorizontal: 10,
+      height: 36,
+      ...GLASS.backdrop,
+    },
+    searchIcon: {
+      marginRight: 7,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 11,
+      color: '#FFFFFF',
+      padding: 0,
+    },
+    clearBtn: {
+      padding: 3,
+    },
+    enterBadge: {
+      backgroundColor: subtleSurfaceBg,
+      borderWidth: 1,
+      borderColor: '#22293d',
+      paddingHorizontal: 5,
+      paddingVertical: 2,
+      borderRadius: 4,
+    },
+    enterBadgeText: {
+      fontSize: 8.5,
+      fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+      color: '#9ca3af',
+      fontWeight: '700',
+    },
+    tagStripContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      gap: 5,
+    },
+    tagDrawerBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: 7,
+      backgroundColor: GLASS.bgSubtle,
+      borderWidth: 1,
+      borderColor: GLASS.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...GLASS.backdrop,
+    },
+    tagStripScroll: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    tagStripWrapped: {
+      flexWrap: 'wrap',
+    },
+    communityTagChip: {
+      backgroundColor: GLASS.bgSubtle,
+      borderWidth: 1,
+      borderColor: GLASS.border,
+      borderRadius: 8,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      ...GLASS.backdrop,
+    },
+    communityTagChipActive: {
+      backgroundColor: palette.accent,
+      borderColor: palette.accent,
+    },
+    communityTagText: {
+      fontSize: 10.5,
+      fontWeight: '600',
+      color: '#9ca3af',
+    },
+    communityTagTextActive: {
+      color: '#000000',
+      fontWeight: '800',
+    },
+    expandChevronBtn: {
+      width: 26,
+      height: 26,
+      borderRadius: 7,
+      backgroundColor: surfaceBg,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    filterPillsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 12,
+      paddingTop: 4,
+      gap: 7,
+    },
+    pillGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: GLASS.bgSubtle,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: GLASS.border,
+      padding: 2,
+      overflow: 'hidden',
+      ...GLASS.backdrop,
+    },
+    pillGroupFull: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: GLASS.bgSubtle,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: GLASS.border,
+      padding: 2,
+      width: '100%',
+      justifyContent: 'space-between',
+      ...GLASS.backdrop,
+    },
+    pillSegment: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 8,
+      paddingVertical: 6.5,
+      borderRadius: 16,
+      minHeight: 30,
+      flex: 1,
+    },
+    pillSegmentActive: {
+      backgroundColor: palette.accent,
+    },
+    pillSegmentText: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: '#9ca3af',
+    },
+    pillSegmentTextActive: {
+      color: '#000000',
+    },
+    scopeRow: {
+      paddingHorizontal: 12,
+      paddingTop: 5,
+    },
+    sortCountRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    sortDropdownBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: GLASS.bgSubtle,
+      borderWidth: 1,
+      borderColor: GLASS.border,
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      ...GLASS.backdrop,
+    },
+    sortDropdownText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#e2e8f0',
+    },
+    sortDropdownMenu: {
+      position: 'absolute',
+      top: 215,
+      left: 12,
+      zIndex: 999,
+      backgroundColor: GLASS.bgModal,
+      borderWidth: 1,
+      borderColor: GLASS.borderBright,
+      borderRadius: 10,
+      padding: 4,
+      ...GLASS.backdropStrong,
+      ...GLASS.shadow,
+    },
+    sortMenuItem: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 6,
+    },
+    sortMenuItemActive: {
+      backgroundColor: palette.accent,
+    },
+    sortMenuItemText: {
+      fontSize: 10.5,
+      fontWeight: '600',
+      color: '#9ca3af',
+    },
+    sortMenuItemTextActive: {
+      color: '#000000',
+      fontWeight: '800',
+    },
+    sortDropdownBtnActive: {
+      borderColor: `rgba(${palette.accentRgb}, 0.55)`,
+      backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
+    },
+    scopeDropdownOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(5, 7, 12, 0.35)',
+    },
+    scopeMenuCard: {
+      position: 'absolute',
+      minWidth: 215,
+      backgroundColor: GLASS.bgModal,
+      borderWidth: 1,
+      borderColor: GLASS.borderBright,
+      borderRadius: 16,
+      padding: 6,
+      gap: 4,
+      ...GLASS.backdropStrong,
+      ...GLASS.shadow,
+    },
+    scopeMenuItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 10,
+      paddingVertical: 9,
+      borderRadius: 11,
+    },
+    scopeMenuItemActive: {
+      backgroundColor: palette.accent,
+    },
+    scopeMenuIconWrap: {
+      width: 24,
+      height: 24,
+      borderRadius: 8,
+      backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 9,
+    },
+    scopeMenuIconWrapActive: {
+      backgroundColor: 'rgba(0, 0, 0, 0.14)',
+    },
+    scopeMenuText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '700',
+      color: '#e2e8f0',
+    },
+    scopeMenuTextActive: {
+      color: '#000000',
+      fontWeight: '800',
+    },
+    scopeCountBadge: {
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 8,
+      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    },
+    scopeCountBadgeActive: {
+      backgroundColor: 'rgba(0, 0, 0, 0.16)',
+    },
+    scopeCountBadgeText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: palette.accent,
+    },
+    scopeCountBadgeTextActive: {
+      color: '#000000',
+    },
+    countBadge: {
+      backgroundColor: GLASS.bgSubtle,
+      borderWidth: 1,
+      borderColor: GLASS.border,
+      borderRadius: 12,
+      paddingHorizontal: 9,
+      paddingVertical: 3.5,
+      ...GLASS.backdrop,
+    },
+    countBadgeText: {
+      fontSize: 9.5,
+      fontWeight: '600',
+      color: '#9ca3af',
+    },
+    cardsContainer: {
+      paddingHorizontal: 12,
+      paddingBottom: 110,
+    },
+    twoColumnWrapper: {
+      justifyContent: 'space-between',
+    },
+    loaderBox: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 40,
+    },
+    loaderText: {
+      fontSize: 11.5,
+      color: '#9ca3af',
+      marginTop: 10,
+    },
+    footerLoader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 14,
+      gap: 8,
+    },
+    footerLoaderText: {
+      fontSize: 11,
+      color: palette.accent,
+      fontWeight: '600',
+    },
+    emptyContainer: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 40,
+      paddingHorizontal: 20,
+      backgroundColor: surfaceBg,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      marginTop: 10,
+    },
+    errorContainer: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 32,
+      paddingHorizontal: 20,
+      backgroundColor: 'rgba(244, 63, 94, 0.05)',
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: 'rgba(244, 63, 94, 0.25)',
+      marginTop: 10,
+    },
+    errorIconCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: 'rgba(244, 63, 94, 0.15)',
+      borderWidth: 1,
+      borderColor: 'rgba(244, 63, 94, 0.3)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 10,
+    },
+    errorTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: '#fda4af',
+      marginBottom: 6,
+      textAlign: 'center',
+    },
+    errorDesc: {
+      fontSize: 11,
+      color: '#9ca3af',
+      textAlign: 'center',
+      lineHeight: 16,
+      maxWidth: 300,
+      marginBottom: 14,
+    },
+    errorActionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    errorRetryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: palette.accent,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 10,
+    },
+    errorRetryBtnText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#000000',
+    },
+    errorSwitchBtn: {
+      backgroundColor: '#181c28',
+      borderWidth: 1,
+      borderColor: '#262c3f',
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 10,
+    },
+    errorSwitchBtnText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: '#e2e8f0',
+    },
+    emptyTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: '#e2e8f0',
+      marginBottom: 4,
+    },
+    emptyDesc: {
+      fontSize: 11,
+      color: '#9ca3af',
+      textAlign: 'center',
+      lineHeight: 16,
+      maxWidth: 280,
+    },
+    creatorsList: {
+      paddingHorizontal: 12,
+      paddingBottom: 110,
+      gap: 10,
+    },
+    creatorCard: {
+      backgroundColor: GLASS.bg,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: GLASS.borderBright,
+      padding: 12,
+      ...GLASS.backdrop,
+      ...GLASS.shadow,
+    },
+    creatorCardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    creatorAvatar: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: subtleSurfaceBg,
+      borderWidth: 1,
+      borderColor: `rgba(${palette.accentRgb}, 0.3)`,
+      marginRight: 10,
+    },
+    creatorInfoCol: {
+      flex: 1,
+    },
+    creatorNameRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    creatorCardName: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+    creatorBotCount: {
+      fontSize: 10,
+      color: '#9ca3af',
+      marginTop: 2,
+    },
+    creatorFollowBtn: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 10,
+      backgroundColor: subtleSurfaceBg,
+      borderWidth: 1,
+      borderColor: '#22293d',
+    },
+    creatorFollowBtnActive: {
+      backgroundColor: palette.accent,
+      borderColor: palette.accent,
+    },
+    creatorFollowBtnText: {
+      fontSize: 10.5,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+    creatorFollowBtnTextActive: {
+      color: '#000000',
+    },
+    creatorSampleText: {
+      fontSize: 10.5,
+      color: '#9ca3af',
+      marginTop: 8,
+    },
+    viewBotsBtn: {
+      backgroundColor: subtleSurfaceBg,
+      borderRadius: 10,
+      paddingVertical: 7,
+      alignItems: 'center',
+      marginTop: 8,
+    },
+    viewBotsBtnText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: palette.accent,
+    },
+  });
 };

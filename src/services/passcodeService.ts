@@ -13,42 +13,46 @@ import type { AppSettings } from '../types';
 import type { SecureStoreDriver } from './secureKeyStore';
 
 export const PASSCODE_STORE_KEY = 'nekochat_passcode_hash_v1';
+export const PASSCODE_LOCKOUT_STORE_KEY = 'nekochat_passcode_lockout_v1';
 export const PASSCODE_MAX_ATTEMPTS = 5;
 const HASH_PREFIX = 'pbkdf2_v1';
 const PBKDF2_ITERATIONS = 2000;
+const HASH_PREFIX_V2 = 'pbkdf2_v2';
+const PBKDF2_ITERATIONS_V2 = 10000;
 
 function generateSaltHex(): string {
-  try {
-    const cryptoObj = (globalThis as { crypto?: { getRandomValues?: (arr: Uint8Array) => Uint8Array } }).crypto;
-    if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
-      const bytes = new Uint8Array(16);
-      cryptoObj.getRandomValues(bytes);
-      return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-    }
-  } catch {
-    // Fall back to pseudo-random hex if globalThis.crypto is unavailable
+  const cryptoObj = (globalThis as { crypto?: { getRandomValues?: (arr: Uint8Array) => Uint8Array } }).crypto;
+  if (!cryptoObj || typeof cryptoObj.getRandomValues !== 'function') {
+    throw new Error('Secure CSPRNG unavailable (crypto.getRandomValues required)');
   }
-  let out = '';
-  for (let i = 0; i < 32; i++) {
-    out += Math.floor(Math.random() * 16).toString(16);
-  }
-  return out;
+  const bytes = new Uint8Array(16);
+  cryptoObj.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function derivePbkdf2Hex(pin: string, salt: string, iterations: number): string {
+  return CryptoJS.PBKDF2(pin, salt, {
+    keySize: 8,
+    iterations,
+    hasher: CryptoJS.algo.SHA256,
+  }).toString(CryptoJS.enc.Hex);
 }
 
 export function hashPasscode(pin: string, saltHex?: string): string {
   const salt = saltHex || generateSaltHex();
-  const hash = CryptoJS.PBKDF2(pin, salt, {
-    keySize: 8,
-    iterations: PBKDF2_ITERATIONS,
-    hasher: CryptoJS.algo.SHA256,
-  }).toString(CryptoJS.enc.Hex);
-  return `${HASH_PREFIX}$${salt}$${hash}`;
+  const hash = derivePbkdf2Hex(pin, salt, PBKDF2_ITERATIONS_V2);
+  return `${HASH_PREFIX_V2}$${salt}$${hash}`;
 }
 
 export function isHashedPasscode(value?: string): boolean {
   if (typeof value !== 'string') return false;
   const parts = value.split('$');
-  return parts.length === 3 && parts[0] === HASH_PREFIX && parts[1].length > 0 && parts[2].length > 0;
+  return (
+    parts.length === 3 &&
+    (parts[0] === HASH_PREFIX || parts[0] === HASH_PREFIX_V2) &&
+    parts[1].length > 0 &&
+    parts[2].length > 0
+  );
 }
 
 export function isPlaintextPin(value?: string): boolean {
@@ -80,8 +84,9 @@ export function constantTimeEqual(a: string, b: string): boolean {
 export function verifyPasscode(inputPin: string, storedCredential?: string): boolean {
   if (!inputPin || !storedCredential) return false;
   if (isHashedPasscode(storedCredential)) {
-    const [, salt, expectedHash] = storedCredential.split('$');
-    const actualHash = hashPasscode(inputPin, salt).split('$')[2] || '';
+    const [prefix, salt, expectedHash] = storedCredential.split('$');
+    const iterations = prefix === HASH_PREFIX ? PBKDF2_ITERATIONS : PBKDF2_ITERATIONS_V2;
+    const actualHash = derivePbkdf2Hex(inputPin, salt, iterations);
     return constantTimeEqual(actualHash, expectedHash);
   }
   if (isPlaintextPin(storedCredential)) {
@@ -212,11 +217,76 @@ export async function preparePasscodeSettingsForSave(
   };
 }
 
+export interface PasscodeLockoutState {
+  failedAttempts: number;
+  lockoutUntilMs: number;
+}
+
+export interface PasscodeLockoutStorage {
+  getItem: (key: string) => Promise<string | null>;
+  setItem: (key: string, value: string) => Promise<void>;
+  removeItem?: (key: string) => Promise<void>;
+}
+
 export function computeLockoutMs(failedAttempts: number): number {
   if (failedAttempts < PASSCODE_MAX_ATTEMPTS) return 0;
   if (failedAttempts === PASSCODE_MAX_ATTEMPTS) return 30_000;
   if (failedAttempts === PASSCODE_MAX_ATTEMPTS + 1) return 60_000;
   return 120_000;
+}
+
+export function parseLockoutState(raw: string | null, nowMs = Date.now()): PasscodeLockoutState {
+  if (!raw) return { failedAttempts: 0, lockoutUntilMs: 0 };
+  try {
+    const parsed = JSON.parse(raw) as Partial<PasscodeLockoutState>;
+    const failedAttempts =
+      typeof parsed?.failedAttempts === 'number' && Number.isFinite(parsed.failedAttempts) && parsed.failedAttempts >= 0
+        ? Math.floor(parsed.failedAttempts)
+        : 0;
+    const rawUntil =
+      typeof parsed?.lockoutUntilMs === 'number' && Number.isFinite(parsed.lockoutUntilMs) && parsed.lockoutUntilMs > 0
+        ? parsed.lockoutUntilMs
+        : 0;
+    const lockoutUntilMs = rawUntil > nowMs ? rawUntil : 0;
+    return { failedAttempts, lockoutUntilMs };
+  } catch {
+    return { failedAttempts: 0, lockoutUntilMs: 0 };
+  }
+}
+
+export async function loadPasscodeLockoutState(
+  storage: PasscodeLockoutStorage,
+  nowMs = Date.now()
+): Promise<PasscodeLockoutState> {
+  try {
+    const raw = await storage.getItem(PASSCODE_LOCKOUT_STORE_KEY);
+    return parseLockoutState(raw, nowMs);
+  } catch {
+    return { failedAttempts: 0, lockoutUntilMs: 0 };
+  }
+}
+
+export async function savePasscodeLockoutState(
+  state: PasscodeLockoutState,
+  storage: PasscodeLockoutStorage
+): Promise<void> {
+  try {
+    await storage.setItem(PASSCODE_LOCKOUT_STORE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage write errors cleanly
+  }
+}
+
+export async function clearPasscodeLockoutState(storage: PasscodeLockoutStorage): Promise<void> {
+  try {
+    if (typeof storage.removeItem === 'function') {
+      await storage.removeItem(PASSCODE_LOCKOUT_STORE_KEY);
+    } else {
+      await storage.setItem(PASSCODE_LOCKOUT_STORE_KEY, JSON.stringify({ failedAttempts: 0, lockoutUntilMs: 0 }));
+    }
+  } catch {
+    // Ignore storage delete errors cleanly
+  }
 }
 
 export function shouldRelockOnResume(

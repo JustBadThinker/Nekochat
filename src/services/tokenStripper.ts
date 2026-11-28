@@ -27,11 +27,15 @@ export interface StripHistoryResult {
  * for outgoing prompt assembly without mutating saved chat history.
  */
 export function stripPromptText(text: string, level: TokenOptimizerLevel): string {
-  if (!text || level === 'off') return text || '';
+  if (!text) return '';
+  if (level === 'off') {
+    return text.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<think>[\s\S]*$/gi, '').trim();
+  }
 
   let out = text
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<think>[\s\S]*$/gi, '')
+    .replace(/<(?!\/?(?:USER|BOT)\b)[^>]+>/gi, ' ')
     .replace(/[═─━▬┄┅┈┉╌╍⎯⏤=*_~░▒▓█]{4,}/g, '')
     .replace(/"\s*\+\s*"/g, ', ')
     .replace(/[ \t]{2,}/g, ' ')
@@ -95,8 +99,24 @@ export function stripHistoryForPrompt(
   level: TokenOptimizerLevel
 ): StripHistoryResult {
   const rawTokens = history.reduce((acc, m) => acc + estimateTokensRough(m.content || ''), 0);
-  if (level === 'off' || history.length === 0) {
-    return { history, rawTokens, strippedTokens: rawTokens, savedTokens: 0 };
+  if (history.length === 0) {
+    return { history, rawTokens, strippedTokens: 0, savedTokens: 0 };
+  }
+  if (level === 'off') {
+    const nextHistory = history.map(m => {
+      const cleaned = (m.content || '')
+        .replace(/<think>[\s\S]*?<\/think>/gi, '')
+        .replace(/<think>[\s\S]*$/gi, '')
+        .trim();
+      return cleaned === m.content ? m : { ...m, content: cleaned };
+    });
+    const strippedTokens = nextHistory.reduce((acc, m) => acc + estimateTokensRough(m.content || ''), 0);
+    return {
+      history: nextHistory,
+      rawTokens,
+      strippedTokens,
+      savedTokens: Math.max(0, rawTokens - strippedTokens),
+    };
   }
 
   const verbatimTailCount = level === 'aggressive' ? 2 : 4;
@@ -139,7 +159,7 @@ export function getTokenStripperPreview(level: TokenOptimizerLevel): TokenStripp
     { text: '================\n\n\n', state: isEasyPlus ? 'stripped' : 'kept' },
     { text: '[Older Turn]\n', state: 'kept' },
     { text: '<think>Plan next beat carefully...</think>\n', state: isEasyPlus ? 'stripped' : 'kept' },
-    { text: '![Room](https://cdn.example/bg.png)\n', state: isMedPlus ? 'stripped' : 'kept' },
+    { text: '![Room](https://cdn.example/bg.png)\n', state: isMedPlus ? 'compressed' : 'kept' },
     {
       text: '*Rain tapped against the tall glass windows while the neon sign flickered outside the quiet café.* ',
       state: isAgg ? 'stripped' : isMedPlus ? 'compressed' : 'kept',

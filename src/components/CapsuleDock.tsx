@@ -5,7 +5,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeBlurView } from './SafeBlurView';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -91,11 +91,15 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
 
   if (skin.dockConfig) {
     const dock = skin.dockConfig;
-    const placement = dock.placement ?? (skin.dockRadius > 0 ? 'floating' : 'docked');
-    const isFloating = placement === 'floating';
+    const dockShape = dock.shape ?? 'standard';
+    const defaultPlacement =
+      dockShape === 'top_rounded' ? 'docked' : (skin.dockRadius > 0 ? 'floating' : 'docked');
+    const placement = dock.placement ?? defaultPlacement;
+    const isFloating = placement === 'floating' || dockShape === 'split_pills';
     const dockRadius = dock.radius ?? (isFloating ? skin.dockRadius : 0);
     const dockHeight = dock.height ?? (isFloating ? 58 : 62);
     const marginH = isFloating ? (dock.marginHorizontal ?? 18) : 0;
+    const itemGap = dock.itemGap ?? 8;
     const borderPos = dock.borderPosition ?? (isFloating ? 'all' : 'top_only');
     const borderW = borderPos === 'none' ? 0 : (dock.borderWidth ?? 1.25);
     const accentMix = dock.borderAccentMix ?? 0.32;
@@ -107,19 +111,211 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
     const useBlur = dock.blur === true;
     const glowOpacity = dock.glowOpacity ?? 0;
 
+    const dockCornerStyle: ViewStyle = dock.cornerRadii
+      ? {
+          borderTopLeftRadius: dock.cornerRadii[0],
+          borderTopRightRadius: dock.cornerRadii[1],
+          borderBottomRightRadius: dock.cornerRadii[2],
+          borderBottomLeftRadius: dock.cornerRadii[3],
+        }
+      : dockShape === 'top_rounded'
+        ? {
+            borderTopLeftRadius: Math.max(16, dockRadius || 24),
+            borderTopRightRadius: Math.max(16, dockRadius || 24),
+            borderBottomRightRadius: 0,
+            borderBottomLeftRadius: 0,
+          }
+        : { borderRadius: dockRadius };
+
+    const containerStyle = isFloating
+      ? [
+          styles.dockContainer,
+          {
+            bottom: Math.max(12, insets.bottom + 6) + (dock.marginBottom ?? 0),
+            paddingHorizontal: marginH,
+          },
+        ]
+      : styles.dockedBarContainer;
+
+    const borderStyle: ViewStyle =
+      borderPos === 'all' && borderW > 0
+        ? { borderWidth: borderW, borderColor: borderCol }
+        : borderPos === 'top_only' && borderW > 0
+          ? { borderTopWidth: borderW, borderTopColor: borderCol }
+          : {};
+
+    if (dockShape === 'split_pills') {
+      return (
+        <Animated.View
+          pointerEvents={visible ? 'box-none' : 'none'}
+          style={[containerStyle, dockAnimatedStyle]}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              width: '100%',
+              maxWidth: 396,
+              gap: itemGap,
+            }}
+          >
+            {TAB_ITEMS.map(({ key, labelKey, Icon }, idx) => {
+              const isActive = activeTab === key;
+              const showLabel =
+                labelMode === 'always' || (labelMode === 'active_only' && isActive);
+              const rawLabel = t(labelKey);
+              const labelText = uppercase ? rawLabel.toUpperCase() : rawLabel;
+              const isFilledBlock = isActive && indicatorStyle === 'filled_block';
+
+              return (
+                <TouchableOpacity
+                  key={key}
+                  style={{ flex: 1 }}
+                  onPress={() => onTabChange(key)}
+                  activeOpacity={0.82}
+                >
+                  <Animated.View
+                    style={[
+                      {
+                        transform: [{ scale: scaleAnims[idx] }],
+                        minHeight: dockHeight,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: 6,
+                        paddingVertical: 6,
+                        overflow: 'hidden',
+                        position: 'relative',
+                        backgroundColor: isFilledBlock ? palette.accent : palette.dockBg,
+                        ...dockCornerStyle,
+                        ...borderStyle,
+                        ...(isActive && !isFilledBlock
+                          ? {
+                              borderColor: `rgba(${palette.accentRgb}, ${Math.max(0.55, accentMix)})`,
+                            }
+                          : null),
+                        ...(glowOpacity > 0 && isActive
+                          ? {
+                              shadowColor: palette.accent,
+                              shadowOffset: { width: 0, height: 6 },
+                              shadowOpacity: glowOpacity,
+                              shadowRadius: 12,
+                              elevation: 8,
+                            }
+                          : null),
+                        ...(useBlur && Platform.OS === 'web'
+                          ? ({ backdropFilter: 'blur(22px) saturate(170%)' } as any)
+                          : null),
+                      },
+                    ]}
+                  >
+                    {useBlur && Platform.OS !== 'web' && !isFilledBlock && (
+                      <SafeBlurView
+                        intensity={Platform.OS === 'android' ? 75 : 55}
+                        blurReductionFactor={3}
+                        tint="systemUltraThinMaterialDark"
+                        blurMethod="dimezisBlurViewSdk31Plus"
+                        blurTarget={blurTargetRef}
+                        style={[StyleSheet.absoluteFill, dockCornerStyle]}
+                        pointerEvents="none"
+                      />
+                    )}
+                    {isActive && indicatorStyle === 'top_line' && (
+                      <View
+                        pointerEvents="none"
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          width: 24,
+                          height: 2.5,
+                          borderRadius: 2,
+                          backgroundColor: palette.accent,
+                        }}
+                      />
+                    )}
+                    <View
+                      style={
+                        isActive && indicatorStyle === 'pill'
+                          ? {
+                              paddingHorizontal: 12,
+                              paddingVertical: 3,
+                              borderRadius: indicatorRadius,
+                              backgroundColor: `rgba(${palette.accentRgb}, 0.2)`,
+                              borderWidth: 1,
+                              borderColor: `rgba(${palette.accentRgb}, 0.5)`,
+                            }
+                          : undefined
+                      }
+                    >
+                      <Icon
+                        size={labelMode === 'hidden' ? 21 : 18}
+                        color={
+                          isActive
+                            ? isFilledBlock
+                              ? '#06080D'
+                              : palette.accent
+                            : 'rgba(255, 255, 255, 0.56)'
+                        }
+                      />
+                    </View>
+                    {showLabel && (
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          fontSize: uppercase ? 9 : 10,
+                          fontWeight: isActive ? '800' : '600',
+                          letterSpacing: uppercase ? 0.65 : 0.1,
+                          marginTop: 2,
+                          color: isActive
+                            ? isFilledBlock
+                              ? '#06080D'
+                              : '#FFFFFF'
+                            : 'rgba(255, 255, 255, 0.56)',
+                        }}
+                      >
+                        {labelText}
+                      </Text>
+                    )}
+                    {isActive && indicatorStyle === 'underline' && (
+                      <View
+                        pointerEvents="none"
+                        style={{
+                          marginTop: 3,
+                          width: 18,
+                          height: 2,
+                          borderRadius: 2,
+                          backgroundColor: palette.accent,
+                        }}
+                      />
+                    )}
+                    {isActive && indicatorStyle === 'dot' && (
+                      <View
+                        pointerEvents="none"
+                        style={{
+                          marginTop: 3,
+                          width: 4,
+                          height: 4,
+                          borderRadius: 2,
+                          backgroundColor: palette.accent,
+                        }}
+                      />
+                    )}
+                  </Animated.View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </Animated.View>
+      );
+    }
+
+    const isNotched = dockShape === 'notched';
+
     return (
       <Animated.View
         pointerEvents={visible ? (isFloating ? 'box-none' : 'auto') : 'none'}
         style={[
-          isFloating
-            ? [
-                styles.dockContainer,
-                {
-                  bottom: Math.max(12, insets.bottom + 6) + (dock.marginBottom ?? 0),
-                  paddingHorizontal: marginH,
-                },
-              ]
-            : styles.dockedBarContainer,
+          containerStyle,
+          isNotched ? { overflow: 'visible' } : null,
           dockAnimatedStyle,
         ]}
       >
@@ -127,7 +323,9 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
           style={{
             width: '100%',
             maxWidth: isFloating ? 380 : undefined,
-            borderRadius: dockRadius,
+            position: 'relative',
+            overflow: isNotched ? 'visible' : 'hidden',
+            ...dockCornerStyle,
             ...(glowOpacity > 0
               ? {
                   shadowColor: palette.accent,
@@ -139,28 +337,21 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               : null),
           }}
         >
+          {/* Dock surface background layer (stays clipped even when `notched` lets active tab rise) */}
           <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-around',
-              width: '100%',
-              minHeight: dockHeight,
-              borderRadius: dockRadius,
-              overflow: 'hidden',
-              backgroundColor: palette.dockBg,
-              paddingHorizontal: isFloating ? 8 : 6,
-              paddingTop: isFloating ? 4 : 6,
-              paddingBottom: isFloating ? 4 : Math.max(8, insets.bottom),
-              ...(borderPos === 'all' && borderW > 0
-                ? { borderWidth: borderW, borderColor: borderCol }
-                : borderPos === 'top_only' && borderW > 0
-                  ? { borderTopWidth: borderW, borderTopColor: borderCol }
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: palette.dockBg,
+                overflow: 'hidden',
+                ...dockCornerStyle,
+                ...borderStyle,
+                ...(useBlur && Platform.OS === 'web'
+                  ? ({ backdropFilter: 'blur(22px) saturate(170%)' } as any)
                   : null),
-              ...(useBlur && Platform.OS === 'web'
-                ? ({ backdropFilter: 'blur(22px) saturate(170%)' } as any)
-                : null),
-            }}
+              },
+            ]}
           >
             {useBlur && Platform.OS !== 'web' && (
               <SafeBlurView
@@ -169,17 +360,47 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                 tint="systemUltraThinMaterialDark"
                 blurMethod="dimezisBlurViewSdk31Plus"
                 blurTarget={blurTargetRef}
-                style={[StyleSheet.absoluteFill, { borderRadius: dockRadius }]}
+                style={[StyleSheet.absoluteFill, dockCornerStyle]}
                 pointerEvents="none"
               />
             )}
+          </View>
 
+          {isNotched && (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: 0,
+                alignSelf: 'center',
+                width: 44,
+                height: 3,
+                borderRadius: 999,
+                backgroundColor: `rgba(${palette.accentRgb}, 0.55)`,
+              }}
+            />
+          )}
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-around',
+              width: '100%',
+              minHeight: dockHeight,
+              paddingHorizontal: isFloating ? 8 : 6,
+              paddingTop: isFloating ? 4 : 6,
+              paddingBottom: isFloating ? 4 : Math.max(8, insets.bottom),
+            }}
+          >
             {TAB_ITEMS.map(({ key, labelKey, Icon }, idx) => {
               const isActive = activeTab === key;
               const showLabel =
                 labelMode === 'always' || (labelMode === 'active_only' && isActive);
               const rawLabel = t(labelKey);
               const labelText = uppercase ? rawLabel.toUpperCase() : rawLabel;
+              const isNotchedActive = isNotched && isActive;
+              const isFilledBlock = isActive && indicatorStyle === 'filled_block';
 
               return (
                 <TouchableOpacity
@@ -190,27 +411,43 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                 >
                   <Animated.View
                     style={{
-                      transform: [{ scale: scaleAnims[idx] }],
+                      transform: [
+                        ...(isNotchedActive ? [{ translateY: -6 }] : []),
+                        { scale: scaleAnims[idx] },
+                      ],
                       alignItems: 'center',
                       justifyContent: 'center',
-                      paddingVertical: 5,
-                      paddingHorizontal: 12,
-                      borderRadius: indicatorRadius,
+                      paddingVertical: isNotchedActive ? 7 : 5,
+                      paddingHorizontal: isNotchedActive ? 14 : 12,
+                      borderRadius: isNotchedActive ? 999 : indicatorRadius,
                       position: 'relative',
-                      backgroundColor:
-                        isActive && indicatorStyle === 'pill'
-                          ? `rgba(${palette.accentRgb}, 0.16)`
-                          : isActive && indicatorStyle === 'filled_block'
-                            ? palette.accent
+                      backgroundColor: isNotchedActive
+                        ? isFilledBlock
+                          ? palette.accent
+                          : palette.bgSurface
+                        : isFilledBlock
+                          ? palette.accent
+                          : isActive && indicatorStyle === 'pill'
+                            ? `rgba(${palette.accentRgb}, 0.16)`
                             : 'transparent',
-                      borderWidth: isActive && indicatorStyle === 'pill' ? 1 : 0,
-                      borderColor:
-                        isActive && indicatorStyle === 'pill'
+                      borderWidth: isNotchedActive ? 1.5 : isActive && indicatorStyle === 'pill' ? 1 : 0,
+                      borderColor: isNotchedActive
+                        ? palette.accent
+                        : isActive && indicatorStyle === 'pill'
                           ? `rgba(${palette.accentRgb}, 0.45)`
                           : 'transparent',
+                      ...(isNotchedActive
+                        ? {
+                            shadowColor: palette.accent,
+                            shadowOffset: { width: 0, height: 4 },
+                            shadowOpacity: 0.35,
+                            shadowRadius: 8,
+                            elevation: 6,
+                          }
+                        : null),
                     }}
                   >
-                    {isActive && indicatorStyle === 'top_line' && (
+                    {isActive && indicatorStyle === 'top_line' && !isNotchedActive && (
                       <View
                         pointerEvents="none"
                         style={{
@@ -227,7 +464,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                       size={labelMode === 'hidden' ? 22 : 19}
                       color={
                         isActive
-                          ? indicatorStyle === 'filled_block'
+                          ? isFilledBlock
                             ? '#06080D'
                             : palette.accent
                           : 'rgba(255, 255, 255, 0.56)'
@@ -242,7 +479,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           letterSpacing: uppercase ? 0.7 : 0.15,
                           marginTop: 2,
                           color: isActive
-                            ? indicatorStyle === 'filled_block'
+                            ? isFilledBlock
                               ? '#06080D'
                               : '#FFFFFF'
                             : 'rgba(255, 255, 255, 0.56)',
@@ -251,7 +488,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                         {labelText}
                       </Text>
                     )}
-                    {isActive && indicatorStyle === 'underline' && (
+                    {isActive && indicatorStyle === 'underline' && !isNotchedActive && (
                       <View
                         pointerEvents="none"
                         style={{
@@ -263,7 +500,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                         }}
                       />
                     )}
-                    {isActive && indicatorStyle === 'dot' && (
+                    {isActive && indicatorStyle === 'dot' && !isNotchedActive && (
                       <View
                         pointerEvents="none"
                         style={{
@@ -414,6 +651,8 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
   }
 
   if (skin.navBarStyle === 'ios_tab_bar') {
+    const iosDockRadius = skin.packId ? skin.dockRadius : 34;
+    const iosBorderWidth = skin.packId ? skin.dockBorderWidth : 1;
     return (
       <Animated.View
         style={[
@@ -426,8 +665,8 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
         <View
           style={{
             padding: 1,
-            borderRadius: 35,
-            backgroundColor: 'rgba(0, 0, 0, 0.44)',
+            borderRadius: iosDockRadius + 1,
+            backgroundColor: skin.packId ? palette.dockBg : 'rgba(0, 0, 0, 0.44)',
             shadowColor: '#000',
             shadowOffset: { width: 0, height: 14 },
             shadowOpacity: 0.65,
@@ -439,10 +678,14 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
             style={[
               styles.dockCapsule,
               {
-                borderRadius: 34,
+                borderRadius: iosDockRadius,
                 backgroundColor:
-                  Platform.OS === 'web' ? 'rgba(18, 20, 30, 0.38)' : 'rgba(18, 20, 30, 0.14)',
-                borderWidth: 1,
+                  skin.packId
+                    ? palette.dockBg
+                    : Platform.OS === 'web'
+                      ? 'rgba(18, 20, 30, 0.38)'
+                      : 'rgba(18, 20, 30, 0.14)',
+                borderWidth: iosBorderWidth,
                 borderColor: 'rgba(255, 255, 255, 0.28)',
                 borderTopColor: 'rgba(255, 255, 255, 0.62)',
                 borderBottomColor: 'rgba(255, 255, 255, 0.14)',
@@ -461,7 +704,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                 tint="systemUltraThinMaterialDark"
                 blurMethod="dimezisBlurViewSdk31Plus"
                 blurTarget={blurTargetRef}
-                style={[StyleSheet.absoluteFill, { borderRadius: 34 }]}
+                style={[StyleSheet.absoluteFill, { borderRadius: iosDockRadius }]}
                 pointerEvents="none"
               />
             )}
@@ -549,15 +792,22 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
         style={[
           styles.dockCapsule,
           {
-            backgroundColor: skin.surfaceMode === 'tonal' ? palette.bgSurfaceSubtle : 'rgba(14, 17, 26, 0.88)',
+            backgroundColor: skin.packId
+              ? palette.dockBg
+              : skin.surfaceMode === 'tonal'
+                ? palette.bgSurfaceSubtle
+                : 'rgba(14, 17, 26, 0.88)',
             borderColor: `rgba(${palette.accentRgb}, 0.25)`,
             borderRadius: skin.dockRadius,
             borderWidth: skin.dockBorderWidth,
           },
           skin.id === 'bento' && {
-            backgroundColor:
-              Platform.OS === 'web' ? 'rgba(18, 22, 34, 0.56)' : 'rgba(18, 22, 34, 0.22)',
-            borderWidth: 1.25,
+            backgroundColor: skin.packId
+              ? palette.dockBg
+              : Platform.OS === 'web'
+                ? 'rgba(18, 22, 34, 0.56)'
+                : 'rgba(18, 22, 34, 0.22)',
+            borderWidth: skin.packId ? skin.dockBorderWidth : 1.25,
             borderColor: `rgba(${palette.accentRgb}, 0.30)`,
             borderBottomWidth: 3.5,
             borderBottomColor: 'rgba(0, 0, 0, 0.65)',

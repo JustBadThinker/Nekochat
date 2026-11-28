@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Bell, CheckCheck, RefreshCw, Settings, Sparkles, X } from 'lucide-react-native';
+import { Bell, CheckCheck, RefreshCw, Settings, Sparkles, Trash2, X } from 'lucide-react-native';
 import type { CreatorDropNotificationItem } from '../types';
 import { useTheme } from '../theme/ThemeContext';
 import { getSubtleSurfaceBg, getSurfaceBg } from '../theme/skins';
@@ -21,6 +21,7 @@ interface ActivityInboxModalProps {
   followedCount: number;
   onCheckNow: () => void;
   onMarkAllRead: () => void;
+  onClearAll?: () => void;
   onOpenDrop: (drop: CreatorDropNotificationItem) => void;
   onOpenNotificationSettings: () => void;
 }
@@ -41,6 +42,7 @@ export const ActivityInboxModal: React.FC<ActivityInboxModalProps> = ({
   followedCount,
   onCheckNow,
   onMarkAllRead,
+  onClearAll,
   onOpenDrop,
   onOpenNotificationSettings,
 }) => {
@@ -141,6 +143,24 @@ export const ActivityInboxModal: React.FC<ActivityInboxModalProps> = ({
           >
             <CheckCheck size={13} color="#cbd5e1" />
             <Text style={[styles.toolbarBtnText, { color: '#cbd5e1' }]}>Mark all read</Text>
+          </TouchableOpacity>
+        )}
+
+        {drops.length > 0 && onClearAll && (
+          <TouchableOpacity
+            onPress={onClearAll}
+            activeOpacity={0.8}
+            style={[
+              styles.toolbarBtn,
+              {
+                backgroundColor: subtleBg,
+                borderColor: 'rgba(255, 255, 255, 0.1)',
+                borderRadius: skin.buttonRadius,
+              },
+            ]}
+          >
+            <Trash2 size={13} color="#fca5a5" />
+            <Text style={[styles.toolbarBtnText, { color: '#fca5a5' }]}>Clear All</Text>
           </TouchableOpacity>
         )}
       </View>

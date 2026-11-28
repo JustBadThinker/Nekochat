@@ -8,7 +8,6 @@ import {
   StyleSheet,
   Animated,
   Easing,
-  Linking,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -43,6 +42,11 @@ import { NekoSwitch } from './NekoSwitch';
 import { storageService } from '../services/storageService';
 import { aiProviderService } from '../services/aiProviderService';
 import { requestNotificationPermissionsAsync } from '../services/notificationService';
+import { hasPasscodeConfigured } from '../services/passcodeService';
+import { inferOnboardingProviderInit } from '../utils/onboardingInit';
+import { openSafeExternalUrl } from '../utils/safeExternalUrl';
+
+export { inferOnboardingProviderInit };
 
 interface OnboardingFlowProps {
   settings: AppSettings;
@@ -92,7 +96,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   const { t } = useTranslation();
 
   const [step, setStep] = useState<StepIndex>(0);
-  const [ageConfirmed, setAgeConfirmed] = useState<boolean>(false);
+  const [ageConfirmed, setAgeConfirmed] = useState<boolean>(
+    Boolean(settings.ageConfirmed || settings.hasCompletedOnboarding)
+  );
   const stepAnim = useRef(new Animated.Value(1)).current;
   const stepSlide = useRef(new Animated.Value(0)).current;
 
@@ -103,12 +109,17 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
     settings.languageCustomPrompt || getDefaultLanguagePrompt(settings.uiLanguage || 'en')
   );
 
-  // Step 3: API Setup State
-  const [provMode, setProvMode] = useState<'gemini' | 'openrouter' | 'openai' | 'custom'>('gemini');
-  const [customPreset, setCustomPreset] = useState<'anoman' | 'sumopod' | 'local' | 'other'>('anoman');
-  const [endpoint, setEndpoint] = useState<string>('https://api.anoman.io/v1');
-  const [apiKey, setApiKey] = useState<string>(config.apiKey || '');
-  const [modelId, setModelId] = useState<string>(config.model || 'gemini-2.5-flash');
+  // Step 3: API Setup State (initialized from existing config when replaying onboarding)
+  const initialProvider = useRef(inferOnboardingProviderInit(config)).current;
+  const [provMode, setProvMode] = useState<'gemini' | 'openrouter' | 'openai' | 'custom'>(
+    initialProvider.provMode
+  );
+  const [customPreset, setCustomPreset] = useState<'anoman' | 'sumopod' | 'local' | 'other'>(
+    initialProvider.customPreset
+  );
+  const [endpoint, setEndpoint] = useState<string>(initialProvider.endpoint);
+  const [apiKey, setApiKey] = useState<string>(initialProvider.apiKey);
+  const [modelId, setModelId] = useState<string>(initialProvider.modelId);
   const [fetchedModels, setFetchedModels] = useState<{ id: string; name?: string }[]>([]);
   const [fetchingModels, setFetchingModels] = useState(false);
   const [testingPing, setTestingPing] = useState(false);
@@ -116,9 +127,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
 
   // Step 4: Passcode & Smart Notifications State (Optional)
   const [enablePasscode, setEnablePasscode] = useState<boolean>(!!settings.passcodeEnabled);
-  const [pinInput, setPinInput] = useState<string>(settings.passcodePin || '');
-  const [pinConfirm, setPinConfirm] = useState<string>(settings.passcodePin || '');
+  const [pinInput, setPinInput] = useState<string>('');
+  const [pinConfirm, setPinConfirm] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
+  const [notifNotice, setNotifNotice] = useState<string>('');
   const [notifyMissYou, setNotifyMissYou] = useState<boolean>(!!settings.notifyMissYou);
   const [notifyAlgorithmPicks, setNotifyAlgorithmPicks] = useState<boolean>(!!settings.notifyAlgorithmPicks);
   const [notifyFollowedCreators, setNotifyFollowedCreators] = useState<boolean>(!!settings.notifyFollowedCreators);
@@ -198,8 +210,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       autoLanguagePrompt: autoLangPrompt,
       languageCustomPrompt: nextPrompt,
     };
-    await storageService.saveSettings(updated);
-    onUpdateSettings(updated);
+    const saved = await storageService.saveSettings(updated);
+    onUpdateSettings(saved);
   };
 
   const handleSaveLanguageAndNext = async () => {
@@ -209,8 +221,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       autoLanguagePrompt: autoLangPrompt,
       languageCustomPrompt: langPromptText.trim() || getDefaultLanguagePrompt(selectedLang),
     };
-    await storageService.saveSettings(updated);
-    onUpdateSettings(updated);
+    const saved = await storageService.saveSettings(updated);
+    onUpdateSettings(saved);
     animateToStep(2, 1);
   };
 
@@ -315,6 +327,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   };
 
   const handleSaveApiAndNext = async (skip: boolean) => {
+    if (!skip && provMode !== 'custom' && !apiKey.trim()) {
+      setPingStatus({
+        ok: false,
+        msg: 'Enter an API key or tap "Skip for now" to configure later.',
+      });
+      return;
+    }
     if (!skip && (apiKey.trim() || provMode === 'custom')) {
       const cfg = buildOnboardingProviderConfig();
       await storageService.upsertProvider(cfg);
@@ -325,7 +344,16 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
   };
 
   const handleSavePasscodeAndNext = async (skip: boolean) => {
-    if (!skip && enablePasscode) {
+    if (skip) {
+      // Non-destructive Skip during setup or replay: never wipe existing PIN or notification prefs
+      setPinError('');
+      setNotifNotice('');
+      animateToStep(4, 1);
+      return;
+    }
+
+    const hasExistingPasscode = hasPasscodeConfigured(settings);
+    if (enablePasscode && (pinInput.length > 0 || !hasExistingPasscode)) {
       if (!/^\d{4}$/.test(pinInput)) {
         setPinError('Please enter a 4-digit numeric passcode.');
         return;
@@ -336,20 +364,30 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       }
     }
     setPinError('');
-    const wantsNotifs = !skip && (notifyMissYou || notifyAlgorithmPicks || notifyFollowedCreators);
+    setNotifNotice('');
+
+    const wantsNotifs = notifyMissYou || notifyAlgorithmPicks || notifyFollowedCreators;
     if (wantsNotifs) {
-      await requestNotificationPermissionsAsync();
+      const perm = await requestNotificationPermissionsAsync();
+      if (perm === 'denied') {
+        setNotifNotice('OS notification permission denied — preferences saved for Bell inbox.');
+      }
     }
+
     const updated: AppSettings = {
       ...settings,
       uiLanguage: selectedLang,
       autoLanguagePrompt: autoLangPrompt,
       languageCustomPrompt: langPromptText.trim() || getDefaultLanguagePrompt(selectedLang),
-      passcodeEnabled: skip ? false : enablePasscode,
-      passcodePin: skip || !enablePasscode ? '' : pinInput,
-      notifyMissYou: skip ? false : notifyMissYou,
-      notifyAlgorithmPicks: skip ? false : notifyAlgorithmPicks,
-      notifyFollowedCreators: skip ? false : notifyFollowedCreators,
+      passcodeEnabled: enablePasscode,
+      ...(enablePasscode
+        ? pinInput
+          ? { passcodePin: pinInput }
+          : {}
+        : { passcodePin: '', passcodeHash: '' }),
+      notifyMissYou,
+      notifyAlgorithmPicks,
+      notifyFollowedCreators,
       notifyDiscreetMode,
       notifyQuietHours: settings.notifyQuietHours !== false,
     };
@@ -386,14 +424,15 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       autoLanguagePrompt: autoLangPrompt,
       languageCustomPrompt: langPromptText.trim() || getDefaultLanguagePrompt(selectedLang),
       hasCompletedOnboarding: true,
+      ageConfirmed: Boolean(ageConfirmed),
     };
-    await storageService.saveSettings(updated);
-    onUpdateSettings(updated);
+    const saved = await storageService.saveSettings(updated);
+    onUpdateSettings(saved);
     onFinish();
   };
 
   const openExternal = (url: string) => {
-    Linking.openURL(url).catch(() => {});
+    void openSafeExternalUrl(url);
   };
 
   const activeTour = TOUR_SLIDES[tourIdx];
@@ -1003,6 +1042,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
                   </View>
                 ))}
               </View>
+
+              {notifNotice ? (
+                <Text style={{ color: '#fbbf24', fontSize: 11.5, fontWeight: '600', marginTop: 10 }}>
+                  {notifNotice}
+                </Text>
+              ) : null}
 
               <View style={styles.btnPairRow}>
                 <TouchableOpacity

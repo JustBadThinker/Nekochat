@@ -45,6 +45,50 @@ export function pickEligibleCharacter<
   return candidates.find(c => !isCharacterNsfw(c)) || null;
 }
 
+export function rankCandidatesForAlgorithmPick<
+  T extends { contentRating?: string; isNsfw?: boolean; tags?: string[] },
+>(
+  candidates: T[],
+  scoreFn: (candidate: T) => { score: number; blocked?: boolean },
+  discreetMode: boolean
+): T | null {
+  if (!Array.isArray(candidates) || candidates.length === 0) return null;
+  const eligible = discreetMode ? candidates.filter(c => !isCharacterNsfw(c)) : candidates;
+  if (eligible.length === 0) return null;
+  let best: T | null = null;
+  let bestScore = -Infinity;
+  for (const item of eligible) {
+    const res = scoreFn(item);
+    if (res.blocked) continue;
+    if (res.score > bestScore) {
+      bestScore = res.score;
+      best = item;
+    }
+  }
+  return best || eligible[0] || null;
+}
+
+export function sliceRotatingCreatorBatch(
+  followed: string[],
+  cursor: number,
+  batchSize = 8
+): { batch: string[]; nextCursor: number } {
+  if (!Array.isArray(followed) || followed.length === 0) {
+    return { batch: [], nextCursor: 0 };
+  }
+  const size = Math.max(1, batchSize);
+  if (followed.length <= size) {
+    return { batch: followed.slice(), nextCursor: 0 };
+  }
+  const start = ((Number.isFinite(cursor) ? Math.floor(cursor) : 0) % followed.length + followed.length) % followed.length;
+  const batch: string[] = [];
+  for (let i = 0; i < size; i++) {
+    batch.push(followed[(start + i) % followed.length]);
+  }
+  const nextCursor = (start + batch.length) % followed.length;
+  return { batch, nextCursor };
+}
+
 export function formatMissYouNotification(name: string, discreetMode: boolean): NotificationCopy {
   if (discreetMode) {
     return {

@@ -188,6 +188,8 @@ export class TtsService {
   private activeJobId = 0;
   private listeners = new Set<(state: TtsPlaybackState) => void>();
   private availableVoices: Speech.Voice[] = [];
+  private stallWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
+  private voicesListenerBound = false;
 
   constructor() {
     this.loadConfig();
@@ -199,6 +201,22 @@ export class TtsService {
       this.availableVoices = await Speech.getAvailableVoicesAsync();
     } catch (e) {
       console.warn('[TtsService] Could not retrieve native voices:', e);
+    }
+    if (
+      !this.voicesListenerBound &&
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      window.speechSynthesis &&
+      typeof window.speechSynthesis.addEventListener === 'function'
+    ) {
+      this.voicesListenerBound = true;
+      window.speechSynthesis.addEventListener('voiceschanged', () => {
+        Speech.getAvailableVoicesAsync()
+          .then(v => {
+            if (Array.isArray(v) && v.length > 0) this.availableVoices = v;
+          })
+          .catch(() => {});
+      });
     }
   }
 
@@ -250,6 +268,10 @@ export class TtsService {
     if (!text) return [];
 
     const normalized = text
+      .replace(/<think>[\s\S]*?<\/think>/gi, ' ')
+      .replace(/<think>[\s\S]*$/gi, ' ')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/`([^`]+)`/g, '$1')
       .replace(/\*\*(["“「][^"”」]+["”」])\*\*/g, '$1')
       .replace(/(["“「])\*\*([^*]+)\*\*(["”」])/g, '$1$2$3');
 
@@ -283,9 +305,9 @@ export class TtsService {
       }
     }
 
-    let stripped = normalized
-      .replace(/[*_#`~[\]]/g, ' ')
+    const stripped = normalized
       .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/[*_#`~[\]]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
@@ -307,7 +329,15 @@ export class TtsService {
   /**
    * Stop any ongoing speech synthesis immediately.
    */
+  private clearWatchdog() {
+    if (this.stallWatchdogTimer) {
+      clearTimeout(this.stallWatchdogTimer);
+      this.stallWatchdogTimer = null;
+    }
+  }
+
   public async stop(): Promise<void> {
+    this.clearWatchdog();
     this.activeJobId++;
     this.playbackQueue = [];
     this.isSpeaking = false;
@@ -330,6 +360,7 @@ export class TtsService {
   }
 
   private playNextQueueItem(jobId: number, voiceProfile: VoiceProfile, rate: number, pitch: number) {
+    this.clearWatchdog();
     if (jobId !== this.activeJobId || this.playbackQueue.length === 0) {
       this.isSpeaking = false;
       this.currentMessageId = null;
@@ -344,15 +375,30 @@ export class TtsService {
     this.isSpeaking = true;
     this.notify();
 
-    // Match best native voice for this profile
+    // Match best native voice for this profile (avoid matching ambiguous "natural" for both genders)
     const lang = voiceProfile.langCode || 'en-US';
     const targetGender = voiceProfile.gender;
+    const pitchBias =
+      voiceProfile.id === 'af_bella' || voiceProfile.id === 'af_sky'
+        ? 1.08
+        : voiceProfile.id === 'af_sarah' || voiceProfile.id === 'af_alloy'
+          ? 0.94
+          : voiceProfile.id === 'am_adam'
+            ? 0.86
+            : voiceProfile.id === 'am_liam'
+              ? 1.04
+              : 1.0;
+    const rateBias = voiceProfile.id === 'af_nicole' ? 0.92 : voiceProfile.id === 'af_sky' ? 1.06 : 1.0;
+    const effectivePitch = Math.max(0.5, Math.min(1.6, pitch * pitchBias));
+    const effectiveRate = Math.max(0.6, Math.min(1.8, rate * rateBias));
 
     let voiceIdentifier: string | undefined;
     if (this.availableVoices.length > 0) {
       const match = this.availableVoices.find(v =>
         v.language.toLowerCase().startsWith(lang.toLowerCase().slice(0, 2)) &&
-        (targetGender === 'female' ? /female|woman|girl|samantha|zira|karen|victoria|natural|kyoko/i.test(v.name) : /male|man|boy|david|george|alex|natural|otoya/i.test(v.name))
+        (targetGender === 'female'
+          ? /\b(?:female|woman|girl|samantha|zira|karen|victoria|kyoko|haruka|hazel|susan|aria|jenny|ava)\b/i.test(v.name)
+          : /\b(?:male|man|boy|david|george|alex|otoya|daniel|mark|guy|ryan|andrew)\b/i.test(v.name))
       ) || this.availableVoices.find(v => v.language.toLowerCase().startsWith(lang.toLowerCase().slice(0, 2)));
 
       if (match) {
@@ -360,10 +406,17 @@ export class TtsService {
       }
     }
 
+    const estMs = Math.max(5000, Math.min(35000, Math.round((nextText.length * 95) / Math.max(0.5, effectiveRate))));
+    this.stallWatchdogTimer = setTimeout(() => {
+      if (jobId === this.activeJobId) {
+        this.playNextQueueItem(jobId, voiceProfile, rate, pitch);
+      }
+    }, estMs);
+
     Speech.speak(nextText, {
       language: lang,
-      pitch: Math.max(0.5, Math.min(1.6, pitch)),
-      rate: Math.max(0.6, Math.min(1.8, rate)),
+      pitch: effectivePitch,
+      rate: effectiveRate,
       voice: voiceIdentifier,
       onDone: () => {
         if (jobId === this.activeJobId) {
@@ -393,6 +446,9 @@ export class TtsService {
     overrideConfig?: Partial<TtsConfig>
   ): Promise<void> {
     const opts = { ...this.config, ...overrideConfig };
+    if (opts.enabled === false) {
+      return;
+    }
     const chunks = this.extractSpokenDialogueChunks(rawText, opts.dialogueOnly);
 
     if (!chunks || chunks.length === 0) {

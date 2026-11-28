@@ -21,6 +21,7 @@ import {
   FEMALE_NAME_TOKENS,
   isCharacterExplicitlyMale,
   isCharacterExplicitlyFemale,
+  normalizeCandidateNameKey,
   resolveRemoteTagIds,
   scoreCandidateWithTaste,
 } from './tasteEngineLogic';
@@ -47,13 +48,20 @@ export class MatchAlgorithmService {
   private seenIds = new Set<string>();
   private seenNames = new Set<string>();
   private followedCreatorHandles = new Set<string>();
-  private currentPage = 1;
-  private isFetching = false;
+  private currentPageByKey = new Map<string, number>();
+  private isFetchingByKey = new Map<string, boolean>();
   private initialized = false;
+  private tasteSubscribed = false;
   private initPromise: Promise<void> | null = null;
   private cachedProfile: UserTasteProfile | null = null;
 
   public async init(): Promise<void> {
+    if (!this.tasteSubscribed) {
+      this.tasteSubscribed = true;
+      tasteEngineService.subscribe(() => {
+        this.cachedProfile = null;
+      });
+    }
     if (this.initialized) {
       await tasteEngineService.init();
       return;
@@ -102,11 +110,35 @@ export class MatchAlgorithmService {
   }
 
   private addSeenEntry(charId: string, name?: string): void {
-    if (charId) this.seenIds.add(charId);
-    if (name) {
-      const cleanName = name.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
-      if (cleanName) this.seenNames.add(cleanName);
+    if (charId) {
+      this.seenIds.add(charId);
+      while (this.seenIds.size > 2000) {
+        const oldest = this.seenIds.values().next().value;
+        if (!oldest) break;
+        this.seenIds.delete(oldest);
+      }
     }
+    if (name) {
+      const cleanName = normalizeCandidateNameKey(name);
+      if (cleanName) {
+        this.seenNames.add(cleanName);
+        while (this.seenNames.size > 500) {
+          const oldestName = this.seenNames.values().next().value;
+          if (!oldestName) break;
+          this.seenNames.delete(oldestName);
+        }
+      }
+    }
+  }
+
+  public async unmarkSeen(charId: string, name?: string): Promise<void> {
+    await this.init();
+    if (charId) this.seenIds.delete(charId);
+    if (name) {
+      const cleanName = normalizeCandidateNameKey(name);
+      if (cleanName) this.seenNames.delete(cleanName);
+    }
+    await this.persistSeen();
   }
 
   private async persistSeen(): Promise<void> {
@@ -171,7 +203,7 @@ export class MatchAlgorithmService {
   public async resetSeen(): Promise<void> {
     this.seenIds.clear();
     this.seenNames.clear();
-    this.currentPage = 1;
+    this.currentPageByKey.clear();
     await Promise.all([
       AsyncStorage.removeItem(STORAGE_KEY_SEEN).catch(() => {}),
       AsyncStorage.removeItem(STORAGE_KEY_SEEN_NAMES).catch(() => {}),
@@ -196,7 +228,8 @@ export class MatchAlgorithmService {
 
   public async getLearnedRecommendations(
     limit: number = 3,
-    activePersona?: Persona
+    activePersona?: Persona,
+    opts?: { sfwOnly?: boolean; callerKey?: string }
   ): Promise<ScoredMatchCharacter[]> {
     const taste = await this.buildUserTasteProfile();
 
@@ -210,7 +243,10 @@ export class MatchAlgorithmService {
     else if (taste.effectiveGender === 'male') targetFilters.push('male');
     if (queryTags[0]) targetFilters.push(queryTags[0]);
 
-    const batch = await this.getNextBatch(16, activePersona, targetFilters);
+    const batch = await this.getNextBatch(16, activePersona, targetFilters, {
+      sfwOnly: opts?.sfwOnly,
+      callerKey: opts?.callerKey || 'recommendations',
+    });
     const filtered = batch.filter(c => {
       const check = scoreCandidateWithTaste({
         candidate: c,
@@ -286,25 +322,32 @@ export class MatchAlgorithmService {
   public async getNextBatch(
     limit: number = 20,
     activePersona?: Persona,
-    filterTags?: string[] | string
+    filterTags?: string[] | string,
+    opts?: { sfwOnly?: boolean; callerKey?: string; resetPage?: boolean }
   ): Promise<ScoredMatchCharacter[]> {
     await this.init();
-    if (this.isFetching) return [];
-    this.isFetching = true;
+    const normalizedFilterTags: string[] = (
+      Array.isArray(filterTags)
+        ? filterTags
+        : filterTags
+          ? [filterTags]
+          : []
+    )
+      .map(t => t.trim().toLowerCase())
+      .filter(t => t && t !== 'all');
+
+    const bucketKey = `${opts?.callerKey || 'default'}::${normalizedFilterTags.slice().sort().join(',') || 'auto'}::${opts?.sfwOnly ? 'sfw' : 'all'}`;
+    if (this.isFetchingByKey.get(bucketKey)) return [];
+    this.isFetchingByKey.set(bucketKey, true);
 
     try {
       const profile = await this.buildUserTasteProfile();
+      if (opts?.resetPage) {
+        this.currentPageByKey.set(bucketKey, 1);
+      }
 
-      const normalizedFilterTags: string[] = (
-        Array.isArray(filterTags)
-          ? filterTags
-          : filterTags
-            ? [filterTags]
-            : []
-      )
-        .map(t => t.trim().toLowerCase())
-        .filter(t => t && t !== 'all');
-
+      const hasExplicitGenderFilter =
+        normalizedFilterTags.includes('female') || normalizedFilterTags.includes('male');
       const topQueryTags =
         normalizedFilterTags.length === 0 ? await tasteEngineService.getTopQueryTags(3) : [];
 
@@ -315,7 +358,8 @@ export class MatchAlgorithmService {
 
       while (results.length < limit && attempts < 4) {
         attempts++;
-        const isLatestExplorePage = this.currentPage % 3 === 0;
+        const page = this.currentPageByKey.get(bucketKey) || 1;
+        const isLatestExplorePage = page % 3 === 0;
         const batchSort: 'trending' | 'latest' = isLatestExplorePage ? 'latest' : 'trending';
 
         // Build tagIds for this request: explicit filterTags take priority, otherwise blend gender + rotating top learned tag
@@ -329,7 +373,7 @@ export class MatchAlgorithmService {
           else if (profile.effectiveGender === 'male') queryList.push('male');
 
           if (!isLatestExplorePage && topQueryTags.length > 0) {
-            const rotatingTag = topQueryTags[(this.currentPage - 1) % topQueryTags.length];
+            const rotatingTag = topQueryTags[(page - 1) % topQueryTags.length];
             queryList.push(rotatingTag);
             chubSearchTerm = rotatingTag;
           } else if (profile.effectiveGender !== 'none') {
@@ -341,28 +385,31 @@ export class MatchAlgorithmService {
         const remoteTagIds = resolveRemoteTagIds(pageTags, POPULAR_COMMUNITY_CATEGORIES);
 
         let res = await communityCatalogService.fetchDatacatCharacters({
-          page: this.currentPage,
+          page,
           limit: 30,
           sort: batchSort,
           tagIds: remoteTagIds,
+          sfwOnly: opts?.sfwOnly,
         });
 
         if (!res.characters || res.characters.length === 0) {
           res = await communityCatalogService.fetchChubCharacters({
-            page: this.currentPage,
+            page,
             limit: 30,
             sort: batchSort,
             search: chubSearchTerm,
+            sfwOnly: opts?.sfwOnly,
           });
         }
 
-        this.currentPage += 1;
+        this.currentPageByKey.set(bucketKey, page + 1);
         const candidates = res.characters || [];
         if (candidates.length === 0) break;
 
         for (const c of candidates) {
+          if (opts?.sfwOnly && c.isNsfw) continue;
           const id = c.id || c.characterId;
-          const nameKey = (c.name || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+          const nameKey = normalizeCandidateNameKey(c.name);
 
           if (this.seenIds.has(id) || seenInBatchIds.has(id)) continue;
           if (nameKey && (this.seenNames.has(nameKey) || seenInBatchNames.has(nameKey))) continue;
@@ -406,6 +453,7 @@ export class MatchAlgorithmService {
             profile,
             followedCreators: this.followedCreatorHandles,
             creatorWeights: tasteEngineService.getState().creatorWeights,
+            ignoreGenderBlock: hasExplicitGenderFilter,
           });
 
           if (blocked) continue;
@@ -425,7 +473,7 @@ export class MatchAlgorithmService {
 
       return this.rerankWithDiversity(results);
     } finally {
-      this.isFetching = false;
+      this.isFetchingByKey.set(bucketKey, false);
     }
   }
 }

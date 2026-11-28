@@ -101,16 +101,28 @@
     "switchStyle": "neko",
     // Chat Room bottom composer layout (mix independently from `baseSkin`!):
     //   "bento_macropad" | "classic_pill" | "material_pill" | "ios_glass"
-    "composerStyle": "bento_macropad"
+    "composerStyle": "bento_macropad",
+    // Discover character card layout preset:
+    //   "default" (artwork + info body) | "poster" (full-bleed artwork overlay) | "compact" (short banner, tight body)
+    "cardLayout": "default"
   },
 
   // ============================================================================
   // 3. CUSTOM NAVBAR / DOCK BUILDER (`dock`) — Optional!
   // Design whether your nav bar floats as a capsule/pill OR sticks to the bottom edge,
-  // plus shape, margins, blur, borders, active indicator style, and labels!
+  // plus shape, per-corner rounding, margins, blur, borders, active indicator style, and labels!
   // ============================================================================
   "dock": {
     "placement": "floating",            // "floating" (capsule/bar with bottom gap) | "docked" (full-width stuck to bottom edge)
+    // Structural dock shape:
+    //   "standard"    -> unified capsule or bottom bar
+    //   "top_rounded" -> bottom sheet / docked bar with rounded top corners only
+    //   "split_pills" -> 4 separate floating buttons/tiles (`itemGap`)
+    //   "notched"     -> dock bar with an elevated accent crest for the active tab
+    "shape": "standard",
+    // Optional per-corner dock rounding `[topLeft, topRight, bottomRight, bottomLeft]` (0..64):
+    // "cornerRadii": [24, 24, 0, 0],
+    "itemGap": 8,                       // 0..16 px gap between buttons in "split_pills" shape
     "radius": 26,                       // 0..999 px (e.g. 0 = sharp HUD bar, 16 = squircle, 999 = capsule pill)
     "marginHorizontal": 18,             // 0..48 px side inset when "floating"
     "marginBottom": 0,                  // 0..28 px extra lift above safe area when "floating"

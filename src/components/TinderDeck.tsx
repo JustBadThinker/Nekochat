@@ -12,13 +12,13 @@ import {
   Image,
   TouchableOpacity,
   StyleSheet,
-  Dimensions,
   Animated,
   PanResponder,
   Modal,
   ScrollView,
   Platform,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -39,11 +39,12 @@ import {
   isCharacterExplicitlyMale,
   isCharacterExplicitlyFemale,
 } from '../services/matchAlgorithmService';
+import { communityCatalogService } from '../services/communityCatalogService';
+import { normalizeCandidateNameKey } from '../services/tasteEngineLogic';
 import { Persona } from '../types';
 import { useTheme } from '../theme/ThemeContext';
 import { ThemePalette } from '../theme/colors';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const SWIPE_THRESHOLD = 75;
 
 const FALLBACK_AVATAR = 'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800';
@@ -51,6 +52,7 @@ const FALLBACK_AVATAR = 'https://images.unsplash.com/photo-1578632767115-351597c
 export interface TinderDeckProps {
   characters?: any[];
   activePersona?: Persona;
+  sfwOnly?: boolean;
   onBack: () => void;
   onMatchChat: (character: any) => void;
   onToggleFavorite: (character: any) => void;
@@ -60,11 +62,15 @@ export interface TinderDeckProps {
 export const TinderDeck: React.FC<TinderDeckProps> = ({
   characters: propCharacters,
   activePersona,
+  sfwOnly = true,
   onBack,
   onMatchChat,
   onToggleFavorite,
   favoriteIds = new Set(),
 }) => {
+  const { width: screenWidth } = useWindowDimensions();
+  const screenWidthRef = useRef(screenWidth);
+  screenWidthRef.current = screenWidth;
   const { palette, skin } = useTheme();
   const styles = useMemo(() => createStyles(palette), [palette]);
   const [deck, setDeck] = useState<ScoredMatchCharacter[]>([]);
@@ -72,19 +78,18 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
   const [history, setHistory] = useState<{ index: number; character: ScoredMatchCharacter }[]>([]);
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [infoModalVisible, setInfoModalVisible] = useState(false);
+  const [inspectDetail, setInspectDetail] = useState<any>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>(['All']);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [failedImageIds, setFailedImageIds] = useState<Set<string>>(new Set());
 
   const position = useRef(new Animated.ValueXY()).current;
-
-  // Initialize algorithmic feed
-  useEffect(() => {
-    loadFreshBatch(true);
-  }, [selectedTags]);
+  const failsafeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const batchSeqRef = useRef(0);
 
   const loadFreshBatch = async (isReset: boolean = false) => {
+    const seq = ++batchSeqRef.current;
     if (isReset) {
       setInitialLoading(true);
       setCurrentIndex(0);
@@ -94,7 +99,12 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
     }
 
     try {
-      const scored = await matchAlgorithmService.getNextBatch(15, activePersona, selectedTags);
+      const scored = await matchAlgorithmService.getNextBatch(15, activePersona, selectedTags, {
+        sfwOnly,
+        callerKey: 'match',
+        resetPage: isReset,
+      });
+      if (seq !== batchSeqRef.current) return;
       if (scored.length > 0) {
         setDeck(prev => {
           if (isReset) {
@@ -102,7 +112,7 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
             const seenNames = new Set<string>();
             return scored.filter(c => {
               const id = c.id || (c as any).characterId;
-              const nameKey = (c.name || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+              const nameKey = normalizeCandidateNameKey(c.name);
               if (seenIds.has(id) || (nameKey && seenNames.has(nameKey))) return false;
               seenIds.add(id);
               if (nameKey) seenNames.add(nameKey);
@@ -111,11 +121,11 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
           }
           const existingIds = new Set(prev.map(p => p.id || (p as any).characterId));
           const existingNames = new Set(
-            prev.map(p => (p.name || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '')).filter(Boolean)
+            prev.map(p => normalizeCandidateNameKey(p.name)).filter(Boolean)
           );
           const uniqueScored = scored.filter(c => {
             const id = c.id || (c as any).characterId;
-            const nameKey = (c.name || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+            const nameKey = normalizeCandidateNameKey(c.name);
             if (existingIds.has(id) || (nameKey && existingNames.has(nameKey))) return false;
             existingIds.add(id);
             if (nameKey) existingNames.add(nameKey);
@@ -124,8 +134,9 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
           return [...prev, ...uniqueScored];
         });
       } else if (isReset && propCharacters && propCharacters.length > 0) {
-        // Fallback to prop characters if remote batch is empty, with strict gender filtering
+        // Fallback to prop characters if remote batch is empty, with strict NSFW & gender filtering
         const filteredProps = propCharacters.filter(c => {
+          if (sfwOnly && (c.isNsfw || c.rating === 'NSFW' || c.contentRating === 'NSFW')) return false;
           if (selectedTags.includes('Female') && isCharacterExplicitlyMale(c)) return false;
           if (selectedTags.includes('Male') && isCharacterExplicitlyFemale(c)) return false;
           return true;
@@ -134,22 +145,27 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
         const seenNames = new Set<string>();
         const uniqueProps = filteredProps.filter(c => {
           const id = c.id || c.characterId;
-          const nameKey = (c.name || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+          const nameKey = normalizeCandidateNameKey(c.name);
           if (seenIds.has(id) || (nameKey && seenNames.has(nameKey))) return false;
           seenIds.add(id);
           if (nameKey) seenNames.add(nameKey);
           return true;
         });
-        const mapped: ScoredMatchCharacter[] = uniqueProps.map(c => ({
-          ...c,
-          affinityScore: 88,
-          matchReasons: ['Popular match'],
-        }));
+        const mapped: ScoredMatchCharacter[] = uniqueProps.map(c => {
+          const scoredChar = matchAlgorithmService.scoreCharacter(c, activePersona);
+          return {
+            ...c,
+            affinityScore: scoredChar.score,
+            matchReasons: scoredChar.reasons.length > 0 ? scoredChar.reasons : ['Local catalog match'],
+          };
+        });
         setDeck(mapped);
       }
     } catch {
+      if (seq !== batchSeqRef.current) return;
       if (isReset && propCharacters && propCharacters.length > 0) {
         const filteredProps = propCharacters.filter(c => {
+          if (sfwOnly && (c.isNsfw || c.rating === 'NSFW' || c.contentRating === 'NSFW')) return false;
           if (selectedTags.includes('Female') && isCharacterExplicitlyMale(c)) return false;
           if (selectedTags.includes('Male') && isCharacterExplicitlyFemale(c)) return false;
           return true;
@@ -158,32 +174,57 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
         const seenNames = new Set<string>();
         const uniqueProps = filteredProps.filter(c => {
           const id = c.id || c.characterId;
-          const nameKey = (c.name || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+          const nameKey = normalizeCandidateNameKey(c.name);
           if (seenIds.has(id) || (nameKey && seenNames.has(nameKey))) return false;
           seenIds.add(id);
           if (nameKey) seenNames.add(nameKey);
           return true;
         });
         setDeck(
-          uniqueProps.map(c => ({
-            ...c,
-            affinityScore: 85,
-            matchReasons: ['Curated for you'],
-          }))
+          uniqueProps.map(c => {
+            const scoredChar = matchAlgorithmService.scoreCharacter(c, activePersona);
+            return {
+              ...c,
+              affinityScore: scoredChar.score,
+              matchReasons: scoredChar.reasons.length > 0 ? scoredChar.reasons : ['Local catalog match'],
+            };
+          })
         );
       }
     } finally {
-      setInitialLoading(false);
-      setIsLoadingMore(false);
+      if (seq === batchSeqRef.current) {
+        setInitialLoading(false);
+        setIsLoadingMore(false);
+      }
     }
   };
+
+  const loadFreshBatchRef = useRef(loadFreshBatch);
+  loadFreshBatchRef.current = loadFreshBatch;
+
+  // Debounce rapid multi-tag filter taps & reload cleanly on sfwOnly change
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadFreshBatchRef.current(true);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [selectedTags, sfwOnly]);
 
   // Pre-fetch more cards when queue drops low
   useEffect(() => {
     if (!initialLoading && !isLoadingMore && deck.length > 0 && currentIndex >= deck.length - 4) {
-      loadFreshBatch(false);
+      void loadFreshBatchRef.current(false);
     }
-  }, [currentIndex, deck.length]);
+  }, [currentIndex, deck.length, initialLoading, isLoadingMore]);
+
+  useEffect(() => {
+    return () => {
+      if (failsafeTimerRef.current) {
+        clearTimeout(failsafeTimerRef.current);
+        failsafeTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const currentCharacter = deck[currentIndex];
   const nextCharacter = deck[currentIndex + 1];
@@ -209,14 +250,28 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
     isAnimatingRef.current = false;
   }, [currentIndex]);
 
+  const clearFailsafeTimer = () => {
+    if (failsafeTimerRef.current) {
+      clearTimeout(failsafeTimerRef.current);
+      failsafeTimerRef.current = null;
+    }
+  };
+
   const handleNext = () => {
+    clearFailsafeTimer();
+    isAnimatingRef.current = false;
     setCurrentIndex(prev => prev + 1);
   };
 
   const handleRewind = () => {
     if (history.length === 0) return;
+    clearFailsafeTimer();
     const lastItem = history[history.length - 1];
     setHistory(prev => prev.slice(0, -1));
+    void matchAlgorithmService.unmarkSeen(
+      lastItem.character.id || (lastItem.character as any).characterId,
+      lastItem.character.name
+    );
     setCurrentIndex(lastItem.index);
   };
 
@@ -235,25 +290,28 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
       return;
     }
 
+    clearFailsafeTimer();
     isAnimatingRef.current = true;
     const curIdx = currentIndexRef.current;
     setHistory(prev => [...prev, { index: curIdx, character: char }]);
     matchAlgorithmService.markSwiped(char.id || char.characterId, 'pass', char);
 
-    const targetX = -Math.max(SCREEN_WIDTH, 480) * 1.5;
+    let settled = false;
+    const finalizePass = () => {
+      if (settled) return;
+      settled = true;
+      handleNext();
+    };
+
+    const targetX = -Math.max(screenWidthRef.current, 480) * 1.5;
     Animated.timing(position, {
       toValue: { x: targetX, y: 15 },
       duration: Math.max(180, Math.round(skin.animation.enterDuration * 0.85)),
       easing: skin.animation.easing,
       useNativeDriver: true,
-    }).start(() => handleNext());
+    }).start(finalizePass);
 
-    // Failsafe timer so card can never freeze on desktop or mobile
-    setTimeout(() => {
-      if (isAnimatingRef.current) {
-        handleNext();
-      }
-    }, 380);
+    failsafeTimerRef.current = setTimeout(finalizePass, 380);
   };
 
   const handleMatch = () => {
@@ -271,28 +329,29 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
       return;
     }
 
+    clearFailsafeTimer();
     isAnimatingRef.current = true;
     const curIdx = currentIndexRef.current;
     setHistory(prev => [...prev, { index: curIdx, character: char }]);
     matchAlgorithmService.markSwiped(char.id || char.characterId, 'match', char);
 
-    const targetX = Math.max(SCREEN_WIDTH, 480) * 1.5;
+    let settled = false;
+    const finalizeMatch = () => {
+      if (settled) return;
+      settled = true;
+      onMatchChatRef.current?.(char);
+      handleNext();
+    };
+
+    const targetX = Math.max(screenWidthRef.current, 480) * 1.5;
     Animated.timing(position, {
       toValue: { x: targetX, y: 15 },
       duration: Math.max(180, Math.round(skin.animation.enterDuration * 0.85)),
       easing: skin.animation.easing,
       useNativeDriver: true,
-    }).start(() => {
-      onMatchChatRef.current?.(char);
-      handleNext();
-    });
+    }).start(finalizeMatch);
 
-    // Failsafe timer
-    setTimeout(() => {
-      if (isAnimatingRef.current) {
-        handleNext();
-      }
-    }, 380);
+    failsafeTimerRef.current = setTimeout(finalizeMatch, 380);
   };
 
   const handlePassRef = useRef(handlePass);
@@ -349,7 +408,7 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
 
   // Rotation interpolations
   const rotate = position.x.interpolate({
-    inputRange: [-SCREEN_WIDTH * 1.5, 0, SCREEN_WIDTH * 1.5],
+    inputRange: [-screenWidth * 1.5, 0, screenWidth * 1.5],
     outputRange: ['-18deg', '0deg', '18deg'],
   });
 
@@ -366,13 +425,13 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
   });
 
   const nextScale = position.x.interpolate({
-    inputRange: [-SCREEN_WIDTH, 0, SCREEN_WIDTH],
+    inputRange: [-screenWidth, 0, screenWidth],
     outputRange: [1, 0.94, 1],
     extrapolate: 'clamp',
   });
 
   const nextOpacity = position.x.interpolate({
-    inputRange: [-SCREEN_WIDTH, 0, SCREEN_WIDTH],
+    inputRange: [-screenWidth, 0, screenWidth],
     outputRange: [1, 0.7, 1],
     extrapolate: 'clamp',
   });
@@ -390,9 +449,34 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
     'Sci-Fi',
     'Monster Girls',
     'Slice of Life',
-    'Smut',
+    ...(sfwOnly ? [] : ['Smut']),
     'Fluff',
   ];
+
+  useEffect(() => {
+    const activeChar = currentCharacterRef.current;
+    if (!infoModalVisible || !activeChar) {
+      setInspectDetail(null);
+      return;
+    }
+    let cancelled = false;
+    setInspectDetail(null);
+    const id = activeChar.id || (activeChar as any).characterId;
+    if (id) {
+      communityCatalogService
+        .getCharacterDetail(id, {
+          fullPath: (activeChar as any).fullPath,
+          source: (activeChar as any).source,
+        })
+        .then(detail => {
+          if (!cancelled && detail) setInspectDetail(detail);
+        })
+        .catch(() => { });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [infoModalVisible, currentCharacter?.id]);
 
   const handleToggleFilter = (tag: string) => {
     if (tag === 'All') {
@@ -487,7 +571,7 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
   const isFav = (currentCharacter as any).isFavorite || favoriteIds.has(charId);
   const bio = currentCharacter.shortDescription || currentCharacter.personality || (currentCharacter as any).description || '';
   const isNsfw = Boolean(currentCharacter.isNsfw || (currentCharacter as any).rating === 'NSFW' || (currentCharacter as any).contentRating === 'NSFW');
-  const affinity = currentCharacter.affinityScore || 85;
+  const affinity = currentCharacter.affinityScore ?? 0;
   const reason = currentCharacter.matchReasons?.[0] || 'Recommended match';
 
   return (
@@ -744,12 +828,12 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
                 <Text style={styles.inspectBodyText}>{bio || 'No public description available.'}</Text>
               </View>
 
-              {Boolean(currentCharacter.firstMessage) && (
+              {Boolean(inspectDetail?.firstMessage || currentCharacter.firstMessage) && (
                 <View style={styles.inspectSection}>
                   <Text style={styles.inspectSectionLabel}>OPENING MESSAGE</Text>
                   <View style={styles.openingMessageBox}>
                     <Text style={styles.openingMessageText}>
-                      {currentCharacter.firstMessage}
+                      {inspectDetail?.firstMessage || currentCharacter.firstMessage}
                     </Text>
                   </View>
                 </View>

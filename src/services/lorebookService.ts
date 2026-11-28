@@ -42,9 +42,10 @@ function normalizeEntry(raw: any, idx: number): LorebookEntry | null {
   const position: LorebookEntry['position'] =
     posRaw === 'before_char' || posRaw === 0
       ? 'before_char'
-      : posRaw === 'before_history'
+      : posRaw === 'before_history' || posRaw === 4
         ? 'before_history'
         : 'after_char';
+  const characterFilter = toKeyArray(raw.characterFilter ?? raw.character_filter);
 
   return {
     id: String(raw.id ?? raw.uid ?? `lb_entry_${Date.now()}_${idx}`),
@@ -85,6 +86,7 @@ function normalizeEntry(raw: any, idx: number): LorebookEntry | null {
     ...(typeof (raw.excludeRecursion ?? raw.exclude_recursion) === 'boolean'
       ? { excludeRecursion: Boolean(raw.excludeRecursion ?? raw.exclude_recursion) }
       : {}),
+    ...(characterFilter.length > 0 ? { characterFilter } : {}),
   };
 }
 
@@ -234,6 +236,10 @@ export function parseJanitorLorebookJson(
     scanDepth,
     tokenBudget: typeof parsed?.tokenBudget === 'number' ? parsed.tokenBudget : 1024,
     recursiveScanning: Boolean(parsed?.recursiveScanning),
+    ...(typeof parsed?.enabled === 'boolean' ? { enabled: parsed.enabled } : {}),
+    ...(typeof parsed?.maxRecursionDepth === 'number' ? { maxRecursionDepth: parsed.maxRecursionDepth } : {}),
+    ...(typeof parsed?.globalBudget === 'number' ? { globalBudget: parsed.globalBudget } : {}),
+    ...(typeof parsed?.maxEntries === 'number' ? { maxEntries: parsed.maxEntries } : {}),
     entries,
     isPublic: true,
     createdAt: new Date().toISOString(),

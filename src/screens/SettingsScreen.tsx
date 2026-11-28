@@ -53,12 +53,14 @@ import { ProviderConfig, AppSettings } from '../types';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
+import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { storageService } from '../services/storageService';
-import { hasPasscodeConfigured } from '../services/passcodeService';
+import { hasPasscodeConfigured, verifyPasscode } from '../services/passcodeService';
 import { GLASS } from '../theme/glassTheme';
 import { aiProviderService } from '../services/aiProviderService';
+import { tokenPriceService } from '../services/tokenPriceService';
 import { wardenVaultService } from '../services/wardenVaultService';
 import { ttsService, VOICE_PROFILES, TtsConfig, DEFAULT_TTS_CONFIG } from '../services/ttsService';
 import { imageGenService, IMAGE_STYLE_OPTIONS, ImageGenConfig, DEFAULT_IMAGE_GEN_CONFIG } from '../services/imageGenService';
@@ -84,6 +86,7 @@ import {
 import type { NekoThemePack } from '../theme/themePackSchema';
 import { openSafeExternalUrl } from '../utils/safeExternalUrl';
 import { useTheme } from '../theme/ThemeContext';
+import { showNoticeAlert } from '../utils/platformAlert';
 import { useTranslation } from '../i18n/LanguageContext';
 import { LANGUAGE_OPTIONS, UiLanguage, getDefaultLanguagePrompt } from '../i18n/translations';
 import { NekoLogoSvg } from '../components/NekoLogoSvg';
@@ -113,6 +116,7 @@ interface SettingsScreenProps {
   onScrollDirectionChange?: (visible: boolean) => void;
   openNotificationsSignal?: number;
   onRefreshDropsInbox?: () => void;
+  onVaultImported?: () => void;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -124,6 +128,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onScrollDirectionChange,
   openNotificationsSignal,
   onRefreshDropsInbox,
+  onVaultImported,
 }) => {
   const lastScrollYRef = useRef(0);
   const { palette, skin, activePack } = useTheme();
@@ -131,7 +136,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
   // Modal Visibility State
   const [activeModal, setActiveModal] = useState<
-    'api' | 'theming' | 'themeStore' | 'taste' | 'language' | 'passcode' | 'notifications' | 'vault' | 'tokens' | 'about' | 'voice' | 'image' | 'help' | 'matrix' | 'devInspector' | null
+    'api' | 'theming' | 'themeStore' | 'taste' | 'language' | 'passcode' | 'notifications' | 'vault' | 'tokens' | 'about' | 'help' | 'matrix' | 'devInspector' | null
   >(null);
   const [devInspectorInitialTab, setDevInspectorInitialTab] = useState<InspectorTab>('overview');
 
@@ -165,6 +170,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const [passcodeEnabledDraft, setPasscodeEnabledDraft] = useState<boolean>(!!settings.passcodeEnabled);
+  const [passcodeCurrentPinDraft, setPasscodeCurrentPinDraft] = useState<string>('');
   const [passcodePinDraft, setPasscodePinDraft] = useState<string>('');
   const [passcodeConfirmDraft, setPasscodeConfirmDraft] = useState<string>('');
   const [passcodeAutoLockDraft, setPasscodeAutoLockDraft] = useState<number>(settings.passcodeAutoLockSec ?? 60);
@@ -247,21 +253,45 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   // Vault State
   const [vaultJson, setVaultJson] = useState('');
+  const [vaultPassword, setVaultPassword] = useState('');
   const [importJsonText, setImportJsonText] = useState('');
   const [copiedVault, setCopiedVault] = useState(false);
   const [vaultNotice, setVaultNotice] = useState<string | null>(null);
 
   // Token Limits & Advanced Sampling State
   const [contextLimit, setContextLimit] = useState(String(config.contextLimit || 8192));
-  const [currency, setCurrency] = useState<'IDR' | 'USD'>('IDR');
+  const [currency, setCurrency] = useState<'IDR' | 'USD'>(settings?.currency || 'IDR');
   const [showAdvancedSampling, setShowAdvancedSampling] = useState(false);
-  const [truncationStrategy, setTruncationStrategy] = useState<'rolling' | 'smart' | 'lorebook'>('smart');
-  const [maxTokens, setMaxTokens] = useState<string>(
-    config.maxTokens === 0 ? '0' : String(config.maxTokens || '4096')
+  const [truncationStrategy, setTruncationStrategy] = useState<'rolling' | 'smart' | 'lorebook'>(
+    config.truncationStrategy || 'smart'
   );
-  const [temperature, setTemperature] = useState<string>(String(config.temperature || '0.7'));
-  const [topP, setTopP] = useState<string>(String(config.topP || '0.95'));
-  const [repPenalty, setRepPenalty] = useState<string>(String(config.repetitionPenalty || '1.15'));
+  const [maxTokens, setMaxTokens] = useState<string>(
+    config.maxTokens === 0 ? '0' : String(config.maxTokens ?? '4096')
+  );
+  const [temperature, setTemperature] = useState<string>(
+    String(typeof config.temperature === 'number' ? config.temperature : 0.7)
+  );
+  const [topP, setTopP] = useState<string>(
+    String(typeof config.topP === 'number' ? config.topP : 0.95)
+  );
+  const [repPenalty, setRepPenalty] = useState<string>(
+    String(typeof config.repetitionPenalty === 'number' ? config.repetitionPenalty : 1.15)
+  );
+
+  useEffect(() => {
+    setContextLimit(String(config.contextLimit || 8192));
+    setMaxTokens(config.maxTokens === 0 ? '0' : String(config.maxTokens ?? '4096'));
+    setTemperature(String(typeof config.temperature === 'number' ? config.temperature : 0.7));
+    setTopP(String(typeof config.topP === 'number' ? config.topP : 0.95));
+    setRepPenalty(String(typeof config.repetitionPenalty === 'number' ? config.repetitionPenalty : 1.15));
+    setTruncationStrategy(config.truncationStrategy || 'smart');
+  }, [config]);
+
+  useEffect(() => {
+    if (settings?.currency) {
+      setCurrency(settings.currency);
+    }
+  }, [settings?.currency]);
 
   const loadTasteProfile = async (force: boolean = false) => {
     try {
@@ -318,15 +348,25 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     try {
       await ttsService.speak('Hello! NekoChat speech synthesis is operational.', 'test_voice_sample', ttsConfig);
     } catch (e: any) {
-      alert(`Voice test error: ${e?.message || 'Failed'}`);
+      showNoticeAlert('Voice Test Error', e?.message || 'Failed');
     } finally {
       setIsTestingVoice(false);
     }
   };
 
+  const imageSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const handleSaveImageConfig = async (updates: Partial<ImageGenConfig>) => {
     const updated = await imageGenService.saveConfig(updates);
     setImageConfig(updated);
+  };
+
+  const handleUpdateImageField = (updates: Partial<ImageGenConfig>) => {
+    setImageConfig(prev => ({ ...prev, ...updates }));
+    if (imageSaveTimerRef.current) clearTimeout(imageSaveTimerRef.current);
+    imageSaveTimerRef.current = setTimeout(() => {
+      imageGenService.saveConfig(updates).catch(() => { });
+    }, 350);
   };
 
   const handleTestImageGen = async () => {
@@ -386,9 +426,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             ? ''
             : 'https://api.openai.com/v1')
       );
-      setApiKey(found.apiKey || apiKey || '');
+      setApiKey(found.apiKey || '');
       setModel(found.model || found.defaultModel || (provId.includes('gemini') ? 'gemini-2.5-flash' : 'gpt-4o-mini'));
     } else {
+      setApiKey('');
       if (provId === 'prov_gemini') {
         setCustomEndpoint('');
         setModel('gemini-2.5-flash');
@@ -465,43 +506,57 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const testAllServices = async (overrideCfg?: ProviderConfig) => {
     setTestingHealth(true);
-    const results = await aiProviderService.checkServiceHealth(overrideCfg || config);
-    setHealthStatus(results);
-    setHasTested(true);
-    setTestingHealth(false);
+    try {
+      const results = await aiProviderService.checkServiceHealth(overrideCfg || config, imageConfig);
+      setHealthStatus(results);
+      setHasTested(true);
+    } catch {
+      setHasTested(true);
+    } finally {
+      setTestingHealth(false);
+    }
   };
 
   // Auto-Test Ping for Custom API (also persists the config so testing immediately activates it)
   const handleAutoTestPing = async () => {
     setTestingPing(true);
     setPingResult(null);
-    const updated = await persistProviderConfigQuietly();
+    try {
+      const updated = await persistProviderConfigQuietly();
 
-    if (updated.provider === 'gemini' && !updated.customEndpoint) {
-      const ping = await aiProviderService.pingService('gemini', updated.apiKey, updated.model);
-      setPingResult({
-        ok: ping.ok,
-        latencyMs: ping.latencyMs,
-        error: ping.ok ? undefined : ping.error || 'Invalid Gemini API Key',
-      });
-    } else if (updated.provider === 'openrouter' && (!updated.customEndpoint || updated.customEndpoint.includes('openrouter.ai'))) {
-      const ping = await aiProviderService.pingService('openrouter', updated.apiKey);
-      setPingResult({ ok: ping.ok, latencyMs: ping.latencyMs, error: ping.ok ? undefined : 'Invalid OpenRouter Key' });
-    } else {
-      const res = await aiProviderService.pingCustomEndpoint(updated.customEndpoint || 'https://api.openai.com/v1', updated.apiKey, updated.model);
-      setPingResult(res);
+      if (updated.provider === 'gemini' && !updated.customEndpoint) {
+        const ping = await aiProviderService.pingService('gemini', updated.apiKey, updated.model);
+        setPingResult({
+          ok: ping.ok,
+          latencyMs: ping.latencyMs,
+          error: ping.ok ? undefined : ping.error || 'Invalid Gemini API Key',
+        });
+      } else if (updated.provider === 'openrouter' && (!updated.customEndpoint || updated.customEndpoint.includes('openrouter.ai'))) {
+        const ping = await aiProviderService.pingService('openrouter', updated.apiKey);
+        setPingResult({ ok: ping.ok, latencyMs: ping.latencyMs, error: ping.ok ? undefined : 'Invalid OpenRouter Key' });
+      } else {
+        const res = await aiProviderService.pingCustomEndpoint(updated.customEndpoint || 'https://api.openai.com/v1', updated.apiKey, updated.model);
+        setPingResult(res);
+      }
+    } catch (err: any) {
+      setPingResult({ ok: false, latencyMs: 0, error: err?.message || 'Ping failed' });
+    } finally {
+      setTestingPing(false);
     }
-    setTestingPing(false);
   };
 
   const handleSaveApi = async () => {
-    const updated = await persistProviderConfigQuietly();
-    setActiveModal(null);
-    testAllServices(updated);
+    try {
+      const updated = await persistProviderConfigQuietly();
+      setActiveModal(null);
+      await testAllServices(updated);
+    } catch (err: any) {
+      setPingResult({ ok: false, latencyMs: 0, error: err?.message || 'Save failed' });
+    }
   };
 
   const handleDownloadVaultFile = async () => {
-    const jsonStr = vaultJson || (await storageService.exportVaultData());
+    const jsonStr = await storageService.exportVaultData();
     setVaultJson(jsonStr);
 
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -531,6 +586,25 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       } catch (err: any) {
         setVaultNotice(`Export error: ${err.message}`);
       }
+    }
+  };
+
+  const handleExportEncryptedWardenVault = async () => {
+    const cleanPass = vaultPassword.trim();
+    if (!cleanPass) {
+      setVaultNotice('Enter a Vault Password above to encrypt your .warden archive.');
+      return;
+    }
+    try {
+      const { filename, rawContent } = await wardenVaultService.exportVault('user_local_01', cleanPass);
+      const shared = await wardenVaultService.shareVaultFile(rawContent, filename);
+      if (shared.success) {
+        setVaultNotice(`Encrypted vault ${filename} exported (PBKDF2-SHA256 AES-256).`);
+      } else {
+        setVaultNotice(`Export error: ${shared.error || 'Could not export .warden file.'}`);
+      }
+    } catch (err: any) {
+      setVaultNotice(`Export error: ${err?.message || 'Failed to encrypt .warden archive.'}`);
     }
   };
 
@@ -608,6 +682,27 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     onUpdateSettings(updated);
   };
 
+  const handleApplyStoreColorScheme = async (pack: NekoThemePack, paletteId: string) => {
+    const installedPalettes = getAllInstalledPalettesSync();
+    const keepActivePack = Boolean(
+      activePack &&
+      (activePack.supportsBuiltInPalettes !== false || activePack.palettes.some(p => p.id === paletteId))
+    );
+    const nextPackId = keepActivePack ? settings.activeThemePackId : null;
+    const targetPackForResolution = keepActivePack ? activePack : pack;
+    const nextPalette = resolvePaletteWithPack(paletteId, targetPackForResolution, installedPalettes);
+    setSelectedTheme(nextPalette.id);
+    applyThemePalette(nextPalette.id, nextPalette);
+
+    const updated: AppSettings = {
+      ...settings,
+      theme: nextPalette.id,
+      activeThemePackId: nextPackId,
+    };
+    await storageService.saveSettings(updated);
+    onUpdateSettings(updated);
+  };
+
   const handlePackUninstalled = async (packId: string) => {
     const installedPalettes = getAllInstalledPalettesSync();
     const isBuiltInColor = selectedTheme in THEME_PALETTES;
@@ -666,23 +761,36 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setActiveModal(null);
   };
 
-  const handleCopyVault = () => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(vaultJson);
-      setCopiedVault(true);
-      setTimeout(() => setCopiedVault(false), 2000);
+  const handleCopyVault = async () => {
+    if (!vaultJson) return;
+    try {
+      await Clipboard.setStringAsync(vaultJson);
+    } catch {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(vaultJson).catch(() => { });
+      }
     }
+    setCopiedVault(true);
+    setTimeout(() => setCopiedVault(false), 2000);
   };
 
   const handleImportVault = async () => {
     if (!importJsonText.trim()) return;
     try {
       const trimmed = importJsonText.trim();
-      if (trimmed.includes('WARDEN_VAULT_V1') || trimmed.includes('"format":"warden"') || trimmed.includes('"format": "warden"')) {
-        const res = await wardenVaultService.importVault(trimmed);
+      const inspected = wardenVaultService.inspectVaultFile(trimmed);
+      if (inspected.isValid) {
+        if (inspected.hasCustomPassword && !vaultPassword.trim()) {
+          setVaultNotice('This .warden vault is password-protected. Enter the Vault Password above, then tap Restore.');
+          return;
+        }
+        const res = await wardenVaultService.importVault(trimmed, 'user_local_01', vaultPassword.trim() || undefined);
         if (res.success) {
           setVaultNotice(`Restored from .warden vault: ${res.stats.charactersAdded} companions, ${res.stats.personasAdded} personas, ${res.stats.conversationsAdded} chats.`);
           setImportJsonText('');
+          setVaultPassword('');
+          setVaultJson('');
+          onVaultImported?.();
           setTimeout(() => setActiveModal(null), 1500);
           return;
         } else {
@@ -691,8 +799,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         }
       }
       const stats = await storageService.importVaultData(trimmed);
-      setVaultNotice(`Restored: ${stats.characters} companions, ${stats.personas} personas.`);
+      setVaultNotice(`Restored: ${stats.characters} companions, ${stats.personas} personas, ${stats.conversations} chats.`);
       setImportJsonText('');
+      setVaultJson('');
+      onVaultImported?.();
       setTimeout(() => setActiveModal(null), 1500);
     } catch (err: any) {
       setVaultNotice(`Import error: ${err.message || 'Invalid format'}`);
@@ -1008,7 +1118,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   }
                 />
                 <Text style={styles.healthItemName} numberOfLines={1}>
-                  Image Gen (Flux)
+                  {imageConfig.provider === 'openai'
+                    ? 'Image Gen (DALL-E)'
+                    : imageConfig.provider === 'custom'
+                      ? 'Image Gen (Custom)'
+                      : 'Image Gen (Pollinations)'}
                 </Text>
               </View>
               <Text style={healthStatus.imageGen.ok ? styles.latencyText : styles.latencyTextOffline}>
@@ -1031,14 +1145,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <Text style={styles.gridSectionHeading}>{t('settings.controlPanel')}</Text>
 
         {(() => {
+          const activeEngineCount =
+            (Boolean(apiKey.trim() || customEndpoint.trim() || config?.apiKey?.trim()) ? 1 : 0) +
+            (imageConfig.enabled ? 1 : 0) +
+            (ttsConfig.enabled ? 1 : 0);
           const controlItems = [
             {
               key: 'api',
               Icon: Key,
               title: t('settings.aiEngine'),
               subtitle: t('settings.aiEngineSub'),
-              badge: '3 Engines Active',
-              accentBadge: true,
+              badge: `${activeEngineCount} Engine${activeEngineCount === 1 ? '' : 's'} Active`,
+              accentBadge: activeEngineCount > 0,
               onPress: () => {
                 setAiModalTab('llm');
                 setActiveModal('api');
@@ -1084,7 +1202,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               Icon: Cpu,
               title: t('settings.tokens'),
               subtitle: t('settings.tokensSub'),
-              badge: `${contextLimit} BPE`,
+              badge: `${config.contextLimit || 8192} BPE`,
               accentBadge: false,
               onPress: () => setActiveModal('tokens'),
             },
@@ -1135,6 +1253,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               accentBadge: false,
               onPress: () => {
                 setPasscodeEnabledDraft(!!settings.passcodeEnabled);
+                setPasscodeCurrentPinDraft('');
                 setPasscodePinDraft('');
                 setPasscodeConfirmDraft('');
                 setPasscodeAutoLockDraft(settings.passcodeAutoLockSec ?? 60);
@@ -1896,6 +2015,44 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   })}
                 </View>
 
+                {imageConfig.provider === 'pollinations' && (
+                  <>
+                    <Text style={styles.sectionSub}>Pollinations Model (auto-falls back on error)</Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+                      {(['flux', 'turbo', 'sana'] as const).map(pm => {
+                        const activeModel =
+                          !imageConfig.model || imageConfig.model === 'flux-anime'
+                            ? 'flux'
+                            : imageConfig.model.toLowerCase();
+                        const isSel = activeModel === pm;
+                        return (
+                          <TouchableOpacity
+                            key={pm}
+                            style={[styles.radioChip, isSel && styles.radioChipActive]}
+                            onPress={() => handleSaveImageConfig({ model: pm })}
+                          >
+                            <Text style={[styles.radioChipText, isSel && styles.radioChipTextActive]}>
+                              {pm.toUpperCase()}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    <Text style={styles.inputLabel}>Pollinations API Key (Optional — removes 45s IP limit)</Text>
+                    <TextInput
+                      style={styles.inputBox}
+                      placeholder="Optional (leave blank for free tier)"
+                      placeholderTextColor="#666"
+                      secureTextEntry
+                      value={imageConfig.apiKey}
+                      onChangeText={v => handleUpdateImageField({ apiKey: v })}
+                      onBlur={() => handleSaveImageConfig({ apiKey: imageConfig.apiKey })}
+                      autoCapitalize="none"
+                    />
+                  </>
+                )}
+
                 {imageConfig.provider !== 'pollinations' && (
                   <>
                     <Text style={styles.inputLabel}>Base URL / Endpoint</Text>
@@ -1904,7 +2061,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       placeholder="https://api.openai.com/v1"
                       placeholderTextColor="#666"
                       value={imageConfig.baseUrl}
-                      onChangeText={v => handleSaveImageConfig({ baseUrl: v })}
+                      onChangeText={v => handleUpdateImageField({ baseUrl: v })}
+                      onBlur={() => handleSaveImageConfig({ baseUrl: imageConfig.baseUrl })}
+                      autoCapitalize="none"
                     />
 
                     <Text style={styles.inputLabel}>API Key</Text>
@@ -1914,7 +2073,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       placeholderTextColor="#666"
                       secureTextEntry
                       value={imageConfig.apiKey}
-                      onChangeText={v => handleSaveImageConfig({ apiKey: v })}
+                      onChangeText={v => handleUpdateImageField({ apiKey: v })}
+                      onBlur={() => handleSaveImageConfig({ apiKey: imageConfig.apiKey })}
+                      autoCapitalize="none"
                     />
 
                     <Text style={styles.inputLabel}>Model Name</Text>
@@ -1923,14 +2084,54 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       placeholder={imageConfig.provider === 'openai' ? 'dall-e-3' : 'flux-schnell'}
                       placeholderTextColor="#666"
                       value={imageConfig.model}
-                      onChangeText={v => handleSaveImageConfig({ model: v })}
+                      onChangeText={v => handleUpdateImageField({ model: v })}
+                      onBlur={() => handleSaveImageConfig({ model: imageConfig.model })}
+                      autoCapitalize="none"
                     />
                   </>
                 )}
 
+                {/* Default Aesthetic Style */}
+                <Text style={[styles.sectionSub, { marginTop: 12 }]}>Default Aesthetic Style</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+                  {IMAGE_STYLE_OPTIONS.map(st => {
+                    const isSel = imageConfig.style === st.id;
+                    return (
+                      <TouchableOpacity
+                        key={st.id}
+                        style={[styles.radioChip, isSel && styles.radioChipActive]}
+                        onPress={() => handleSaveImageConfig({ style: st.id })}
+                      >
+                        <Text style={[styles.radioChipText, isSel && styles.radioChipTextActive]}>
+                          {st.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Aspect Ratio */}
+                <Text style={styles.sectionSub}>Aspect Ratio</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+                  {(['portrait', 'square', 'landscape'] as const).map(ar => {
+                    const isSel = imageConfig.aspectRatio === ar;
+                    return (
+                      <TouchableOpacity
+                        key={ar}
+                        style={[styles.radioChip, isSel && styles.radioChipActive]}
+                        onPress={() => handleSaveImageConfig({ aspectRatio: ar })}
+                      >
+                        <Text style={[styles.radioChipText, isSel && styles.radioChipTextActive]}>
+                          {ar.toUpperCase()}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
                 {/* Test Generate Image Button */}
                 <TouchableOpacity
-                  style={[styles.autoTestBtn, { marginTop: 16 }]}
+                  style={[styles.autoTestBtn, { marginTop: 8 }]}
                   onPress={handleTestImageGen}
                   disabled={isTestingImage}
                   activeOpacity={0.8}
@@ -1950,6 +2151,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     <Text style={{ color: imageTestResult.ok ? palette.accent : '#ef4444', fontSize: 12, fontWeight: '700' }}>
                       {imageTestResult.ok ? '✓ Image Generation Operational!' : `✕ Error: ${imageTestResult.error}`}
                     </Text>
+                    {imageTestResult.url ? (
+                      <View style={{ borderRadius: 12, overflow: 'hidden', marginTop: 10, borderWidth: 1, borderColor: palette.accent }}>
+                        <Image
+                          source={{ uri: imageTestResult.url }}
+                          style={{ width: '100%', height: 200 }}
+                          resizeMode="cover"
+                          onError={() =>
+                            setImageTestResult({
+                              ok: false,
+                              error: 'Image failed to render or decode. Try again or check provider quota.',
+                            })
+                          }
+                        />
+                      </View>
+                    ) : null}
                   </View>
                 )}
               </>
@@ -1971,9 +2187,102 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </View>
                 </TouchableOpacity>
 
+                {/* Auto-Play Replies Toggle */}
+                <TouchableOpacity
+                  style={styles.toggleRow}
+                  onPress={() => handleSaveTtsConfig({ autoPlay: !ttsConfig.autoPlay })}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.toggleTitle}>Auto-Play AI Replies</Text>
+                    <Text style={styles.toggleDesc}>Automatically speak completed assistant turns in chat</Text>
+                  </View>
+                  <View style={[styles.toggleSwitch, ttsConfig.autoPlay && styles.toggleSwitchActive]}>
+                    <View style={[styles.toggleThumb, ttsConfig.autoPlay && styles.toggleThumbActive]} />
+                  </View>
+                </TouchableOpacity>
+
+                {/* Dialogue Only Toggle */}
+                <TouchableOpacity
+                  style={styles.toggleRow}
+                  onPress={() => handleSaveTtsConfig({ dialogueOnly: !ttsConfig.dialogueOnly })}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.toggleTitle}>Dialogue Only</Text>
+                    <Text style={styles.toggleDesc}>Reads spoken quotes {'"..."'} and skips asterisk actions *...*</Text>
+                  </View>
+                  <View style={[styles.toggleSwitch, ttsConfig.dialogueOnly && styles.toggleSwitchActive]}>
+                    <View style={[styles.toggleThumb, ttsConfig.dialogueOnly && styles.toggleThumbActive]} />
+                  </View>
+                </TouchableOpacity>
+
+                {/* Speed Preset Selector */}
+                <Text style={[styles.sectionSub, { marginTop: 14 }]}>Playback Speed</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+                  {[0.8, 1.0, 1.2, 1.4].map(spd => {
+                    const isSel = Math.abs(ttsConfig.speed - spd) < 0.05;
+                    return (
+                      <TouchableOpacity
+                        key={`spd_${spd}`}
+                        style={[styles.radioChip, isSel && styles.radioChipActive]}
+                        onPress={() => handleSaveTtsConfig({ speed: spd })}
+                      >
+                        <Text style={[styles.radioChipText, isSel && styles.radioChipTextActive]}>
+                          {spd}x
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Pitch Selector */}
+                <Text style={styles.sectionSub}>Pitch</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+                  {[0.8, 1.0, 1.2].map(pt => {
+                    const isSel = Math.abs(ttsConfig.pitch - pt) < 0.05;
+                    return (
+                      <TouchableOpacity
+                        key={`pt_${pt}`}
+                        style={[styles.radioChip, isSel && styles.radioChipActive]}
+                        onPress={() => handleSaveTtsConfig({ pitch: pt })}
+                      >
+                        <Text style={[styles.radioChipText, isSel && styles.radioChipTextActive]}>
+                          {pt === 1.0 ? 'Normal (1.0)' : pt < 1.0 ? 'Lower (0.8)' : 'Higher (1.2)'}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Voice Profiles Roster */}
+                <Text style={styles.sectionSub}>OS System Voices — mapped by Gender, Language & Style</Text>
+                <View style={{ gap: 8, marginBottom: 12 }}>
+                  {VOICE_PROFILES.map(vp => {
+                    const isSel = ttsConfig.voiceId === vp.id;
+                    return (
+                      <TouchableOpacity
+                        key={vp.id}
+                        style={[styles.voiceItemCard, isSel && styles.voiceItemCardActive]}
+                        onPress={() => handleSaveTtsConfig({ voiceId: vp.id })}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Text style={[styles.voiceItemName, isSel && { color: palette.accent }]}>{vp.name}</Text>
+                            <View style={styles.voiceGenderBadge}>
+                              <Text style={styles.voiceGenderBadgeText}>{vp.gender}</Text>
+                            </View>
+                          </View>
+                          <Text style={styles.voiceArchetype}>{vp.archetype}</Text>
+                          <Text style={styles.voiceDesc} numberOfLines={1}>{vp.description}</Text>
+                        </View>
+                        {isSel && <Check size={16} color={palette.accent} />}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
                 {/* Test Voice Button */}
                 <TouchableOpacity
-                  style={[styles.autoTestBtn, { marginTop: 16 }]}
+                  style={[styles.autoTestBtn, { marginTop: 8, marginBottom: 8 }]}
                   onPress={handleTestVoice}
                   disabled={isTestingVoice}
                   activeOpacity={0.8}
@@ -1994,7 +2303,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <View style={styles.modalFooter}>
             <TouchableOpacity
               style={styles.saveBtn}
-              onPress={handleSaveApi}
+              onPress={() => {
+                if (aiModalTab === 'llm') {
+                  handleSaveApi();
+                } else {
+                  setActiveModal(null);
+                }
+              }}
               activeOpacity={0.8}
             >
               <Text style={styles.saveBtnText}>
@@ -2097,7 +2412,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <View style={{ flex: 1, marginRight: 10 }}>
                     <View style={styles.modalTitleRow}>
                       <Palette size={16} color={palette.accent} style={{ marginRight: 6 }} />
-                      <Text style={styles.modalTitle}>Theming & Appearance</Text>
+                      <Text style={styles.modalTitle}>{t('settings.theming')} &amp; {t('settings.applyTheme')}</Text>
                     </View>
                     <Text style={styles.themingHeaderSubtitle} numberOfLines={1}>
                       {activeSkinLabel}{'  ·  '}
@@ -2491,6 +2806,25 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 />
               </View>
 
+              {hasPasscodeConfigured(settings) && (!passcodeEnabledDraft || passcodePinDraft.length > 0) && (
+                <View style={{ marginTop: 14 }}>
+                  <Text style={styles.inputLabel}>Current 4-Digit Passcode (required to change or disable)</Text>
+                  <TextInput
+                    style={styles.inputBox}
+                    value={passcodeCurrentPinDraft}
+                    onChangeText={v => {
+                      setPasscodeError('');
+                      setPasscodeCurrentPinDraft(v.replace(/\D/g, '').slice(0, 4));
+                    }}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                    secureTextEntry
+                    placeholder="••••"
+                    placeholderTextColor="#6b7280"
+                  />
+                </View>
+              )}
+
               {passcodeEnabledDraft && (
                 <View style={{ marginTop: 14, gap: 10 }}>
                   <View>
@@ -2552,11 +2886,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       })}
                     </View>
                   </View>
-                  {passcodeError ? (
-                    <Text style={{ color: '#f87171', fontSize: 12, fontWeight: '600' }}>{passcodeError}</Text>
-                  ) : null}
                 </View>
               )}
+
+              {passcodeError ? (
+                <Text style={{ color: '#f87171', fontSize: 12, fontWeight: '600', marginTop: 10 }}>
+                  {passcodeError}
+                </Text>
+              ) : null}
             </View>
 
             {onReplayOnboarding && (
@@ -2584,6 +2921,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               style={styles.saveBtn}
               onPress={async () => {
                 const hasExisting = hasPasscodeConfigured(settings);
+                const requiresCurrentPin =
+                  hasExisting && (!passcodeEnabledDraft || passcodePinDraft.length > 0);
+                if (requiresCurrentPin) {
+                  const storedCred = settings.passcodeHash || settings.passcodePin || '';
+                  if (!verifyPasscode(passcodeCurrentPinDraft, storedCred)) {
+                    setPasscodeError('Enter your current 4-digit passcode to disable or change it.');
+                    return;
+                  }
+                }
                 if (passcodeEnabledDraft && (passcodePinDraft.length > 0 || !hasExisting)) {
                   if (!/^\d{4}$/.test(passcodePinDraft)) {
                     setPasscodeError('Please enter a 4-digit numeric passcode.');
@@ -2619,20 +2965,35 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </BottomSheetModal >
 
         {/* MODAL 3: Data Vault & Sanitizer */}
-        < BottomSheetModal visible={activeModal === 'vault'} onClose={() => setActiveModal(null)} sheetStyle={styles.modalSheet} >
+        < BottomSheetModal
+          visible={activeModal === 'vault'}
+          onClose={() => {
+            setVaultJson('');
+            setVaultPassword('');
+            setActiveModal(null);
+          }}
+          sheetStyle={styles.modalSheet}
+        >
           <View style={styles.modalHeader}>
             <View style={styles.modalTitleRow}>
               <ShieldCheck size={16} color={palette.accent} style={{ marginRight: 6 }} />
               <Text style={styles.modalTitle}>Neko Data Vault & Sanitizer</Text>
             </View>
-            <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.modalCloseBtn}>
+            <TouchableOpacity
+              onPress={() => {
+                setVaultJson('');
+                setVaultPassword('');
+                setActiveModal(null);
+              }}
+              style={styles.modalCloseBtn}
+            >
               <X size={16} color="#9ca3af" />
             </TouchableOpacity>
           </View>
 
           <BottomSheetScrollView style={styles.modalBody}>
             <Text style={styles.vaultInfoText}>
-              Zero-Key Sanitization: Exported .neko files are 100% stripped of your API keys and credentials, safe to share with friends or communities.
+              Zero-Key Sanitization: Exported .neko JSON or password-encrypted .warden vaults are 100% stripped of API keys and credentials.
             </Text>
 
             <TouchableOpacity
@@ -2642,6 +3003,25 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             >
               <Download size={14} color="#000000" style={{ marginRight: 6 }} />
               <Text style={styles.exportBtnText}>Export Sanitized Backup (.neko)</Text>
+            </TouchableOpacity>
+
+            <Text style={[styles.inputLabel, { marginTop: 12 }]}>Vault Encryption Password (.warden)</Text>
+            <TextInput
+              style={styles.inputBox}
+              value={vaultPassword}
+              onChangeText={setVaultPassword}
+              secureTextEntry
+              placeholder="Required for .warden export & encrypted restore"
+              placeholderTextColor="#6b7280"
+            />
+
+            <TouchableOpacity
+              style={[styles.exportBtn, { marginTop: 8, backgroundColor: `rgba(${palette.accentRgb}, 0.16)`, borderWidth: 1, borderColor: palette.accent }]}
+              onPress={handleExportEncryptedWardenVault}
+              activeOpacity={0.8}
+            >
+              <Lock size={14} color={palette.accent} style={{ marginRight: 6 }} />
+              <Text style={[styles.exportBtnText, { color: palette.accent }]}>Export Encrypted Vault (.warden)</Text>
             </TouchableOpacity>
 
             {vaultJson ? (
@@ -2854,35 +3234,41 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     { val: '0.7', label: '0.7 (RP Default)' },
                     { val: '1.0', label: '1.0 (Creative)' },
                     { val: '1.3', label: '1.3 (Chaotic)' },
-                  ].map(t => (
-                    <TouchableOpacity
-                      key={t.val}
-                      style={[styles.tokenPill, temperature === t.val && styles.tokenPillActive, { flex: 1, alignItems: 'center' }]}
-                      onPress={() => setTemperature(t.val)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={[styles.tokenPillText, temperature === t.val && styles.tokenPillTextActive, { fontSize: 10 }]}>
-                        {t.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                  ].map(item => {
+                    const isTempActive = Math.abs(parseFloat(temperature) - parseFloat(item.val)) < 0.001;
+                    return (
+                      <TouchableOpacity
+                        key={item.val}
+                        style={[styles.tokenPill, isTempActive && styles.tokenPillActive, { flex: 1, alignItems: 'center' }]}
+                        onPress={() => setTemperature(item.val)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[styles.tokenPillText, isTempActive && styles.tokenPillTextActive, { fontSize: 10 }]}>
+                          {item.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
 
                 {/* Top-P */}
                 <Text style={styles.inputLabel}>Top-P Sampling ({topP})</Text>
                 <View style={[styles.tokenPillRow, { marginBottom: 12 }]}>
-                  {['0.70', '0.85', '0.95', '1.00'].map(p => (
-                    <TouchableOpacity
-                      key={p}
-                      style={[styles.tokenPill, topP === p && styles.tokenPillActive, { flex: 1, alignItems: 'center' }]}
-                      onPress={() => setTopP(p)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={[styles.tokenPillText, topP === p && styles.tokenPillTextActive]}>
-                        {p}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                  {['0.70', '0.85', '0.95', '1.00'].map(p => {
+                    const isTopPActive = Math.abs(parseFloat(topP) - parseFloat(p)) < 0.001;
+                    return (
+                      <TouchableOpacity
+                        key={p}
+                        style={[styles.tokenPill, isTopPActive && styles.tokenPillActive, { flex: 1, alignItems: 'center' }]}
+                        onPress={() => setTopP(p)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[styles.tokenPillText, isTopPActive && styles.tokenPillTextActive]}>
+                          {p}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
 
                 {/* Repetition Penalty */}
@@ -2893,18 +3279,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     { val: '1.05', label: 'Light' },
                     { val: '1.15', label: 'Default' },
                     { val: '1.25', label: 'Strict' },
-                  ].map(r => (
-                    <TouchableOpacity
-                      key={r.val}
-                      style={[styles.tokenPill, repPenalty === r.val && styles.tokenPillActive, { flex: 1, alignItems: 'center' }]}
-                      onPress={() => setRepPenalty(r.val)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={[styles.tokenPillText, repPenalty === r.val && styles.tokenPillTextActive, { fontSize: 10 }]}>
-                        {r.val} ({r.label})
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                  ].map(r => {
+                    const isRepActive = Math.abs(parseFloat(repPenalty) - parseFloat(r.val)) < 0.001;
+                    return (
+                      <TouchableOpacity
+                        key={r.val}
+                        style={[styles.tokenPill, isRepActive && styles.tokenPillActive, { flex: 1, alignItems: 'center' }]}
+                        onPress={() => setRepPenalty(r.val)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[styles.tokenPillText, isRepActive && styles.tokenPillTextActive, { fontSize: 10 }]}>
+                          {r.val} ({r.label})
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
               </View>
             </AnimatedCollapsible>
@@ -2914,8 +3303,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <TouchableOpacity
               style={styles.saveBtn}
               onPress={async () => {
-                const nextContextLimit = parseInt(contextLimit, 10) || 8192;
-                const nextMaxTokens = maxTokens === '0' ? 0 : (parseInt(maxTokens, 10) || 4096);
+                const parsedCtx = parseInt(contextLimit, 10);
+                const nextContextLimit = Number.isFinite(parsedCtx) && parsedCtx > 0 ? parsedCtx : 8192;
+                const parsedMaxOut = parseInt(maxTokens, 10);
+                const nextMaxTokens = maxTokens === '0' ? 0 : (Number.isFinite(parsedMaxOut) && parsedMaxOut >= 0 ? parsedMaxOut : 4096);
+                const parsedTemp = parseFloat(temperature);
+                const nextTemp = Number.isFinite(parsedTemp) ? parsedTemp : 0.7;
+                const parsedTopP = parseFloat(topP);
+                const nextTopP = Number.isFinite(parsedTopP) ? parsedTopP : 0.95;
+                const parsedRep = parseFloat(repPenalty);
+                const nextRep = Number.isFinite(parsedRep) ? parsedRep : 1.15;
+
                 const activeModelKey = String(config.model || config.defaultModel || '').trim();
                 const nextModelLimits = { ...(config.modelContextLimits || {}) };
                 if (activeModelKey) {
@@ -2933,298 +3331,29 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   userConfiguredContextLimit: true,
                   userConfiguredMaxTokens: true,
                   modelContextLimits: nextModelLimits,
-                  temperature: parseFloat(temperature) || 0.7,
-                  topP: parseFloat(topP) || 0.95,
-                  repetitionPenalty: parseFloat(repPenalty) || 1.15,
+                  truncationStrategy,
+                  temperature: nextTemp,
+                  topP: nextTopP,
+                  repetitionPenalty: nextRep,
                 };
                 await storageService.saveProviderConfig(updated);
                 if (updated.id) {
                   await storageService.upsertProvider(updated);
                 }
                 onUpdateConfig(updated);
+
+                if (settings?.currency !== currency) {
+                  const nextSettings: AppSettings = { ...settings, currency };
+                  const savedSettings = await storageService.saveSettings(nextSettings);
+                  onUpdateSettings(savedSettings);
+                }
+                tokenPriceService.setCurrency(currency);
+
                 setActiveModal(null);
               }}
               activeOpacity={0.8}
             >
               <Text style={styles.saveBtnText}>Save Sampling & Limits</Text>
-            </TouchableOpacity>
-          </View>
-        </BottomSheetModal >
-
-        {/* MODAL: Voice & Speech Synthesis */}
-        < BottomSheetModal visible={activeModal === 'voice'} onClose={() => setActiveModal(null)} sheetStyle={styles.modalSheet} >
-          <View style={styles.modalHeader}>
-            <View style={styles.modalTitleRow}>
-              <Volume2 size={16} color={palette.accent} style={{ marginRight: 6 }} />
-              <Text style={styles.modalTitle}>Voice & Speech Synthesis</Text>
-            </View>
-            <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.modalCloseBtn}>
-              <X size={16} color="#9ca3af" />
-            </TouchableOpacity>
-          </View>
-
-          <BottomSheetScrollView style={styles.modalBody}>
-            {/* Enable Toggle */}
-            <TouchableOpacity
-              style={styles.toggleRow}
-              onPress={() => handleSaveTtsConfig({ enabled: !ttsConfig.enabled })}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.toggleTitle}>Enable Speech Synthesis</Text>
-                <Text style={styles.toggleDesc}>Character voice playback on companion messages</Text>
-              </View>
-              <View style={[styles.toggleSwitch, ttsConfig.enabled && styles.toggleSwitchActive]}>
-                <View style={[styles.toggleThumb, ttsConfig.enabled && styles.toggleThumbActive]} />
-              </View>
-            </TouchableOpacity>
-
-            {/* Dialogue Only Toggle */}
-            <TouchableOpacity
-              style={styles.toggleRow}
-              onPress={() => handleSaveTtsConfig({ dialogueOnly: !ttsConfig.dialogueOnly })}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.toggleTitle}>Dialogue Only</Text>
-                <Text style={styles.toggleDesc}>Reads spoken quotes {'"..."'} and skips asterisk actions *...*</Text>
-              </View>
-              <View style={[styles.toggleSwitch, ttsConfig.dialogueOnly && styles.toggleSwitchActive]}>
-                <View style={[styles.toggleThumb, ttsConfig.dialogueOnly && styles.toggleThumbActive]} />
-              </View>
-            </TouchableOpacity>
-
-            {/* Speed Preset Selector */}
-            <Text style={[styles.sectionSub, { marginTop: 14 }]}>Playback Speed</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-              {[0.8, 1.0, 1.2, 1.4].map(spd => {
-                const isSel = Math.abs(ttsConfig.speed - spd) < 0.05;
-                return (
-                  <TouchableOpacity
-                    key={`spd_${spd}`}
-                    style={[styles.radioChip, isSel && styles.radioChipActive]}
-                    onPress={() => handleSaveTtsConfig({ speed: spd })}
-                  >
-                    <Text style={[styles.radioChipText, isSel && styles.radioChipTextActive]}>
-                      {spd}x
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Pitch Selector */}
-            <Text style={styles.sectionSub}>Pitch</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-              {[0.8, 1.0, 1.2].map(pt => {
-                const isSel = Math.abs(ttsConfig.pitch - pt) < 0.05;
-                return (
-                  <TouchableOpacity
-                    key={`pt_${pt}`}
-                    style={[styles.radioChip, isSel && styles.radioChipActive]}
-                    onPress={() => handleSaveTtsConfig({ pitch: pt })}
-                  >
-                    <Text style={[styles.radioChipText, isSel && styles.radioChipTextActive]}>
-                      {pt === 1.0 ? 'Normal (1.0)' : pt < 1.0 ? 'Lower (0.8)' : 'Higher (1.2)'}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Voice Profiles Roster */}
-            <Text style={styles.sectionSub}>Character Voice Profile</Text>
-            <View style={{ gap: 8, marginBottom: 16 }}>
-              {VOICE_PROFILES.map(vp => {
-                const isSel = ttsConfig.voiceId === vp.id;
-                return (
-                  <TouchableOpacity
-                    key={vp.id}
-                    style={[styles.voiceItemCard, isSel && styles.voiceItemCardActive]}
-                    onPress={() => handleSaveTtsConfig({ voiceId: vp.id })}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={[styles.voiceItemName, isSel && { color: palette.accent }]}>{vp.name}</Text>
-                        <View style={styles.voiceGenderBadge}>
-                          <Text style={styles.voiceGenderBadgeText}>{vp.gender}</Text>
-                        </View>
-                      </View>
-                      <Text style={styles.voiceArchetype}>{vp.archetype}</Text>
-                      <Text style={styles.voiceDesc} numberOfLines={1}>{vp.description}</Text>
-                    </View>
-                    {isSel && <Check size={16} color={palette.accent} />}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </BottomSheetScrollView>
-
-          <View style={styles.modalFooter}>
-            <TouchableOpacity
-              style={[styles.saveBtn, isTestingVoice && { opacity: 0.7 }]}
-              onPress={handleTestVoice}
-              disabled={isTestingVoice}
-              activeOpacity={0.8}
-            >
-              {isTestingVoice ? (
-                <ActivityIndicator size="small" color="#000" />
-              ) : (
-                <>
-                  <Volume2 size={16} color="#000" style={{ marginRight: 6 }} />
-                  <Text style={styles.saveBtnText}>Test Voice Playback</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-        </BottomSheetModal >
-
-        {/* MODAL: Scene Art & Image Generation */}
-        < BottomSheetModal visible={activeModal === 'image'} onClose={() => setActiveModal(null)} sheetStyle={styles.modalSheet} >
-          <View style={styles.modalHeader}>
-            <View style={styles.modalTitleRow}>
-              <ImageIcon size={16} color={palette.accent} style={{ marginRight: 6 }} />
-              <Text style={styles.modalTitle}>Scene Art & Image Generation</Text>
-            </View>
-            <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.modalCloseBtn}>
-              <X size={16} color="#9ca3af" />
-            </TouchableOpacity>
-          </View>
-
-          <BottomSheetScrollView style={styles.modalBody}>
-            {/* Enable Toggle */}
-            <TouchableOpacity
-              style={styles.toggleRow}
-              onPress={() => handleSaveImageConfig({ enabled: !imageConfig.enabled })}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.toggleTitle}>Enable Scene Art Generation</Text>
-                <Text style={styles.toggleDesc}>Depict visual scenes from roleplay context</Text>
-              </View>
-              <View style={[styles.toggleSwitch, imageConfig.enabled && styles.toggleSwitchActive]}>
-                <View style={[styles.toggleThumb, imageConfig.enabled && styles.toggleThumbActive]} />
-              </View>
-            </TouchableOpacity>
-
-            {/* Provider Selection */}
-            <Text style={[styles.sectionSub, { marginTop: 14 }]}>Image Provider Engine</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-              {[
-                { id: 'pollinations', label: 'Pollinations (Zero-Key)' },
-                { id: 'openai', label: 'OpenAI DALL-E' },
-                { id: 'custom', label: 'Flux / Custom' },
-              ].map(p => {
-                const isSel = imageConfig.provider === p.id;
-                return (
-                  <TouchableOpacity
-                    key={p.id}
-                    style={[styles.radioChip, isSel && styles.radioChipActive]}
-                    onPress={() => handleSaveImageConfig({ provider: p.id as any })}
-                  >
-                    <Text style={[styles.radioChipText, isSel && styles.radioChipTextActive]}>
-                      {p.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {imageConfig.provider !== 'pollinations' && (
-              <>
-                <Text style={styles.inputLabel}>Base URL / Endpoint</Text>
-                <TextInput
-                  style={styles.inputBox}
-                  placeholder="https://api.openai.com/v1"
-                  placeholderTextColor="#666"
-                  value={imageConfig.baseUrl}
-                  onChangeText={v => handleSaveImageConfig({ baseUrl: v })}
-                />
-
-                <Text style={styles.inputLabel}>API Key</Text>
-                <TextInput
-                  style={styles.inputBox}
-                  placeholder="sk-..."
-                  placeholderTextColor="#666"
-                  secureTextEntry
-                  value={imageConfig.apiKey}
-                  onChangeText={v => handleSaveImageConfig({ apiKey: v })}
-                />
-
-                <Text style={styles.inputLabel}>Model Name</Text>
-                <TextInput
-                  style={styles.inputBox}
-                  placeholder={imageConfig.provider === 'openai' ? 'dall-e-3' : 'flux-schnell'}
-                  placeholderTextColor="#666"
-                  value={imageConfig.model}
-                  onChangeText={v => handleSaveImageConfig({ model: v })}
-                />
-              </>
-            )}
-
-            {/* Default Style Preset */}
-            <Text style={styles.sectionSub}>Default Aesthetic Style</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-              {IMAGE_STYLE_OPTIONS.map(st => {
-                const isSel = imageConfig.style === st.id;
-                return (
-                  <TouchableOpacity
-                    key={st.id}
-                    style={[styles.radioChip, isSel && styles.radioChipActive]}
-                    onPress={() => handleSaveImageConfig({ style: st.id })}
-                  >
-                    <Text style={[styles.radioChipText, isSel && styles.radioChipTextActive]}>
-                      {st.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Aspect Ratio */}
-            <Text style={styles.sectionSub}>Aspect Ratio</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-              {(['portrait', 'square', 'landscape'] as const).map(ar => {
-                const isSel = imageConfig.aspectRatio === ar;
-                return (
-                  <TouchableOpacity
-                    key={ar}
-                    style={[styles.radioChip, isSel && styles.radioChipActive]}
-                    onPress={() => handleSaveImageConfig({ aspectRatio: ar })}
-                  >
-                    <Text style={[styles.radioChipText, isSel && styles.radioChipTextActive]}>
-                      {ar.toUpperCase()}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {imageTestResult?.url && (
-              <View style={{ borderRadius: 14, overflow: 'hidden', marginBottom: 12, borderWidth: 1, borderColor: palette.accent }}>
-                <Image source={{ uri: imageTestResult.url }} style={{ width: '100%', height: 200 }} resizeMode="cover" />
-              </View>
-            )}
-
-            {imageTestResult?.error && (
-              <View style={{ backgroundColor: 'rgba(255, 107, 107, 0.15)', padding: 10, borderRadius: 10, marginBottom: 12 }}>
-                <Text style={{ color: '#FF6B6B', fontSize: 12 }}>{imageTestResult.error}</Text>
-              </View>
-            )}
-          </BottomSheetScrollView>
-
-          <View style={styles.modalFooter}>
-            <TouchableOpacity
-              style={[styles.saveBtn, isTestingImage && { opacity: 0.7 }]}
-              onPress={handleTestImageGen}
-              disabled={isTestingImage}
-              activeOpacity={0.8}
-            >
-              {isTestingImage ? (
-                <ActivityIndicator size="small" color="#000" />
-              ) : (
-                <>
-                  <Sparkles size={16} color="#000" style={{ marginRight: 6 }} />
-                  <Text style={styles.saveBtnText}>Test Image Generation</Text>
-                </>
-              )}
             </TouchableOpacity>
           </View>
         </BottomSheetModal >
@@ -3467,1330 +3596,1324 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </BottomSheetScrollView>
         </BottomSheetModal >
 
-      <HelpCenterModal
-        visible={activeModal === 'help'}
-        onClose={() => setActiveModal(null)}
-      />
+        <HelpCenterModal
+          visible={activeModal === 'help'}
+          onClose={() => setActiveModal(null)}
+        />
 
-      <CapabilityMatrixModal
-        visible={activeModal === 'matrix'}
-        onClose={() => setActiveModal('api')}
-        config={{
-          ...config,
-          baseUrl: customEndpoint,
-          customEndpoint,
-          apiKey,
-          model,
-        }}
-      />
+        <CapabilityMatrixModal
+          visible={activeModal === 'matrix'}
+          onClose={() => setActiveModal('api')}
+          config={buildUpdatedProviderConfig()}
+        />
 
-      <ThemeStoreModal
-        visible={activeModal === 'themeStore'}
-        activePackId={settings?.activeThemePackId}
-        onClose={() => setActiveModal('theming')}
-        onApplyPack={handleApplyThemePack}
-        onPackUninstalled={handlePackUninstalled}
-      />
+        <ThemeStoreModal
+          visible={activeModal === 'themeStore'}
+          activePackId={settings?.activeThemePackId}
+          activeThemeId={settings?.theme}
+          onClose={() => setActiveModal('theming')}
+          onApplyPack={handleApplyThemePack}
+          onApplyColorScheme={handleApplyStoreColorScheme}
+          onPackUninstalled={handlePackUninstalled}
+        />
 
-      <DeveloperInspectorModal
-        visible={activeModal === 'devInspector'}
-        initialTab={devInspectorInitialTab}
-        onClose={() => setActiveModal(null)}
-        config={{
-          ...config,
-          baseUrl: customEndpoint,
-          customEndpoint,
-          apiKey,
-          model,
-        }}
-      />
+        <DeveloperInspectorModal
+          visible={activeModal === 'devInspector'}
+          initialTab={devInspectorInitialTab}
+          onClose={() => setActiveModal(null)}
+          config={buildUpdatedProviderConfig()}
+        />
 
-{/* ══════════════════════════════════════════════════════════════════ */ }
-{/* MODAL 9: SMART NOTIFICATIONS                                       */ }
-{/* ══════════════════════════════════════════════════════════════════ */ }
-<BottomSheetModal
-  visible={activeModal === 'notifications'}
-  onClose={() => setActiveModal(null)}
-  sheetStyle={styles.modalSheet}
->
-  <View style={styles.modalHeader}>
-    <View style={styles.modalTitleRow}>
-      <Bell size={16} color={palette.accent} style={{ marginRight: 6 }} />
-      <Text style={styles.modalTitle}>Smart Notifications</Text>
-    </View>
-    <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.modalCloseBtn}>
-      <X size={18} color="#9ca3af" />
-    </TouchableOpacity>
-  </View>
-
-  <BottomSheetScrollView style={styles.modalBody} contentContainerStyle={{ paddingBottom: 20 }}>
-    <Text style={[styles.sectionSub, { fontWeight: '500', lineHeight: 16, marginBottom: 12 }]}>
-      Local scheduled reminders register directly with your OS (no battery optimization bypass needed). Followed Creator Drops sync periodically in the background and also appear in the Chats Bell inbox.
-    </Text>
-
-    {[
-      {
-        title: 'Companion Check-ins',
-        desc: 'Send a "miss you" check-in after 48h away from an active chat',
-        value: notifyMissYouDraft,
-        onChange: setNotifyMissYouDraft,
-      },
-      {
-        title: 'Algorithm Picks',
-        desc: 'Suggest a character matching your vibes after 24h away',
-        value: notifyAlgoDraft,
-        onChange: setNotifyAlgoDraft,
-      },
-      {
-        title: 'Followed Creator Drops',
-        desc: 'Alert when creators you follow publish a new character card',
-        value: notifyCreatorsDraft,
-        onChange: setNotifyCreatorsDraft,
-      },
-      {
-        title: 'Discreet Lock-Screen Mode',
-        desc: 'Hide character/creator names on notifications & skip NSFW cards',
-        value: notifyDiscreetDraft,
-        onChange: setNotifyDiscreetDraft,
-      },
-      {
-        title: 'Quiet Hours (11 PM – 8 AM)',
-        desc: 'Shift overnight reminders to 9:00 AM local time',
-        value: notifyQuietDraft,
-        onChange: setNotifyQuietDraft,
-      },
-    ].map(row => (
-      <View key={row.title} style={styles.toggleRow}>
-        <View style={{ flex: 1, paddingRight: 10 }}>
-          <Text style={styles.toggleTitle}>{row.title}</Text>
-          <Text style={styles.toggleDesc}>{row.desc}</Text>
-        </View>
-        <NekoSwitch value={row.value} onValueChange={row.onChange} />
-      </View>
-    ))}
-
-    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-      <TouchableOpacity
-        style={[
-          styles.tokenPill,
-          { flex: 1, alignItems: 'center', paddingVertical: 10 },
-        ]}
-        disabled={checkingCreatorsNow}
-        onPress={async () => {
-          setCheckingCreatorsNow(true);
-          setNotifyNotice(null);
-          try {
-            const res = await checkFollowedCreatorDropsNow(
-              {
-                ...settings,
-                notifyFollowedCreators: true,
-                notifyDiscreetMode: notifyDiscreetDraft,
-              },
-              false,
-              false
-            );
-            onRefreshDropsInbox?.();
-            setNotifyNotice(
-              res.newDrops.length > 0
-                ? `Found ${res.newDrops.length} new drop(s) — check the Bell inbox!`
-                : 'Checked followed creators — no new drops right now.'
-            );
-          } catch {
-            setNotifyNotice('Could not reach catalog right now.');
-          } finally {
-            setCheckingCreatorsNow(false);
-          }
-        }}
-        activeOpacity={0.8}
-      >
-        <Text style={{ color: '#e2e8f0', fontSize: 11.5, fontWeight: '700' }}>
-          {checkingCreatorsNow ? 'Checking...' : 'Check Creators Now'}
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[
-          styles.tokenPill,
-          { flex: 1, alignItems: 'center', paddingVertical: 10 },
-        ]}
-        onPress={async () => {
-          const ok = await sendTestNotificationNow({
-            ...settings,
-            notifyDiscreetMode: notifyDiscreetDraft,
-          });
-          setNotifyNotice(
-            ok
-              ? 'Test notification scheduled (fires in ~2 seconds).'
-              : Platform.OS === 'web'
-                ? 'OS push preview is mobile-only; use the Chats Bell inbox on Web.'
-                : 'Notification permission not granted.'
-          );
-        }}
-        activeOpacity={0.8}
-      >
-        <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
-          Test Notification
-        </Text>
-      </TouchableOpacity>
-    </View>
-
-    {notifyNotice ? (
-      <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '600', marginTop: 10 }}>
-        {notifyNotice}
-      </Text>
-    ) : null}
-  </BottomSheetScrollView>
-
-  <View style={styles.modalFooter}>
-    <TouchableOpacity
-      style={styles.saveBtn}
-      onPress={async () => {
-        const anyEnabled = notifyMissYouDraft || notifyAlgoDraft || notifyCreatorsDraft;
-        if (anyEnabled) {
-          const perm = await requestNotificationPermissionsAsync();
-          if (perm === 'denied') {
-            setNotifyNotice('Permission denied in OS settings. Preferences saved for Bell inbox.');
-          }
-        }
-        const updated = await storageService.saveSettings({
-          notifyMissYou: notifyMissYouDraft,
-          notifyAlgorithmPicks: notifyAlgoDraft,
-          notifyFollowedCreators: notifyCreatorsDraft,
-          notifyDiscreetMode: notifyDiscreetDraft,
-          notifyQuietHours: notifyQuietDraft,
-        });
-        onUpdateSettings(updated);
-        setActiveModal(null);
-      }}
-      activeOpacity={0.85}
-    >
-      <Text style={styles.saveBtnText}>Save Notification Settings</Text>
-    </TouchableOpacity>
-  </View>
-</BottomSheetModal>
-
-{/* ══════════════════════════════════════════════════════════════════ */ }
-{/* MODAL 10: FOR YOU & TASTE (100% ON-DEVICE ALGORITHM CONTROLS)     */ }
-{/* ══════════════════════════════════════════════════════════════════ */ }
-<BottomSheetModal
-  visible={activeModal === 'taste'}
-  onClose={() => setActiveModal(null)}
-  sheetStyle={styles.modalSheet}
->
-  <View style={styles.modalHeader}>
-    <View style={styles.modalTitleRow}>
-      <Brain size={16} color={palette.accent} style={{ marginRight: 6 }} />
-      <Text style={styles.modalTitle}>For You & Taste</Text>
-    </View>
-    <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.modalCloseBtn}>
-      <X size={18} color="#9ca3af" />
-    </TouchableOpacity>
-  </View>
-
-  <BottomSheetScrollView style={styles.modalBody} contentContainerStyle={{ paddingBottom: 24 }}>
-    {/* 100% On-Device Privacy Banner */}
-    <View
-      style={[
-        styles.toggleRow,
-        {
-          borderColor: `rgba(${palette.accentRgb}, 0.35)`,
-          backgroundColor: `rgba(${palette.accentRgb}, 0.08)`,
-          justifyContent: 'flex-start',
-          gap: 10,
-        },
-      ]}
-    >
-      <ShieldCheck size={18} color={palette.accent} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.toggleTitle}>100% On-Device Learning</Text>
-        <Text style={[styles.toggleDesc, { lineHeight: 15 }]}>
-          Learned locally on your phone from likes, chats, searches & tags. Never uploaded or shared.
-        </Text>
-      </View>
-    </View>
-
-    {/* Insights Strip */}
-    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-      {[
-        {
-          label: 'Signals',
-          value: String(tasteProfile?.totalInteractions ?? 0),
-        },
-        {
-          label: 'RP Depth',
-          value:
-            tasteProfile?.preferredDepth === 'short'
-              ? 'Quick'
-              : tasteProfile?.preferredDepth === 'medium'
-                ? 'Balanced'
-                : tasteProfile?.preferredDepth === 'deep'
-                  ? 'Deep Lore'
-                  : 'Learning',
-        },
-        {
-          label: 'Creators',
-          value: String(tasteProfile?.topCreators.length ?? 0),
-        },
-      ].map(stat => (
-        <View
-          key={stat.label}
-          style={[
-            styles.tokenPill,
-            {
-              flex: 1,
-              alignItems: 'center',
-              paddingVertical: 10,
-              borderRadius: 12,
-            },
-          ]}
+        {/* ══════════════════════════════════════════════════════════════════ */}
+        {/* MODAL 9: SMART NOTIFICATIONS                                       */}
+        {/* ══════════════════════════════════════════════════════════════════ */}
+        <BottomSheetModal
+          visible={activeModal === 'notifications'}
+          onClose={() => setActiveModal(null)}
+          sheetStyle={styles.modalSheet}
         >
-          <Text style={{ color: palette.accent, fontSize: 13.5, fontWeight: '800' }}>
-            {stat.value}
-          </Text>
-          <Text style={{ color: '#9ca3af', fontSize: 10, fontWeight: '600', marginTop: 2 }}>
-            {stat.label}
-          </Text>
-        </View>
-      ))}
-    </View>
+          <View style={styles.modalHeader}>
+            <View style={styles.modalTitleRow}>
+              <Bell size={16} color={palette.accent} style={{ marginRight: 6 }} />
+              <Text style={styles.modalTitle}>Smart Notifications</Text>
+            </View>
+            <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.modalCloseBtn}>
+              <X size={18} color="#9ca3af" />
+            </TouchableOpacity>
+          </View>
 
-    {/* Pause Learning Toggle */}
-    <View style={styles.toggleRow}>
-      <View style={{ flex: 1, paddingRight: 10 }}>
-        <Text style={styles.toggleTitle}>Pause Taste Learning</Text>
-        <Text style={styles.toggleDesc}>
-          Keep current recommendations without recording new browsing or chat signals
-        </Text>
-      </View>
-      <NekoSwitch
-        value={Boolean(tasteProfile?.learningPaused)}
-        onValueChange={async val => {
-          await tasteEngineService.setLearningPaused(val);
-          await loadTasteProfile(true);
-          setTasteNotice(val ? 'Learning paused.' : 'Learning resumed.');
-        }}
-      />
-    </View>
-
-    {/* Character Focus Selector */}
-    <Text style={styles.inputLabel}>CHARACTER FOCUS</Text>
-    <View style={[styles.tokenPillRow, { marginBottom: 4 }]}>
-      {(
-        [
-          { id: 'auto', label: 'Auto' },
-          { id: 'female', label: 'Female' },
-          { id: 'male', label: 'Male' },
-          { id: 'all', label: 'All' },
-        ] as { id: GenderFocusMode; label: string }[]
-      ).map(opt => {
-        const active = (tasteProfile?.genderFocus || 'auto') === opt.id;
-        return (
-          <TouchableOpacity
-            key={opt.id}
-            style={[styles.tokenPill, active && styles.tokenPillActive]}
-            onPress={async () => {
-              await tasteEngineService.setGenderFocus(opt.id);
-              await loadTasteProfile(true);
-            }}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.tokenPillText, active && styles.tokenPillTextActive]}>
-              {opt.label}
+          <BottomSheetScrollView style={styles.modalBody} contentContainerStyle={{ paddingBottom: 20 }}>
+            <Text style={[styles.sectionSub, { fontWeight: '500', lineHeight: 16, marginBottom: 12 }]}>
+              Local scheduled reminders register directly with your OS (no battery optimization bypass needed). Followed Creator Drops sync periodically in the background and also appear in the Chats Bell inbox.
             </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-    <Text style={[styles.sectionSub, { fontWeight: '500', marginBottom: 10 }]}>
-      {(tasteProfile?.genderFocus || 'auto') === 'auto'
-        ? tasteProfile?.dominantGender && tasteProfile.dominantGender !== 'none'
-          ? `Auto-detected: ${tasteProfile.dominantGender} (${tasteProfile.genderConfidence}% confidence)`
-          : 'Auto: showing balanced matches until a preference emerges'
-        : `Locked to "${tasteProfile?.genderFocus}" characters in For You & Match`}
-    </Text>
 
-    {/* Learned & Boosted Tags */}
-    <Text style={styles.inputLabel}>LEARNED & BOOSTED TAGS</Text>
-    {tasteProfile && tasteProfile.topLearnedTags.length > 0 ? (
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-        {tasteProfile.topLearnedTags.map(item => (
-          <TouchableOpacity
-            key={item.tag}
-            style={[
-              styles.radioChip,
-              item.pinned && styles.radioChipActive,
-              { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5 },
-            ]}
-            onPress={async () => {
-              await tasteEngineService.removeLearnedTag(item.tag);
-              await loadTasteProfile(true);
-            }}
-            activeOpacity={0.75}
-          >
-            <Text
+            {[
+              {
+                title: 'Companion Check-ins',
+                desc: 'Send a "miss you" check-in after 48h away from an active chat',
+                value: notifyMissYouDraft,
+                onChange: setNotifyMissYouDraft,
+              },
+              {
+                title: 'Algorithm Picks',
+                desc: 'Suggest a character matching your vibes after 24h away',
+                value: notifyAlgoDraft,
+                onChange: setNotifyAlgoDraft,
+              },
+              {
+                title: 'Followed Creator Drops',
+                desc: 'Alert when creators you follow publish a new character card',
+                value: notifyCreatorsDraft,
+                onChange: setNotifyCreatorsDraft,
+              },
+              {
+                title: 'Discreet Lock-Screen Mode',
+                desc: 'Hide character/creator names on notifications & skip NSFW cards',
+                value: notifyDiscreetDraft,
+                onChange: setNotifyDiscreetDraft,
+              },
+              {
+                title: 'Quiet Hours (11 PM – 8 AM)',
+                desc: 'Shift overnight reminders to 9:00 AM local time',
+                value: notifyQuietDraft,
+                onChange: setNotifyQuietDraft,
+              },
+            ].map(row => (
+              <View key={row.title} style={styles.toggleRow}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={styles.toggleTitle}>{row.title}</Text>
+                  <Text style={styles.toggleDesc}>{row.desc}</Text>
+                </View>
+                <NekoSwitch value={row.value} onValueChange={row.onChange} />
+              </View>
+            ))}
+
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+              <TouchableOpacity
+                style={[
+                  styles.tokenPill,
+                  { flex: 1, alignItems: 'center', paddingVertical: 10 },
+                ]}
+                disabled={checkingCreatorsNow}
+                onPress={async () => {
+                  setCheckingCreatorsNow(true);
+                  setNotifyNotice(null);
+                  try {
+                    const res = await checkFollowedCreatorDropsNow(
+                      {
+                        ...settings,
+                        notifyFollowedCreators: true,
+                        notifyDiscreetMode: notifyDiscreetDraft,
+                      },
+                      false,
+                      false
+                    );
+                    onRefreshDropsInbox?.();
+                    setNotifyNotice(
+                      res.newDrops.length > 0
+                        ? `Found ${res.newDrops.length} new drop(s) — check the Bell inbox!`
+                        : 'Checked followed creators — no new drops right now.'
+                    );
+                  } catch {
+                    setNotifyNotice('Could not reach catalog right now.');
+                  } finally {
+                    setCheckingCreatorsNow(false);
+                  }
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={{ color: '#e2e8f0', fontSize: 11.5, fontWeight: '700' }}>
+                  {checkingCreatorsNow ? 'Checking...' : 'Check Creators Now'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.tokenPill,
+                  { flex: 1, alignItems: 'center', paddingVertical: 10 },
+                ]}
+                onPress={async () => {
+                  const ok = await sendTestNotificationNow({
+                    ...settings,
+                    notifyDiscreetMode: notifyDiscreetDraft,
+                  });
+                  setNotifyNotice(
+                    ok
+                      ? 'Test notification scheduled (fires in ~2 seconds).'
+                      : Platform.OS === 'web'
+                        ? 'OS push preview is mobile-only; use the Chats Bell inbox on Web.'
+                        : 'Notification permission not granted.'
+                  );
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
+                  Test Notification
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {notifyNotice ? (
+              <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '600', marginTop: 10 }}>
+                {notifyNotice}
+              </Text>
+            ) : null}
+          </BottomSheetScrollView>
+
+          <View style={styles.modalFooter}>
+            <TouchableOpacity
+              style={styles.saveBtn}
+              onPress={async () => {
+                const anyEnabled = notifyMissYouDraft || notifyAlgoDraft || notifyCreatorsDraft;
+                let denied = false;
+                if (anyEnabled) {
+                  const perm = await requestNotificationPermissionsAsync();
+                  if (perm === 'denied') {
+                    denied = true;
+                    setNotifyNotice('Permission denied in OS settings. Preferences saved for Bell inbox.');
+                  }
+                }
+                const updated = await storageService.saveSettings({
+                  notifyMissYou: notifyMissYouDraft,
+                  notifyAlgorithmPicks: notifyAlgoDraft,
+                  notifyFollowedCreators: notifyCreatorsDraft,
+                  notifyDiscreetMode: notifyDiscreetDraft,
+                  notifyQuietHours: notifyQuietDraft,
+                });
+                onUpdateSettings(updated);
+                if (!denied) {
+                  setActiveModal(null);
+                }
+              }}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.saveBtnText}>Save Notification Settings</Text>
+            </TouchableOpacity>
+          </View>
+        </BottomSheetModal>
+
+        {/* ══════════════════════════════════════════════════════════════════ */}
+        {/* MODAL 10: FOR YOU & TASTE (100% ON-DEVICE ALGORITHM CONTROLS)     */}
+        {/* ══════════════════════════════════════════════════════════════════ */}
+        <BottomSheetModal
+          visible={activeModal === 'taste'}
+          onClose={() => setActiveModal(null)}
+          sheetStyle={styles.modalSheet}
+        >
+          <View style={styles.modalHeader}>
+            <View style={styles.modalTitleRow}>
+              <Brain size={16} color={palette.accent} style={{ marginRight: 6 }} />
+              <Text style={styles.modalTitle}>For You & Taste</Text>
+            </View>
+            <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.modalCloseBtn}>
+              <X size={18} color="#9ca3af" />
+            </TouchableOpacity>
+          </View>
+
+          <BottomSheetScrollView style={styles.modalBody} contentContainerStyle={{ paddingBottom: 24 }}>
+            {/* 100% On-Device Privacy Banner */}
+            <View
               style={[
-                styles.radioChipText,
-                item.pinned ? styles.radioChipTextActive : { color: '#e2e8f0' },
+                styles.toggleRow,
+                {
+                  borderColor: `rgba(${palette.accentRgb}, 0.35)`,
+                  backgroundColor: `rgba(${palette.accentRgb}, 0.08)`,
+                  justifyContent: 'flex-start',
+                  gap: 10,
+                },
               ]}
             >
-              {item.pinned ? `★ #${item.tag}` : `#${item.tag}`}
+              <ShieldCheck size={18} color={palette.accent} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.toggleTitle}>100% On-Device Learning</Text>
+                <Text style={[styles.toggleDesc, { lineHeight: 15 }]}>
+                  Learned locally on your phone from likes, chats, searches & tags. Never uploaded or shared.
+                </Text>
+              </View>
+            </View>
+
+            {/* Insights Strip */}
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              {[
+                {
+                  label: 'Signals',
+                  value: String(tasteProfile?.totalInteractions ?? 0),
+                },
+                {
+                  label: 'RP Depth',
+                  value:
+                    tasteProfile?.preferredDepth === 'short'
+                      ? 'Quick'
+                      : tasteProfile?.preferredDepth === 'medium'
+                        ? 'Balanced'
+                        : tasteProfile?.preferredDepth === 'deep'
+                          ? 'Deep Lore'
+                          : 'Learning',
+                },
+                {
+                  label: 'Creators',
+                  value: String(tasteProfile?.topCreators.length ?? 0),
+                },
+              ].map(stat => (
+                <View
+                  key={stat.label}
+                  style={[
+                    styles.tokenPill,
+                    {
+                      flex: 1,
+                      alignItems: 'center',
+                      paddingVertical: 10,
+                      borderRadius: 12,
+                    },
+                  ]}
+                >
+                  <Text style={{ color: palette.accent, fontSize: 13.5, fontWeight: '800' }}>
+                    {stat.value}
+                  </Text>
+                  <Text style={{ color: '#9ca3af', fontSize: 10, fontWeight: '600', marginTop: 2 }}>
+                    {stat.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Pause Learning Toggle */}
+            <View style={styles.toggleRow}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={styles.toggleTitle}>Pause Taste Learning</Text>
+                <Text style={styles.toggleDesc}>
+                  Keep current recommendations without recording new browsing or chat signals
+                </Text>
+              </View>
+              <NekoSwitch
+                value={Boolean(tasteProfile?.learningPaused)}
+                onValueChange={async val => {
+                  await tasteEngineService.setLearningPaused(val);
+                  await loadTasteProfile(true);
+                  setTasteNotice(val ? 'Learning paused.' : 'Learning resumed.');
+                }}
+              />
+            </View>
+
+            {/* Character Focus Selector */}
+            <Text style={styles.inputLabel}>CHARACTER FOCUS</Text>
+            <View style={[styles.tokenPillRow, { marginBottom: 4 }]}>
+              {(
+                [
+                  { id: 'auto', label: 'Auto' },
+                  { id: 'female', label: 'Female' },
+                  { id: 'male', label: 'Male' },
+                  { id: 'all', label: 'All' },
+                ] as { id: GenderFocusMode; label: string }[]
+              ).map(opt => {
+                const active = (tasteProfile?.genderFocus || 'auto') === opt.id;
+                return (
+                  <TouchableOpacity
+                    key={opt.id}
+                    style={[styles.tokenPill, active && styles.tokenPillActive]}
+                    onPress={async () => {
+                      await tasteEngineService.setGenderFocus(opt.id);
+                      await loadTasteProfile(true);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.tokenPillText, active && styles.tokenPillTextActive]}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <Text style={[styles.sectionSub, { fontWeight: '500', marginBottom: 10 }]}>
+              {(tasteProfile?.genderFocus || 'auto') === 'auto'
+                ? tasteProfile?.dominantGender && tasteProfile.dominantGender !== 'none'
+                  ? `Auto-detected: ${tasteProfile.dominantGender} (${tasteProfile.genderConfidence}% confidence)`
+                  : 'Auto: showing balanced matches until a preference emerges'
+                : `Locked to "${tasteProfile?.genderFocus}" characters in For You & Match`}
             </Text>
-            <X size={12} color={item.pinned ? palette.accent : '#94a3b8'} />
-          </TouchableOpacity>
-        ))}
-      </View>
-    ) : (
-      <Text style={[styles.sectionSub, { fontWeight: '500', marginBottom: 10 }]}>
-        No learned tags yet — heart characters, search, or boost tags below.
-      </Text>
-    )}
 
-    {/* Boost / Pin Tag Input */}
-    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-      <TextInput
-        style={[styles.inputBox, { flex: 1 }]}
-        value={newPinTagDraft}
-        onChangeText={setNewPinTagDraft}
-        placeholder="Boost a tag (e.g. fantasy, tsundere)..."
-        placeholderTextColor="rgba(255,255,255,0.38)"
-        returnKeyType="done"
-        onSubmitEditing={async () => {
-          if (!newPinTagDraft.trim()) return;
-          await tasteEngineService.pinTag(newPinTagDraft);
-          setNewPinTagDraft('');
-          await loadTasteProfile(true);
-        }}
-      />
-      <TouchableOpacity
-        style={[
-          styles.tokenPill,
-          styles.tokenPillActive,
-          { flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'center' },
-        ]}
-        onPress={async () => {
-          if (!newPinTagDraft.trim()) return;
-          await tasteEngineService.pinTag(newPinTagDraft);
-          setNewPinTagDraft('');
-          await loadTasteProfile(true);
-        }}
-        activeOpacity={0.8}
-      >
-        <Plus size={13} color="#000000" />
-        <Text style={styles.tokenPillTextActive}>Boost</Text>
-      </TouchableOpacity>
-    </View>
+            {/* Learned & Boosted Tags */}
+            <Text style={styles.inputLabel}>LEARNED & BOOSTED TAGS</Text>
+            {tasteProfile && tasteProfile.topLearnedTags.length > 0 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                {tasteProfile.topLearnedTags.map(item => (
+                  <TouchableOpacity
+                    key={item.tag}
+                    style={[
+                      styles.radioChip,
+                      item.pinned && styles.radioChipActive,
+                      { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5 },
+                    ]}
+                    onPress={async () => {
+                      await tasteEngineService.removeLearnedTag(item.tag);
+                      await loadTasteProfile(true);
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <Text
+                      style={[
+                        styles.radioChipText,
+                        item.pinned ? styles.radioChipTextActive : { color: '#e2e8f0' },
+                      ]}
+                    >
+                      {item.pinned ? `★ #${item.tag}` : `#${item.tag}`}
+                    </Text>
+                    <X size={12} color={item.pinned ? palette.accent : '#94a3b8'} />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : (
+              <Text style={[styles.sectionSub, { fontWeight: '500', marginBottom: 10 }]}>
+                No learned tags yet — heart characters, search, or boost tags below.
+              </Text>
+            )}
 
-    {/* Quick-tap Popular Suggestions */}
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
-      {POPULAR_COMMUNITY_CATEGORIES.filter(
-        c =>
-          c.value !== 'all' &&
-          c.value !== 'female' &&
-          c.value !== 'male' &&
-          !tasteProfile?.pinnedTags.includes(c.value) &&
-          !tasteProfile?.mutedTags.includes(c.value)
-      )
-        .slice(0, 6)
-        .map(cat => (
-          <TouchableOpacity
-            key={cat.value}
-            style={[styles.radioChip, { paddingHorizontal: 9, paddingVertical: 4 }]}
-            onPress={async () => {
-              await tasteEngineService.pinTag(cat.value);
-              await loadTasteProfile(true);
-            }}
-            activeOpacity={0.75}
-          >
-            <Text style={[styles.radioChipText, { fontSize: 11 }]}>+ {cat.label}</Text>
-          </TouchableOpacity>
-        ))}
-    </View>
+            {/* Boost / Pin Tag Input */}
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+              <TextInput
+                style={[styles.inputBox, { flex: 1 }]}
+                value={newPinTagDraft}
+                onChangeText={setNewPinTagDraft}
+                placeholder="Boost a tag (e.g. fantasy, tsundere)..."
+                placeholderTextColor="rgba(255,255,255,0.38)"
+                returnKeyType="done"
+                onSubmitEditing={async () => {
+                  if (!newPinTagDraft.trim()) return;
+                  await tasteEngineService.pinTag(newPinTagDraft);
+                  setNewPinTagDraft('');
+                  await loadTasteProfile(true);
+                }}
+              />
+              <TouchableOpacity
+                style={[
+                  styles.tokenPill,
+                  styles.tokenPillActive,
+                  { flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'center' },
+                ]}
+                onPress={async () => {
+                  if (!newPinTagDraft.trim()) return;
+                  await tasteEngineService.pinTag(newPinTagDraft);
+                  setNewPinTagDraft('');
+                  await loadTasteProfile(true);
+                }}
+                activeOpacity={0.8}
+              >
+                <Plus size={13} color="#000000" />
+                <Text style={styles.tokenPillTextActive}>Boost</Text>
+              </TouchableOpacity>
+            </View>
 
-    {/* Muted Tags */}
-    <Text style={styles.inputLabel}>MUTED TAGS (HIDDEN FROM FEED)</Text>
-    {tasteProfile && tasteProfile.mutedTags.length > 0 && (
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-        {tasteProfile.mutedTags.map(tag => (
-          <TouchableOpacity
-            key={tag}
-            style={[
-              styles.radioChip,
-              {
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 5,
-                paddingVertical: 5,
-                borderColor: 'rgba(244, 63, 94, 0.45)',
-                backgroundColor: 'rgba(244, 63, 94, 0.10)',
-              },
-            ]}
-            onPress={async () => {
-              await tasteEngineService.unmuteTag(tag);
-              await loadTasteProfile(true);
-            }}
-            activeOpacity={0.75}
-          >
-            <Text style={[styles.radioChipText, { color: '#fda4af' }]}>#{tag}</Text>
-            <X size={12} color="#fda4af" />
-          </TouchableOpacity>
-        ))}
-      </View>
-    )}
-    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-      <TextInput
-        style={[styles.inputBox, { flex: 1 }]}
-        value={newMuteTagDraft}
-        onChangeText={setNewMuteTagDraft}
-        placeholder="Mute a tag you don't want to see..."
-        placeholderTextColor="rgba(255,255,255,0.38)"
-        returnKeyType="done"
-        onSubmitEditing={async () => {
-          if (!newMuteTagDraft.trim()) return;
-          await tasteEngineService.muteTag(newMuteTagDraft);
-          setNewMuteTagDraft('');
-          await loadTasteProfile(true);
-        }}
-      />
-      <TouchableOpacity
-        style={[
-          styles.tokenPill,
-          {
-            justifyContent: 'center',
-            borderColor: 'rgba(244, 63, 94, 0.4)',
-            backgroundColor: 'rgba(244, 63, 94, 0.14)',
-          },
-        ]}
-        onPress={async () => {
-          if (!newMuteTagDraft.trim()) return;
-          await tasteEngineService.muteTag(newMuteTagDraft);
-          setNewMuteTagDraft('');
-          await loadTasteProfile(true);
-        }}
-        activeOpacity={0.8}
-      >
-        <Text style={{ color: '#fda4af', fontSize: 11, fontWeight: '700' }}>Mute</Text>
-      </TouchableOpacity>
-    </View>
+            {/* Quick-tap Popular Suggestions */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+              {POPULAR_COMMUNITY_CATEGORIES.filter(
+                c =>
+                  c.value !== 'all' &&
+                  c.value !== 'female' &&
+                  c.value !== 'male' &&
+                  !tasteProfile?.pinnedTags.includes(c.value) &&
+                  !tasteProfile?.mutedTags.includes(c.value)
+              )
+                .slice(0, 6)
+                .map(cat => (
+                  <TouchableOpacity
+                    key={cat.value}
+                    style={[styles.radioChip, { paddingHorizontal: 9, paddingVertical: 4 }]}
+                    onPress={async () => {
+                      await tasteEngineService.pinTag(cat.value);
+                      await loadTasteProfile(true);
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.radioChipText, { fontSize: 11 }]}>+ {cat.label}</Text>
+                  </TouchableOpacity>
+                ))}
+            </View>
 
-    {/* Reset Actions */}
-    <View style={{ flexDirection: 'row', gap: 8 }}>
-      <TouchableOpacity
-        style={[
-          styles.tokenPill,
-          {
-            flex: 1,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-            paddingVertical: 10,
-          },
-        ]}
-        onPress={async () => {
-          await tasteEngineService.resetTasteProfile();
-          await loadTasteProfile(true);
-          setTasteNotice('Taste profile cleared (your Favorites list is preserved).');
-        }}
-        activeOpacity={0.8}
-      >
-        <Trash2 size={13} color="#fda4af" />
-        <Text style={{ color: '#fda4af', fontSize: 11.5, fontWeight: '700' }}>Reset Taste</Text>
-      </TouchableOpacity>
+            {/* Muted Tags */}
+            <Text style={styles.inputLabel}>MUTED TAGS (HIDDEN FROM FEED)</Text>
+            {tasteProfile && tasteProfile.mutedTags.length > 0 && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                {tasteProfile.mutedTags.map(tag => (
+                  <TouchableOpacity
+                    key={tag}
+                    style={[
+                      styles.radioChip,
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        paddingVertical: 5,
+                        borderColor: 'rgba(244, 63, 94, 0.45)',
+                        backgroundColor: 'rgba(244, 63, 94, 0.10)',
+                      },
+                    ]}
+                    onPress={async () => {
+                      await tasteEngineService.unmuteTag(tag);
+                      await loadTasteProfile(true);
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.radioChipText, { color: '#fda4af' }]}>#{tag}</Text>
+                    <X size={12} color="#fda4af" />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+              <TextInput
+                style={[styles.inputBox, { flex: 1 }]}
+                value={newMuteTagDraft}
+                onChangeText={setNewMuteTagDraft}
+                placeholder="Mute a tag you don't want to see..."
+                placeholderTextColor="rgba(255,255,255,0.38)"
+                returnKeyType="done"
+                onSubmitEditing={async () => {
+                  if (!newMuteTagDraft.trim()) return;
+                  await tasteEngineService.muteTag(newMuteTagDraft);
+                  setNewMuteTagDraft('');
+                  await loadTasteProfile(true);
+                }}
+              />
+              <TouchableOpacity
+                style={[
+                  styles.tokenPill,
+                  {
+                    justifyContent: 'center',
+                    borderColor: 'rgba(244, 63, 94, 0.4)',
+                    backgroundColor: 'rgba(244, 63, 94, 0.14)',
+                  },
+                ]}
+                onPress={async () => {
+                  if (!newMuteTagDraft.trim()) return;
+                  await tasteEngineService.muteTag(newMuteTagDraft);
+                  setNewMuteTagDraft('');
+                  await loadTasteProfile(true);
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={{ color: '#fda4af', fontSize: 11, fontWeight: '700' }}>Mute</Text>
+              </TouchableOpacity>
+            </View>
 
-      <TouchableOpacity
-        style={[
-          styles.tokenPill,
-          {
-            flex: 1,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-            paddingVertical: 10,
-          },
-        ]}
-        onPress={async () => {
-          await matchAlgorithmService.resetSeen();
-          setTasteNotice('Seen & swipe deck history reset.');
-        }}
-        activeOpacity={0.8}
-      >
-        <RefreshCw size={13} color={palette.accent} />
-        <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
-          Reset Seen Deck
-        </Text>
-      </TouchableOpacity>
-    </View>
+            {/* Reset Actions */}
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                style={[
+                  styles.tokenPill,
+                  {
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    paddingVertical: 10,
+                  },
+                ]}
+                onPress={async () => {
+                  await tasteEngineService.resetTasteProfile();
+                  await loadTasteProfile(true);
+                  setTasteNotice('Taste profile cleared (your Favorites list is preserved).');
+                }}
+                activeOpacity={0.8}
+              >
+                <Trash2 size={13} color="#fda4af" />
+                <Text style={{ color: '#fda4af', fontSize: 11.5, fontWeight: '700' }}>Reset Taste</Text>
+              </TouchableOpacity>
 
-    {tasteNotice ? (
-      <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '600', marginTop: 10 }}>
-        {tasteNotice}
-      </Text>
-    ) : null}
-  </BottomSheetScrollView>
-</BottomSheetModal>
-    </ScrollView >
+              <TouchableOpacity
+                style={[
+                  styles.tokenPill,
+                  {
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    paddingVertical: 10,
+                  },
+                ]}
+                onPress={async () => {
+                  await matchAlgorithmService.resetSeen();
+                  setTasteNotice('Seen & swipe deck history reset.');
+                }}
+                activeOpacity={0.8}
+              >
+                <RefreshCw size={13} color={palette.accent} />
+                <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
+                  Reset Seen Deck
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {tasteNotice ? (
+              <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '600', marginTop: 10 }}>
+                {tasteNotice}
+              </Text>
+            ) : null}
+          </BottomSheetScrollView>
+        </BottomSheetModal>
+      </ScrollView >
     </View >
   );
 };
 
 const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const screenBg = getScreenBg(palette, skin);
-            const surfaceBg = getSurfaceBg(palette, skin);
-            const subtleSurfaceBg = getSubtleSurfaceBg(palette, skin);
-            return StyleSheet.create({
-              container: {
-              flex: 1,
-            backgroundColor: screenBg,
+  const surfaceBg = getSurfaceBg(palette, skin);
+  const subtleSurfaceBg = getSubtleSurfaceBg(palette, skin);
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: screenBg,
     },
-            contentContainer: {
-              padding: 14,
-            paddingBottom: 110,
+    contentContainer: {
+      padding: 14,
+      paddingBottom: 110,
     },
-            healthCardBig: {
-              backgroundColor: surfaceBg,
-            borderRadius: skin.cardRadius,
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.1)',
-            padding: 14,
-            marginBottom: 18,
+    healthCardBig: {
+      backgroundColor: surfaceBg,
+      borderRadius: skin.cardRadius,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      padding: 14,
+      marginBottom: 18,
     },
-            healthCardHeader: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 12,
+    healthCardHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 12,
     },
-            healthTitleRow: {
-              flexDirection: 'row',
-            alignItems: 'center',
+    healthTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
     },
-            healthTitle: {
-              fontSize: 13,
-            fontWeight: '800',
-            color: '#FFFFFF',
+    healthTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: '#FFFFFF',
     },
-            healthPingBtn: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: palette.accent,
-            paddingHorizontal: 9,
-            paddingVertical: 4.5,
-            borderRadius: 8,
+    healthPingBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: palette.accent,
+      paddingHorizontal: 9,
+      paddingVertical: 4.5,
+      borderRadius: 8,
     },
-            healthPingBtnText: {
-              fontSize: 10.5,
-            fontWeight: '800',
-            color: '#000000',
+    healthPingBtnText: {
+      fontSize: 10.5,
+      fontWeight: '800',
+      color: '#000000',
     },
-            healthGrid: {
-              gap: 8,
+    healthGrid: {
+      gap: 8,
     },
-            healthItemBox: {
-              backgroundColor: skin.id === 'ios' ? 'rgba(255, 255, 255, 0.06)' : subtleSurfaceBg,
-            borderRadius: skin.id === 'ios' ? 14 : 12,
-            borderWidth: 1,
-            borderColor: skin.id === 'ios' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.1)',
-            ...(skin.id === 'ios' ? {borderTopColor: 'rgba(255, 255, 255, 0.24)' } : null),
-            padding: 10,
+    healthItemBox: {
+      backgroundColor: skin.id === 'ios' ? 'rgba(255, 255, 255, 0.06)' : subtleSurfaceBg,
+      borderRadius: skin.id === 'ios' ? 14 : 12,
+      borderWidth: 1,
+      borderColor: skin.id === 'ios' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.1)',
+      ...(skin.id === 'ios' ? { borderTopColor: 'rgba(255, 255, 255, 0.24)' } : null),
+      padding: 10,
     },
-            healthItemTop: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            marginBottom: 2,
+    healthItemTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 2,
     },
-            statusDotGreen: {
-              width: 6,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: palette.accent,
-            marginRight: 6,
+    statusDotGreen: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: palette.accent,
+      marginRight: 6,
     },
-            statusDotRed: {
-              width: 6,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: '#f43f5e',
-            marginRight: 6,
+    statusDotRed: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: '#f43f5e',
+      marginRight: 6,
     },
-            statusDotGray: {
-              width: 6,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: '#64748b',
-            marginRight: 6,
+    statusDotGray: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: '#64748b',
+      marginRight: 6,
     },
-            healthItemName: {
-              fontSize: 11.5,
-            fontWeight: '700',
-            color: '#e2e8f0',
-            flex: 1,
+    healthItemName: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: '#e2e8f0',
+      flex: 1,
     },
-            latencyText: {
-              fontSize: 14,
-            fontWeight: '800',
-            color: palette.accent,
-            marginTop: 2,
+    latencyText: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: palette.accent,
+      marginTop: 2,
     },
-            latencyTextOffline: {
-              fontSize: 14,
-            fontWeight: '800',
-            color: '#f43f5e',
-            marginTop: 2,
+    latencyTextOffline: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: '#f43f5e',
+      marginTop: 2,
     },
-            statusLabelText: {
-              fontSize: 10,
-            color: '#9ca3af',
-            marginTop: 1,
+    statusLabelText: {
+      fontSize: 10,
+      color: '#9ca3af',
+      marginTop: 1,
     },
-            gridSectionHeading: {
-              fontSize: 11,
-            fontWeight: '800',
-            color: '#9ca3af',
-            letterSpacing: 0.8,
-            marginBottom: 10,
+    gridSectionHeading: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#9ca3af',
+      letterSpacing: 0.8,
+      marginBottom: 10,
     },
-            bentoTwoGrid: {
-              flexDirection: 'row',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            gap: 10,
+    bentoTwoGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      gap: 10,
     },
-            bentoTile: {
-              width: '48.2%',
-            backgroundColor: GLASS.bg,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: GLASS.borderBright,
-            padding: 12,
-            marginBottom: 2,
-            justifyContent: 'space-between',
-            ...GLASS.backdrop,
-            ...GLASS.shadow,
-            minHeight: 120,
+    bentoTile: {
+      width: '48.2%',
+      backgroundColor: GLASS.bg,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: GLASS.borderBright,
+      padding: 12,
+      marginBottom: 2,
+      justifyContent: 'space-between',
+      ...GLASS.backdrop,
+      ...GLASS.shadow,
+      minHeight: 120,
     },
-            tileIconCircle: {
-              width: 32,
-            height: 32,
-            borderRadius: 10,
-            backgroundColor: '#171c2b',
-            borderWidth: 1,
-            borderColor: '#242b3d',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 8,
+    tileIconCircle: {
+      width: 32,
+      height: 32,
+      borderRadius: 10,
+      backgroundColor: '#171c2b',
+      borderWidth: 1,
+      borderColor: '#242b3d',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 8,
     },
-            tileTitle: {
-              fontSize: 12.5,
-            fontWeight: '800',
-            color: '#FFFFFF',
+    tileTitle: {
+      fontSize: 12.5,
+      fontWeight: '800',
+      color: '#FFFFFF',
     },
-            tileSubtitle: {
-              fontSize: 10,
-            color: '#9ca3af',
-            lineHeight: 14,
-            marginTop: 2,
+    tileSubtitle: {
+      fontSize: 10,
+      color: '#9ca3af',
+      lineHeight: 14,
+      marginTop: 2,
     },
-            tileBadgeLime: {
-              alignSelf: 'flex-start',
-            backgroundColor: `rgba(${palette.accentRgb}, 0.15)`,
-            borderWidth: 1,
-            borderColor: `rgba(${palette.accentRgb}, 0.4)`,
-            borderRadius: 6,
-            paddingHorizontal: 6,
-            paddingVertical: 2,
-            marginTop: 8,
+    tileBadgeLime: {
+      alignSelf: 'flex-start',
+      backgroundColor: `rgba(${palette.accentRgb}, 0.15)`,
+      borderWidth: 1,
+      borderColor: `rgba(${palette.accentRgb}, 0.4)`,
+      borderRadius: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      marginTop: 8,
     },
-            tileBadgeLimeText: {
-              fontSize: 9,
-            fontWeight: '800',
-            color: palette.accent,
+    tileBadgeLimeText: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: palette.accent,
     },
-            tileBadge: {
-              alignSelf: 'flex-start',
-            backgroundColor: '#171c2b',
-            borderWidth: 1,
-            borderColor: '#242b3d',
-            borderRadius: 6,
-            paddingHorizontal: 6,
-            paddingVertical: 2,
-            marginTop: 8,
+    tileBadge: {
+      alignSelf: 'flex-start',
+      backgroundColor: '#171c2b',
+      borderWidth: 1,
+      borderColor: '#242b3d',
+      borderRadius: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      marginTop: 8,
     },
-            tileBadgeText: {
-              fontSize: 9,
-            fontWeight: '700',
-            color: '#9ca3af',
+    tileBadgeText: {
+      fontSize: 9,
+      fontWeight: '700',
+      color: '#9ca3af',
     },
-            modalOverlay: {
-              flex: 1,
-            backgroundColor: 'rgba(6, 8, 14, 0.68)',
-            justifyContent: 'flex-end',
-            ...GLASS.backdrop,
-            ...(Platform.OS === 'web'
-            ? ({
-              backgroundColor: 'transparent',
-            backgroundImage:
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(6, 8, 14, 0.68)',
+      justifyContent: 'flex-end',
+      ...GLASS.backdrop,
+      ...(Platform.OS === 'web'
+        ? ({
+          backgroundColor: 'transparent',
+          backgroundImage:
             'linear-gradient(to bottom, rgba(6, 8, 14, 0.12) 0%, rgba(6, 8, 14, 0.48) 50%, rgba(6, 8, 14, 0.88) 100%)',
         } as any)
-            : { }),
-    },
-            modalSheet: {
-              backgroundColor: surfaceBg,
-            borderTopLeftRadius: skin.sheetRadius,
-            borderTopRightRadius: skin.sheetRadius,
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.1)',
-            maxHeight: '86%',
-            flex: 1,
-    },
-            modalHeader: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-            borderBottomWidth: 1,
-            borderBottomColor: 'rgba(255, 255, 255, 0.1)',
-    },
-            modalTitleRow: {
-              flexDirection: 'row',
-            alignItems: 'center',
-    },
-            modalTitle: {
-              fontSize: 13.5,
-            fontWeight: '800',
-            color: '#FFFFFF',
-    },
-            modalCloseBtn: {
-              padding: 4,
-    },
-            modalBody: {
-              padding: 16,
-            flex: 1,
-    },
-            inputLabel: {
-              fontSize: 10.5,
-            fontWeight: '700',
-            color: '#9ca3af',
-            marginBottom: 5,
-            marginTop: 8,
-    },
-            inputBox: {
-              backgroundColor: subtleSurfaceBg,
-            borderRadius: 10,
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.1)',
-            paddingHorizontal: 12,
-            paddingVertical: 9,
-            fontSize: 11.5,
-            color: '#FFFFFF',
-    },
-            inputPasswordRow: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: subtleSurfaceBg,
-            borderRadius: 10,
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.1)',
-            paddingHorizontal: 10,
-    },
-            inputPasswordText: {
-              flex: 1,
-            fontSize: 11.5,
-            color: '#FFFFFF',
-            paddingVertical: 9,
-    },
-            autoTestBtn: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: palette.accent,
-            borderRadius: 10,
-            paddingVertical: 10,
-            marginTop: 14,
-    },
-            autoTestBtnText: {
-              fontSize: 12,
-            fontWeight: '800',
-            color: '#000000',
-    },
-            pingResultBox: {
-              padding: 10,
-            borderRadius: 8,
-            marginTop: 8,
-    },
-            pingSuccess: {
-              backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
-            borderWidth: 1,
-            borderColor: `rgba(${palette.accentRgb}, 0.4)`,
-    },
-            pingFailure: {
-              backgroundColor: 'rgba(244, 63, 94, 0.12)',
-            borderWidth: 1,
-            borderColor: 'rgba(244, 63, 94, 0.4)',
-    },
-            pingTextSuccess: {
-              fontSize: 11,
-            fontWeight: '700',
-            color: palette.accent,
-    },
-            pingTextFailure: {
-              fontSize: 11,
-            fontWeight: '700',
-            color: '#fb7185',
-    },
-            modalFooter: {
-              padding: 14,
-            borderTopWidth: 1,
-            borderTopColor: 'rgba(255, 255, 255, 0.08)',
-            backgroundColor: 'transparent',
-    },
-            saveBtn: {
-              backgroundColor: palette.accent,
-            borderRadius: skin.buttonRadius,
-            paddingVertical: 11,
-            alignItems: 'center',
-    },
-            saveBtnText: {
-              fontSize: 12.5,
-            fontWeight: '800',
-            color: '#000000',
-    },
-            sectionSub: {
-              fontSize: 11,
-            fontWeight: '700',
-            color: '#9ca3af',
-            marginBottom: 8,
-    },
-            themeOptionCard: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: GLASS.bgSubtle,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: GLASS.border,
-            padding: 12,
-            ...GLASS.backdrop,
-            marginBottom: 8,
-    },
-            themeOptionActive: {
-              borderColor: palette.accent,
-            backgroundColor: `rgba(${palette.accentRgb}, 0.08)`,
-    },
-            themeOptionName: {
-              fontSize: 12.5,
-            fontWeight: '700',
-            color: '#FFFFFF',
-    },
-            themeOptionDesc: {
-              fontSize: 10,
-            color: '#9ca3af',
-            marginTop: 2,
-    },
-            vaultInfoText: {
-              fontSize: 11,
-            lineHeight: 16,
-            color: '#9ca3af',
-            marginBottom: 12,
-    },
-            exportBtn: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: palette.accent,
-            borderRadius: 10,
-            paddingVertical: 10,
-            marginBottom: 10,
-    },
-            exportBtnText: {
-              fontSize: 11.5,
-            fontWeight: '800',
-            color: '#000000',
-    },
-            vaultSnippetBox: {
-              backgroundColor: subtleSurfaceBg,
-            borderRadius: 10,
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.1)',
-            padding: 10,
-            marginBottom: 10,
-    },
-            copySnippetBtn: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            alignSelf: 'flex-end',
-            backgroundColor: '#1c2232',
-            paddingHorizontal: 8,
-            paddingVertical: 3,
-            borderRadius: 6,
-            marginBottom: 4,
-    },
-            copySnippetText: {
-              fontSize: 9.5,
-            fontWeight: '700',
-            color: palette.accent,
-    },
-            vaultSnippetText: {
-              fontSize: 10,
-            fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-            color: '#9ca3af',
-    },
-            importActionBtn: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: '#171c2b',
-            borderWidth: 1,
-            borderColor: `rgba(${palette.accentRgb}, 0.4)`,
-            borderRadius: 10,
-            paddingVertical: 10,
-            marginTop: 8,
-    },
-            importActionBtnText: {
-              fontSize: 11.5,
-            fontWeight: '800',
-            color: palette.accent,
-    },
-            vaultNoticeText: {
-              fontSize: 11,
-            fontWeight: '700',
-            color: palette.accent,
-            textAlign: 'center',
-            marginTop: 10,
-    },
-            tokenPillRow: {
-              flexDirection: 'row',
-            gap: 8,
-            flexWrap: 'wrap',
-    },
-            tokenPill: {
-              backgroundColor: subtleSurfaceBg,
-            borderRadius: 8,
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.1)',
-            paddingHorizontal: 12,
-            paddingVertical: 7,
-    },
-            tokenPillActive: {
-              backgroundColor: palette.accent,
-            borderColor: palette.accent,
-    },
-            tokenPillText: {
-              fontSize: 11,
-            fontWeight: '700',
-            color: '#9ca3af',
-    },
-            tokenPillTextActive: {
-              color: '#000000',
-    },
-            aboutCard: {
-              backgroundColor: GLASS.bgSubtle,
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: GLASS.border,
-            padding: 14,
-            alignItems: 'center',
-            ...GLASS.backdrop,
-    },
-            aboutTitle: {
-              fontSize: 18,
-            fontWeight: '800',
-            color: palette.accent,
-    },
-            aboutVersion: {
-              fontSize: 11,
-            fontWeight: '600',
-            color: '#9ca3af',
-            marginTop: 2,
-            marginBottom: 8,
-    },
-            aboutDesc: {
-              fontSize: 11,
-            lineHeight: 16,
-            color: '#e2e8f0',
-            textAlign: 'center',
-            marginBottom: 14,
-    },
-            repoLinkBtn: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: palette.accent,
-            borderRadius: 10,
-            paddingHorizontal: 14,
-            paddingVertical: 8,
-    },
-            repoLinkBtnText: {
-              fontSize: 11,
-            fontWeight: '800',
-            color: '#000000',
-    },
-            toggleRow: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: subtleSurfaceBg,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.1)',
-            padding: 12,
-            marginBottom: 10,
-    },
-            toggleTitle: {
-              color: '#FFFFFF',
-            fontSize: 13,
-            fontWeight: '700',
-    },
-            toggleDesc: {
-              color: 'rgba(255, 255, 255, 0.5)',
-            fontSize: 11,
-            marginTop: 2,
-    },
-            toggleSwitch: {
-              width: 44,
-            height: 24,
-            borderRadius: 12,
-            backgroundColor: 'rgba(255, 255, 255, 0.15)',
-            padding: 2,
-            justifyContent: 'center',
-    },
-            toggleSwitchActive: {
-              backgroundColor: palette.accent,
-    },
-            toggleThumb: {
-              width: 20,
-            height: 20,
-            borderRadius: 10,
-            backgroundColor: '#FFFFFF',
-    },
-            toggleThumbActive: {
-              alignSelf: 'flex-end',
-            backgroundColor: '#000000',
-    },
-            radioChip: {
-              paddingHorizontal: 12,
-            paddingVertical: 7,
-            borderRadius: 16,
-            backgroundColor: subtleSurfaceBg,
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.1)',
-    },
-            radioChipActive: {
-              borderColor: palette.accent,
-            backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
-    },
-            radioChipText: {
-              color: '#9ca3af',
-            fontSize: 12,
-            fontWeight: '600',
-    },
-            radioChipTextActive: {
-              color: palette.accent,
-    },
-            voiceItemCard: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: GLASS.bgSubtle,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: GLASS.border,
-            padding: 12,
-            ...GLASS.backdrop,
-    },
-            voiceItemCardActive: {
-              borderColor: palette.accent,
-            backgroundColor: `rgba(${palette.accentRgb}, 0.06)`,
-    },
-            voiceItemName: {
-              color: '#FFFFFF',
-            fontSize: 14,
-            fontWeight: '700',
-    },
-            voiceGenderBadge: {
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
-            paddingHorizontal: 6,
-            paddingVertical: 2,
-            borderRadius: 6,
-    },
-            voiceGenderBadgeText: {
-              color: 'rgba(255, 255, 255, 0.6)',
-            fontSize: 10,
-            textTransform: 'uppercase',
-    },
-            voiceArchetype: {
-              color: palette.accent,
-            fontSize: 11,
-            fontWeight: '600',
-            marginTop: 2,
-    },
-            voiceDesc: {
-              color: 'rgba(255, 255, 255, 0.5)',
-            fontSize: 11,
-            marginTop: 2,
-    },
-            themingHeaderSubtitle: {
-              color: '#94A3B8',
-            fontSize: 11.5,
-            fontWeight: '600',
-            marginTop: 3,
-            marginLeft: 22,
-    },
-            themingTabBar: {
-              flexDirection: 'row',
-            backgroundColor: subtleSurfaceBg,
-            borderRadius: 12,
-            padding: 3,
-            gap: 4,
-            marginHorizontal: 16,
-            marginTop: 12,
-            marginBottom: 4,
-            borderWidth: skin.id === 'material' ? 0 : 1,
-            borderColor: 'rgba(255, 255, 255, 0.08)',
-    },
-            themingTabBtn: {
-              flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingVertical: 7,
-            borderRadius: 9,
-    },
-            themingTabBtnActive: {
-              backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
-            borderWidth: skin.id === 'material' ? 0 : 1,
-            borderColor: `rgba(${palette.accentRgb}, 0.42)`,
-    },
-            themingTabBtnText: {
-              color: '#94A3B8',
-            fontSize: 12,
-            fontWeight: '600',
-    },
-            themingSectionDividerRow: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            marginTop: 6,
-            marginBottom: 10,
-    },
-            themingSectionDividerLabel: {
-              color: '#94A3B8',
-            fontSize: 10,
-            fontWeight: '800',
-            letterSpacing: 1.1,
-    },
-            themingSectionDividerLine: {
-              flex: 1,
-            height: 1,
-            backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    },
-            themingSectionCountText: {
-              color: '#64748B',
-            fontSize: 10.5,
-            fontWeight: '700',
-    },
-            themingCardMaterialUnselected: {
-              borderWidth: 0,
-            backgroundColor: subtleSurfaceBg,
-    },
-            storeBrowseBadge: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            gap: 3,
-            paddingHorizontal: 9,
-            paddingVertical: 5,
-            borderRadius: 999,
-            backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
-    },
-            storeBrowseBadgeText: {
-              color: palette.accent,
-            fontSize: 11,
-            fontWeight: '800',
-    },
-            packTagPill: {
-              paddingHorizontal: 6,
-            paddingVertical: 1.5,
-            borderRadius: 5,
-            backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
-    },
-            packTagText: {
-              color: palette.accent,
-            fontSize: 9.5,
-            fontWeight: '800',
-            letterSpacing: 0.5,
-    },
-            colorSchemeGrid: {
-              flexDirection: 'row',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            gap: 10,
-            marginBottom: 16,
-    },
-            colorSchemeCard: {
-              width: '48.2%',
-            borderRadius: Math.min(18, skin.cardRadius),
-            borderWidth: skin.id === 'material' ? 0 : 1,
-            borderColor: 'rgba(255, 255, 255, 0.08)',
-            padding: 12,
-    },
-            colorSchemeCardSelected: {
-              borderWidth: 1.75,
-            shadowOffset: {width: 0, height: 0 },
-            shadowOpacity: 0.28,
-            shadowRadius: 8,
-            elevation: 3,
-    },
-            colorSchemeTopRow: {
-              flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 10,
-    },
-            colorSchemeOrbGroup: {
-              flexDirection: 'row',
-            alignItems: 'center',
-    },
-            colorSchemeOrb: {
-              width: 18,
-            height: 18,
-            borderRadius: 9,
-            borderWidth: 1.5,
-    },
-            colorSchemeOrbOverlap: {
-              marginLeft: -5,
-    },
-            colorSchemeCheckBadge: {
-              width: 18,
-            height: 18,
-            borderRadius: 9,
-            alignItems: 'center',
-            justifyContent: 'center',
-    },
-            colorSchemeName: {
-              color: '#F8FAFC',
-            fontSize: 13,
-            fontWeight: '700',
-    },
-            colorSchemeMeta: {
-              color: '#94A3B8',
-            fontSize: 10.5,
-            fontWeight: '500',
-            marginTop: 2,
-    },
-            colorSchemeHex: {
-              fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-            letterSpacing: 0.4,
-    },
-            themingDoneBtn: {
-              backgroundColor: subtleSurfaceBg,
-            borderRadius: skin.buttonRadius,
-            borderWidth: skin.id === 'material' ? 0 : 1,
-            borderColor: 'rgba(255, 255, 255, 0.1)',
-            paddingVertical: 11,
-            alignItems: 'center',
-    },
-            themingDoneBtnText: {
-              fontSize: 12.5,
-            fontWeight: '700',
-            color: '#F1F5F9',
+        : {}),
+    },
+    modalSheet: {
+      backgroundColor: surfaceBg,
+      borderTopLeftRadius: skin.sheetRadius,
+      borderTopRightRadius: skin.sheetRadius,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      maxHeight: '86%',
+      flex: 1,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+    },
+    modalTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    modalTitle: {
+      fontSize: 13.5,
+      fontWeight: '800',
+      color: '#FFFFFF',
+    },
+    modalCloseBtn: {
+      padding: 4,
+    },
+    modalBody: {
+      padding: 16,
+      flex: 1,
+    },
+    inputLabel: {
+      fontSize: 10.5,
+      fontWeight: '700',
+      color: '#9ca3af',
+      marginBottom: 5,
+      marginTop: 8,
+    },
+    inputBox: {
+      backgroundColor: subtleSurfaceBg,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      fontSize: 11.5,
+      color: '#FFFFFF',
+    },
+    inputPasswordRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: subtleSurfaceBg,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      paddingHorizontal: 10,
+    },
+    inputPasswordText: {
+      flex: 1,
+      fontSize: 11.5,
+      color: '#FFFFFF',
+      paddingVertical: 9,
+    },
+    autoTestBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: palette.accent,
+      borderRadius: 10,
+      paddingVertical: 10,
+      marginTop: 14,
+    },
+    autoTestBtnText: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: '#000000',
+    },
+    pingResultBox: {
+      padding: 10,
+      borderRadius: 8,
+      marginTop: 8,
+    },
+    pingSuccess: {
+      backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
+      borderWidth: 1,
+      borderColor: `rgba(${palette.accentRgb}, 0.4)`,
+    },
+    pingFailure: {
+      backgroundColor: 'rgba(244, 63, 94, 0.12)',
+      borderWidth: 1,
+      borderColor: 'rgba(244, 63, 94, 0.4)',
+    },
+    pingTextSuccess: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: palette.accent,
+    },
+    pingTextFailure: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#fb7185',
+    },
+    modalFooter: {
+      padding: 14,
+      borderTopWidth: 1,
+      borderTopColor: 'rgba(255, 255, 255, 0.08)',
+      backgroundColor: 'transparent',
+    },
+    saveBtn: {
+      backgroundColor: palette.accent,
+      borderRadius: skin.buttonRadius,
+      paddingVertical: 11,
+      alignItems: 'center',
+    },
+    saveBtnText: {
+      fontSize: 12.5,
+      fontWeight: '800',
+      color: '#000000',
+    },
+    sectionSub: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#9ca3af',
+      marginBottom: 8,
+    },
+    themeOptionCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: GLASS.bgSubtle,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: GLASS.border,
+      padding: 12,
+      ...GLASS.backdrop,
+      marginBottom: 8,
+    },
+    themeOptionActive: {
+      borderColor: palette.accent,
+      backgroundColor: `rgba(${palette.accentRgb}, 0.08)`,
+    },
+    themeOptionName: {
+      fontSize: 12.5,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+    themeOptionDesc: {
+      fontSize: 10,
+      color: '#9ca3af',
+      marginTop: 2,
+    },
+    vaultInfoText: {
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#9ca3af',
+      marginBottom: 12,
+    },
+    exportBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: palette.accent,
+      borderRadius: 10,
+      paddingVertical: 10,
+      marginBottom: 10,
+    },
+    exportBtnText: {
+      fontSize: 11.5,
+      fontWeight: '800',
+      color: '#000000',
+    },
+    vaultSnippetBox: {
+      backgroundColor: subtleSurfaceBg,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      padding: 10,
+      marginBottom: 10,
+    },
+    copySnippetBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-end',
+      backgroundColor: '#1c2232',
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+      marginBottom: 4,
+    },
+    copySnippetText: {
+      fontSize: 9.5,
+      fontWeight: '700',
+      color: palette.accent,
+    },
+    vaultSnippetText: {
+      fontSize: 10,
+      fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+      color: '#9ca3af',
+    },
+    importActionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: '#171c2b',
+      borderWidth: 1,
+      borderColor: `rgba(${palette.accentRgb}, 0.4)`,
+      borderRadius: 10,
+      paddingVertical: 10,
+      marginTop: 8,
+    },
+    importActionBtnText: {
+      fontSize: 11.5,
+      fontWeight: '800',
+      color: palette.accent,
+    },
+    vaultNoticeText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: palette.accent,
+      textAlign: 'center',
+      marginTop: 10,
+    },
+    tokenPillRow: {
+      flexDirection: 'row',
+      gap: 8,
+      flexWrap: 'wrap',
+    },
+    tokenPill: {
+      backgroundColor: subtleSurfaceBg,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+    },
+    tokenPillActive: {
+      backgroundColor: palette.accent,
+      borderColor: palette.accent,
+    },
+    tokenPillText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#9ca3af',
+    },
+    tokenPillTextActive: {
+      color: '#000000',
+    },
+    aboutCard: {
+      backgroundColor: GLASS.bgSubtle,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: GLASS.border,
+      padding: 14,
+      alignItems: 'center',
+      ...GLASS.backdrop,
+    },
+    aboutTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: palette.accent,
+    },
+    aboutVersion: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: '#9ca3af',
+      marginTop: 2,
+      marginBottom: 8,
+    },
+    aboutDesc: {
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#e2e8f0',
+      textAlign: 'center',
+      marginBottom: 14,
+    },
+    repoLinkBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: palette.accent,
+      borderRadius: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    repoLinkBtnText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#000000',
+    },
+    toggleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: subtleSurfaceBg,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      padding: 12,
+      marginBottom: 10,
+    },
+    toggleTitle: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    toggleDesc: {
+      color: 'rgba(255, 255, 255, 0.5)',
+      fontSize: 11,
+      marginTop: 2,
+    },
+    toggleSwitch: {
+      width: 44,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: 'rgba(255, 255, 255, 0.15)',
+      padding: 2,
+      justifyContent: 'center',
+    },
+    toggleSwitchActive: {
+      backgroundColor: palette.accent,
+    },
+    toggleThumb: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      backgroundColor: '#FFFFFF',
+    },
+    toggleThumbActive: {
+      alignSelf: 'flex-end',
+      backgroundColor: '#000000',
+    },
+    radioChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 16,
+      backgroundColor: subtleSurfaceBg,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+    },
+    radioChipActive: {
+      borderColor: palette.accent,
+      backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
+    },
+    radioChipText: {
+      color: '#9ca3af',
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    radioChipTextActive: {
+      color: palette.accent,
+    },
+    voiceItemCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: GLASS.bgSubtle,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: GLASS.border,
+      padding: 12,
+      ...GLASS.backdrop,
+    },
+    voiceItemCardActive: {
+      borderColor: palette.accent,
+      backgroundColor: `rgba(${palette.accentRgb}, 0.06)`,
+    },
+    voiceItemName: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    voiceGenderBadge: {
+      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    voiceGenderBadgeText: {
+      color: 'rgba(255, 255, 255, 0.6)',
+      fontSize: 10,
+      textTransform: 'uppercase',
+    },
+    voiceArchetype: {
+      color: palette.accent,
+      fontSize: 11,
+      fontWeight: '600',
+      marginTop: 2,
+    },
+    voiceDesc: {
+      color: 'rgba(255, 255, 255, 0.5)',
+      fontSize: 11,
+      marginTop: 2,
+    },
+    themingHeaderSubtitle: {
+      color: '#94A3B8',
+      fontSize: 11.5,
+      fontWeight: '600',
+      marginTop: 3,
+      marginLeft: 22,
+    },
+    themingTabBar: {
+      flexDirection: 'row',
+      backgroundColor: subtleSurfaceBg,
+      borderRadius: 12,
+      padding: 3,
+      gap: 4,
+      marginHorizontal: 16,
+      marginTop: 12,
+      marginBottom: 4,
+      borderWidth: skin.id === 'material' ? 0 : 1,
+      borderColor: 'rgba(255, 255, 255, 0.08)',
+    },
+    themingTabBtn: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 7,
+      borderRadius: 9,
+    },
+    themingTabBtnActive: {
+      backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
+      borderWidth: skin.id === 'material' ? 0 : 1,
+      borderColor: `rgba(${palette.accentRgb}, 0.42)`,
+    },
+    themingTabBtnText: {
+      color: '#94A3B8',
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    themingSectionDividerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 6,
+      marginBottom: 10,
+    },
+    themingSectionDividerLabel: {
+      color: '#94A3B8',
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 1.1,
+    },
+    themingSectionDividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    },
+    themingSectionCountText: {
+      color: '#64748B',
+      fontSize: 10.5,
+      fontWeight: '700',
+    },
+    themingCardMaterialUnselected: {
+      borderWidth: 0,
+      backgroundColor: subtleSurfaceBg,
+    },
+    storeBrowseBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
+      borderRadius: 999,
+      backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
+    },
+    storeBrowseBadgeText: {
+      color: palette.accent,
+      fontSize: 11,
+      fontWeight: '800',
+    },
+    packTagPill: {
+      paddingHorizontal: 6,
+      paddingVertical: 1.5,
+      borderRadius: 5,
+      backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
+    },
+    packTagText: {
+      color: palette.accent,
+      fontSize: 9.5,
+      fontWeight: '800',
+      letterSpacing: 0.5,
+    },
+    colorSchemeGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      gap: 10,
+      marginBottom: 16,
+    },
+    colorSchemeCard: {
+      width: '48.2%',
+      borderRadius: Math.min(18, skin.cardRadius),
+      borderWidth: skin.id === 'material' ? 0 : 1,
+      borderColor: 'rgba(255, 255, 255, 0.08)',
+      padding: 12,
+    },
+    colorSchemeCardSelected: {
+      borderWidth: 1.75,
+      shadowOffset: { width: 0, height: 0 },
+      shadowOpacity: 0.28,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    colorSchemeTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 10,
+    },
+    colorSchemeOrbGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    colorSchemeOrb: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      borderWidth: 1.5,
+    },
+    colorSchemeOrbOverlap: {
+      marginLeft: -5,
+    },
+    colorSchemeCheckBadge: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    colorSchemeName: {
+      color: '#F8FAFC',
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    colorSchemeMeta: {
+      color: '#94A3B8',
+      fontSize: 10.5,
+      fontWeight: '500',
+      marginTop: 2,
+    },
+    colorSchemeHex: {
+      fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+      letterSpacing: 0.4,
+    },
+    themingDoneBtn: {
+      backgroundColor: subtleSurfaceBg,
+      borderRadius: skin.buttonRadius,
+      borderWidth: skin.id === 'material' ? 0 : 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      paddingVertical: 11,
+      alignItems: 'center',
+    },
+    themingDoneBtnText: {
+      fontSize: 12.5,
+      fontWeight: '700',
+      color: '#F1F5F9',
     },
   });
 };

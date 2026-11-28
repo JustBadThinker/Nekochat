@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {
+import type {
   Character,
   CharacterScenario,
   Persona,
@@ -13,6 +13,7 @@ import {
   TokenOptimizerLevel
 } from '../types';
 import { extractCleanCharacterName } from './aiProviderService';
+import { estimateTokensRough } from './promptBudget';
 
 /**
  * Detects whether a message is an Out-Of-Character (OOC) meta-inquiry.
@@ -48,29 +49,47 @@ export function cleanOocContent(text?: string): string {
 }
 
 /**
- * Fast BPE token approximation (~3.8 chars per token + punctuation weight)
+ * Multilingual-aware BPE token approximation (Latin, CJK, Hangul, Thai)
  */
 export function estimateTokens(text?: string): number {
-  if (!text) return 0;
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  const chars = text.length;
-  return Math.max(1, Math.round((chars / 3.8 + words * 1.3) / 2));
+  return estimateTokensRough(text || '');
 }
 
 /**
- * Calculates approximate cost in USD & IDR (based on Gemini Flash / DeepSeek V3 rates)
- * ~ $0.15 per 1M tokens ($0.00000015 per token)
- * 1 USD = 16,300 IDR
+ * Calculates approximate blended cost in USD & IDR for active model (defaults to Flash-tier rate).
  */
-export function calculateCost(tokens: number, currency: 'USD' | 'IDR' = 'IDR'): string {
-  const ratePerTokenUsd = 0.00000015;
-  const usdCost = tokens * ratePerTokenUsd;
+export function calculateCost(tokens: number, currency: 'USD' | 'IDR' = 'IDR', modelName?: string): string {
+  const m = String(modelName || '').toLowerCase();
+  let usdPer1M = 0.15; // Default blended Gemini Flash / budget tier
+  if (m.includes('free') || m.includes('simulation') || /\bsim\b/.test(m)) {
+    usdPer1M = 0;
+  } else if (m.includes('sonnet')) {
+    usdPer1M = 6.0;
+  } else if (m.includes('haiku')) {
+    usdPer1M = 1.6;
+  } else if (m.includes('gpt-4o-mini') || m.includes('mini')) {
+    usdPer1M = 0.28;
+  } else if (m.includes('gpt-4')) {
+    usdPer1M = 5.0;
+  } else if (m.includes('gemini-2') && m.includes('pro') || m.includes('gemini-1.5-pro') || m.includes('gemini-pro')) {
+    usdPer1M = 2.5;
+  } else if (m.includes('flash')) {
+    usdPer1M = 0.15;
+  } else if (m.includes('deepseek')) {
+    usdPer1M = 0.21;
+  } else if (m.includes('llama')) {
+    usdPer1M = 0.4;
+  }
+
+  const usdCost = (tokens * usdPer1M) / 1_000_000;
 
   if (currency === 'USD') {
+    if (usdCost <= 0) return '$0.00';
     if (usdCost < 0.0001) return '< $0.0001';
     return `$${usdCost.toFixed(4)}`;
   } else {
-    const idrCost = usdCost * 16300;
+    const idrCost = usdCost * 16200;
+    if (idrCost <= 0) return 'Rp 0';
     if (idrCost < 0.5) return '< Rp 1';
     return `Rp ${Math.round(idrCost).toLocaleString('id-ID')}`;
   }
@@ -551,7 +570,7 @@ DIRECTIVES FOR THIS RESPONSE:
       const easyMessages = this.compressMessageHistory(conversation.messages, 8, 6, 450);
       const optTokens = this.estimateTokens(easyPrompt + '\n' + easyMessages.map(m => m.content).join('\n'));
       const saved = Math.max(0, rawTokenCount - optTokens);
-      const pct = rawTokenCount > 0 ? Math.round((saved / rawTokenCount) * 100) : 20;
+      const pct = rawTokenCount > 0 ? Math.round((saved / rawTokenCount) * 100) : 0;
 
       return {
         systemPrompt: easyPrompt,
@@ -560,7 +579,7 @@ DIRECTIVES FOR THIS RESPONSE:
         rawTokenCount,
         optimizedTokenCount: optTokens,
         savedTokens: saved,
-        estimatedTokensSavedPct: Math.max(12, pct)
+        estimatedTokensSavedPct: pct
       };
     }
 
@@ -632,7 +651,7 @@ DIRECTIVES FOR THIS RESPONSE:
       const mediumMessages = this.compressMessageHistory(conversation.messages, 6, 4, 280);
       const optTokens = this.estimateTokens(mediumPrompt + '\n' + mediumMessages.map(m => m.content).join('\n'));
       const saved = Math.max(0, rawTokenCount - optTokens);
-      const pct = rawTokenCount > 0 ? Math.round((saved / rawTokenCount) * 100) : 45;
+      const pct = rawTokenCount > 0 ? Math.round((saved / rawTokenCount) * 100) : 0;
 
       return {
         systemPrompt: mediumPrompt,
@@ -641,7 +660,7 @@ DIRECTIVES FOR THIS RESPONSE:
         rawTokenCount,
         optimizedTokenCount: optTokens,
         savedTokens: saved,
-        estimatedTokensSavedPct: Math.max(30, pct)
+        estimatedTokensSavedPct: pct
       };
     }
 
@@ -696,7 +715,7 @@ DIRECTIVES FOR THIS RESPONSE:
     const aggressiveMessages = this.compressMessageHistory(conversation.messages, 4, 2, 180);
     const optTokens = this.estimateTokens(aggressivePrompt + '\n' + aggressiveMessages.map(m => m.content).join('\n'));
     const saved = Math.max(0, rawTokenCount - optTokens);
-    const pct = rawTokenCount > 0 ? Math.round((saved / rawTokenCount) * 100) : 70;
+    const pct = rawTokenCount > 0 ? Math.round((saved / rawTokenCount) * 100) : 0;
 
     return {
       systemPrompt: aggressivePrompt,
@@ -705,7 +724,7 @@ DIRECTIVES FOR THIS RESPONSE:
       rawTokenCount,
       optimizedTokenCount: optTokens,
       savedTokens: saved,
-      estimatedTokensSavedPct: Math.max(55, pct)
+      estimatedTokensSavedPct: pct
     };
   }
 }

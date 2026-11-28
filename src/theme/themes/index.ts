@@ -51,19 +51,20 @@ export function resolvePaletteWithPack(
   pack?: NekoThemePack | null,
   installedPalettes: ThemePalette[] = []
 ): ThemePalette {
-  if (themeId && themeId in THEME_PALETTES) {
+  const blockBuiltIns = Boolean(pack && pack.supportsBuiltInPalettes === false && pack.palettes.length > 0);
+  if (!blockBuiltIns && themeId && themeId in THEME_PALETTES) {
     return THEME_PALETTES[themeId as ThemeId];
   }
   if (themeId && pack) {
     const inActivePack = pack.palettes.find(p => p.id === themeId);
     if (inActivePack) return namedPaletteToThemePalette(inActivePack, pack);
   }
-  if (themeId) {
+  if (!blockBuiltIns && themeId) {
     const inInstalled = installedPalettes.find(p => p.id === themeId);
     if (inInstalled) return inInstalled;
   }
   if (pack?.defaultPaletteId) {
-    if (pack.defaultPaletteId in THEME_PALETTES) {
+    if (!blockBuiltIns && pack.defaultPaletteId in THEME_PALETTES) {
       return THEME_PALETTES[pack.defaultPaletteId as ThemeId];
     }
     const defInPack = pack.palettes.find(p => p.id === pack.defaultPaletteId);
@@ -84,7 +85,9 @@ export function resolveSkinWithPack(
   if (!pack) return base;
 
   const animOverride = pack.animation;
+  const geom = pack.geometry;
   const easingSpec = animOverride?.easing ?? base.animation.easingSpec;
+  const effectivePressScale = animOverride?.pressScale ?? geom?.pressScale;
   const mergedAnimation = {
     ...base.animation,
     ...(animOverride?.mode ? { mode: animOverride.mode } : {}),
@@ -96,7 +99,7 @@ export function resolveSkinWithPack(
     ...(animOverride?.enterScaleFrom !== undefined ? { enterScaleFrom: animOverride.enterScaleFrom } : {}),
     ...(animOverride?.springFriction !== undefined ? { springFriction: animOverride.springFriction } : {}),
     ...(animOverride?.springTension !== undefined ? { springTension: animOverride.springTension } : {}),
-    ...(animOverride?.pressScale !== undefined ? { pressScale: animOverride.pressScale } : {}),
+    ...(effectivePressScale !== undefined ? { pressScale: effectivePressScale } : {}),
     ...(animOverride?.pressFriction !== undefined ? { pressFriction: animOverride.pressFriction } : {}),
     ...(animOverride?.pressTension !== undefined ? { pressTension: animOverride.pressTension } : {}),
     ...(animOverride?.pressDuration !== undefined ? { pressDuration: animOverride.pressDuration } : {}),
@@ -123,6 +126,7 @@ export function resolveSkinWithPack(
     activePaletteId && pack.palettes.some(p => p.id === activePaletteId)
   );
   const applyFixedColors = isUsingPackOwnPalette || pack.palettes.length === 0;
+  const applyBubbleColors = isUsingPackOwnPalette;
 
   return {
     ...base,
@@ -135,6 +139,7 @@ export function resolveSkinWithPack(
     ...(l?.settingsLayout ? { settingsLayout: l.settingsLayout } : {}),
     ...(l?.switchStyle ? { switchStyle: l.switchStyle } : {}),
     ...(l?.composerStyle ? { composerStyle: l.composerStyle } : {}),
+    ...(l?.cardLayout ? { cardLayout: l.cardLayout } : {}),
     ...(pack.dock ? { dockConfig: pack.dock } : {}),
     ...(s?.surfaceMode ? { surfaceMode: s.surfaceMode } : {}),
     ...(applyFixedColors
@@ -152,14 +157,14 @@ export function resolveSkinWithPack(
     (s.cardFrameStyle !== undefined ||
       s.keycapLipWidth !== undefined ||
       s.specularRimOpacity !== undefined ||
-      (applyFixedColors && (s.userBubbleBg || s.aiBubbleBg)))
+      (applyBubbleColors && (s.userBubbleBg || s.aiBubbleBg)))
       ? {
           surfaceOverrides: {
             ...(s.cardFrameStyle !== undefined ? { cardFrameStyle: s.cardFrameStyle } : {}),
             ...(s.keycapLipWidth !== undefined ? { keycapLipWidth: s.keycapLipWidth } : {}),
             ...(s.specularRimOpacity !== undefined ? { specularRimOpacity: s.specularRimOpacity } : {}),
-            ...(applyFixedColors && s.userBubbleBg ? { userBubbleBg: s.userBubbleBg } : {}),
-            ...(applyFixedColors && s.aiBubbleBg ? { aiBubbleBg: s.aiBubbleBg } : {}),
+            ...(applyBubbleColors && s.userBubbleBg ? { userBubbleBg: s.userBubbleBg } : {}),
+            ...(applyBubbleColors && s.aiBubbleBg ? { aiBubbleBg: s.aiBubbleBg } : {}),
           },
         }
       : {}),
@@ -230,19 +235,21 @@ export function getM3TonalContainer(
 }
 
 export function getScreenBg(palette: ThemePalette, skin: UiSkinTokens): string {
+  if (skin.screenBg) return skin.screenBg;
   if (skin.id === 'material') return getM3TonalContainer(palette, 'canvas');
-  return skin.screenBg || palette.bgDark;
+  return palette.bgDark;
 }
 
 export function getSurfaceBg(palette: ThemePalette, skin: UiSkinTokens): string {
-  if (skin.id === 'material') return getM3TonalContainer(palette, 'container');
   if (skin.surfaceBg) return skin.surfaceBg;
+  if (skin.id === 'material') return getM3TonalContainer(palette, 'container');
   return skin.surfaceMode === 'tonal' ? palette.bgSurfaceSubtle : palette.bgSurface;
 }
 
 export function getSubtleSurfaceBg(palette: ThemePalette, skin: UiSkinTokens): string {
+  if (skin.surfaceSubtleBg) return skin.surfaceSubtleBg;
   if (skin.id === 'material') return getM3TonalContainer(palette, 'high');
-  return skin.surfaceSubtleBg || palette.bgSurfaceSubtle;
+  return palette.bgSurfaceSubtle;
 }
 
 export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): ViewStyle {
@@ -328,7 +335,7 @@ export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): 
       ...(skin.id === 'bento'
         ? {
             borderWidth: skin.cardBorderWidth || 1.25,
-            borderColor: 'rgba(255, 255, 255, 0.11)',
+            borderColor: skin.cardBorderAccentMix > 0 ? borderColor : 'rgba(255, 255, 255, 0.11)',
             borderTopColor: 'rgba(255, 255, 255, 0.17)',
             borderBottomWidth: skin.surfaceOverrides?.keycapLipWidth ?? 3.5,
             borderBottomColor: 'rgba(0, 0, 0, 0.52)',

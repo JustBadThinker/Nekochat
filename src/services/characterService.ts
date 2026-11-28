@@ -25,7 +25,7 @@ export const characterService = {
       c.id.startsWith('ren-') || 
       c.id.startsWith('lunaria-') || 
       c.id.startsWith('haru-') || 
-      c.avatar.includes('images.unsplash.com')
+      (c.avatar || '').includes('images.unsplash.com')
     );
 
     if (hasOldMockups) {
@@ -35,7 +35,7 @@ export const characterService = {
         !c.id.startsWith('ren-') && 
         !c.id.startsWith('lunaria-') && 
         !c.id.startsWith('haru-') && 
-        !c.avatar.includes('images.unsplash.com')
+        !(c.avatar || '').includes('images.unsplash.com')
       );
       await storageService.saveCharacters(cleaned);
       return cleaned;

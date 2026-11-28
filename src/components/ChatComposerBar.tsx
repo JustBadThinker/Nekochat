@@ -43,6 +43,7 @@ import type { DynamicCastMember, Persona } from '../types';
 import type { CastCandidateSuggestion } from '../services/dynamicCastService';
 import type { ThemePalette } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
+import { useTranslation } from '../i18n/LanguageContext';
 import { getCardSurfaceStyle, getM3TonalContainer, getSurfaceBg, UiSkinTokens } from '../theme/skins';
 import { GLASS } from '../theme/glassTheme';
 import { runComposerAnimation, runToggleAnimation } from '../theme/animations';
@@ -97,6 +98,7 @@ export const ChatComposerBar = React.memo(
     ref
   ) {
     const { palette, skin } = useTheme();
+    const { t } = useTranslation();
     const resolvedComposer = skin.composerStyle;
     const isIosGlass = resolvedComposer ? resolvedComposer === 'ios_glass' : skin.id === 'ios';
     const isM3 = resolvedComposer ? resolvedComposer === 'material_pill' : skin.id === 'material';
@@ -901,7 +903,7 @@ export const ChatComposerBar = React.memo(
                       }}
                     >
                       <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '800' }}>
-                        {persona.name.charAt(0).toUpperCase()}
+                        {(persona?.name || '?').charAt(0).toUpperCase()}
                       </Text>
                     </View>
                   )}
@@ -1089,7 +1091,7 @@ export const ChatComposerBar = React.memo(
                         }}
                       >
                         <Text style={{ color: palette.accent, fontSize: 10.5, fontWeight: '800' }}>
-                          {persona.name.charAt(0).toUpperCase()}
+                          {(persona?.name || '?').charAt(0).toUpperCase()}
                         </Text>
                       </View>
                     )}
@@ -1181,9 +1183,9 @@ export const ChatComposerBar = React.memo(
             styles.unifiedComposerCard,
             {
               borderRadius: skin.inputRadius,
-              borderWidth: skin.id === 'material' ? 0 : Math.max(0.75, skin.cardBorderWidth),
+              borderWidth: isM3 ? 0 : Math.max(0.75, skin.cardBorderWidth),
               borderColor:
-                skin.id === 'janitor'
+                isJanitor
                   ? 'rgba(255, 255, 255, 0.1)'
                   : isIosGlass
                     ? 'rgba(255, 255, 255, 0.28)'
@@ -1271,11 +1273,20 @@ export const ChatComposerBar = React.memo(
                 styles.unifiedTextInput,
                 { height: '100%', maxHeight: undefined },
               ]}
-              placeholder='Type your roleplay action or dialogue (*actions in asterisks*, "dialogue")...'
+              placeholder={`${t('chat.typeMessage')} (*actions*, "dialogue")`}
               placeholderTextColor="rgba(255, 255, 255, 0.4)"
               value={inputText}
               numberOfLines={Platform.OS === 'web' && !isInputExpanded ? 1 : undefined}
               onChangeText={setInputText}
+              onKeyPress={e => {
+                if (Platform.OS !== 'web') return;
+                const key = (e.nativeEvent as { key?: string; shiftKey?: boolean }).key;
+                const shift = (e.nativeEvent as { shiftKey?: boolean }).shiftKey;
+                if (key === 'Enter' && !shift) {
+                  (e as { preventDefault?: () => void }).preventDefault?.();
+                  handlePressSend();
+                }
+              }}
               onContentSizeChange={e => {
                 if (Platform.OS === 'web') return;
                 if (!inputText) {
@@ -1389,7 +1400,7 @@ export const ChatComposerBar = React.memo(
                     }}
                   >
                     <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '800' }}>
-                      {persona.name.charAt(0).toUpperCase()}
+                      {(persona?.name || '?').charAt(0).toUpperCase()}
                     </Text>
                   </View>
                 )}
@@ -1471,8 +1482,9 @@ export const ChatComposerBar = React.memo(
   })
 );
 
-const createStyles = (palette: ThemePalette, skin: UiSkinTokens) =>
-  StyleSheet.create({
+const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
+  const isMaterialComposer = skin.composerStyle ? skin.composerStyle === 'material_pill' : skin.id === 'material';
+  return StyleSheet.create({
     composerWrapper: {
       borderTopWidth: 1,
       borderTopColor: 'rgba(255, 255, 255, 0.04)',
@@ -1504,12 +1516,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) =>
       gap: 10,
       paddingHorizontal: 11,
       paddingVertical: 10,
-      borderRadius: skin.id === 'material' ? 18 : 14,
+      borderRadius: isMaterialComposer ? 18 : 14,
       backgroundColor:
-        skin.id === 'material'
+        isMaterialComposer
           ? getM3TonalContainer(palette, 'container')
           : 'rgba(255, 255, 255, 0.045)',
-      borderWidth: skin.id === 'material' ? 0 : 1,
+      borderWidth: isMaterialComposer ? 0 : 1,
       borderColor: 'rgba(255, 255, 255, 0.08)',
     },
     actionGridIconBox: {
@@ -1748,3 +1760,4 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) =>
       elevation: 6,
     },
   });
+};

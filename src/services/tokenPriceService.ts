@@ -4,7 +4,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
+import type {
   TokenPriceConfig,
   ConversationTokenStats,
   ContextBreakdownItem,
@@ -262,15 +262,23 @@ export class TokenPriceService {
    */
   public matchPresetByModel(modelName?: string, providerType?: string): TokenPriceConfig {
     const raw = `${modelName || ''} ${providerType || ''}`.toLowerCase();
-    if (raw.includes('flash')) return TOKEN_PRICE_PRESETS[0]; // gemini-2.5-flash
-    if (raw.includes('gemini-2') || raw.includes('gemini-1.5-pro') || raw.includes('gemini-pro')) return TOKEN_PRICE_PRESETS[1];
-    if (raw.includes('mini') || raw.includes('4o-mini')) return TOKEN_PRICE_PRESETS[2];
-    if (raw.includes('gpt-4') || raw.includes('openai')) return TOKEN_PRICE_PRESETS[3];
-    if (raw.includes('sonnet')) return TOKEN_PRICE_PRESETS[4];
-    if (raw.includes('haiku')) return TOKEN_PRICE_PRESETS[5];
-    if (raw.includes('deepseek')) return TOKEN_PRICE_PRESETS[6];
-    if (raw.includes('llama')) return TOKEN_PRICE_PRESETS[7];
-    if (raw.includes('simulation') || raw.includes('sim')) return TOKEN_PRICE_PRESETS[8];
+    if (raw.includes('flash')) return this.getPresetById('gemini-2.5-flash') || this.activeConfig;
+    if (raw.includes('gemini-2') || raw.includes('gemini-1.5-pro') || raw.includes('gemini-pro')) {
+      return this.getPresetById('gemini-2.5-pro') || this.activeConfig;
+    }
+    if (raw.includes('mini') || raw.includes('4o-mini')) {
+      return this.getPresetById('gpt-4o-mini') || this.activeConfig;
+    }
+    if (raw.includes('gpt-4') || raw.includes('openai')) {
+      return this.getPresetById('gpt-4o') || this.activeConfig;
+    }
+    if (raw.includes('sonnet')) return this.getPresetById('claude-3-5-sonnet') || this.activeConfig;
+    if (raw.includes('haiku')) return this.getPresetById('claude-3-5-haiku') || this.activeConfig;
+    if (raw.includes('deepseek')) return this.getPresetById('deepseek-v3') || this.activeConfig;
+    if (raw.includes('llama')) return this.getPresetById('llama-3.3-70b') || this.activeConfig;
+    if (raw.includes('simulation') || raw.includes('free-sim') || /\bsim\b/.test(raw)) {
+      return this.getPresetById('free-sim') || this.activeConfig;
+    }
     return this.activeConfig;
   }
 
@@ -395,7 +403,7 @@ export class TokenPriceService {
     let assistantMsgTokens = 0;
 
     for (const msg of conversation.messages) {
-      const isUser = msg.sender === 'user' || msg.senderRole === 'user';
+      const isUser = msg.role === 'user' || msg.sender === 'user' || msg.senderRole === 'user';
       const tok = msg.tokenCount || tokenOptimizerService.estimateTokens(msg.content);
       if (isUser) {
         userMsgTokens += tok;

@@ -34,6 +34,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GLASS } from '../theme/glassTheme';
+import { boostColorOpacity, parseCssColorAlpha } from '../theme/colors';
 import { getM3TonalContainer } from '../theme/skins';
 import { useTheme } from '../theme/ThemeContext';
 import {
@@ -289,6 +290,10 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
   const isAnimatingOutRef = useRef(false);
 
   useEffect(() => {
+    if (!visible && !internalVisible) {
+      setKeyboardHeight(0);
+      return;
+    }
     const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const subShow = Keyboard.addListener(showEvt, e => {
@@ -301,7 +306,7 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
       subShow.remove();
       subHide.remove();
     };
-  }, []);
+  }, [visible, internalVisible]);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -358,6 +363,27 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
   }, [visible, internalVisible, translateY, backdropOpacity, skin.animation, resetGestureState]);
 
   const isFloatingIosSheet = skin.id === 'ios' && !fullScreen;
+  const rawSheetBg =
+    skin.id === 'ios'
+      ? skin.packId && skin.surfaceBg
+        ? skin.surfaceBg
+        : Platform.OS === 'android'
+          ? 'rgba(20, 22, 32, 0.78)'
+          : 'rgba(20, 22, 32, 0.56)'
+      : skin.surfaceBg
+        ? skin.surfaceBg
+        : skin.id === 'material'
+          ? getM3TonalContainer(palette, 'low')
+          : skin.surfaceMode === 'tonal'
+            ? palette.bgSurfaceSubtle
+            : palette.bgSurface;
+  const flattenedSheetStyle = sheetStyle ? StyleSheet.flatten(sheetStyle) : undefined;
+  const effectiveBgCandidate =
+    typeof flattenedSheetStyle?.backgroundColor === 'string'
+      ? flattenedSheetStyle.backgroundColor
+      : rawSheetBg;
+  const isTranslucentSheet = parseCssColorAlpha(effectiveBgCandidate) < 0.95;
+  const shouldFrostBlur = skin.id === 'ios' || isTranslucentSheet;
   const safeBottomPad =
     keyboardHeight > 0
       ? 14
@@ -403,18 +429,7 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
                 {
                   borderTopLeftRadius: skin.sheetRadius,
                   borderTopRightRadius: skin.sheetRadius,
-                  backgroundColor:
-                    skin.id === 'ios'
-                      ? Platform.OS === 'android'
-                        ? 'rgba(20, 22, 32, 0.78)'
-                        : 'rgba(20, 22, 32, 0.56)'
-                      : skin.id === 'material'
-                        ? getM3TonalContainer(palette, 'low')
-                        : skin.surfaceBg
-                          ? skin.surfaceBg
-                          : skin.surfaceMode === 'tonal'
-                            ? palette.bgSurfaceSubtle
-                            : palette.bgSurface,
+                  backgroundColor: rawSheetBg,
                   borderWidth: skin.id === 'material' ? 0 : 1,
                   borderColor:
                     skin.id === 'janitor'
@@ -424,7 +439,7 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
                         : 'rgba(255, 255, 255, 0.12)',
                   ...(skin.id === 'ios'
                     ? {
-                        borderTopColor: 'rgba(255, 255, 255, 0.56)',
+                        borderTopColor: `rgba(255, 255, 255, ${skin.surfaceOverrides?.specularRimOpacity ?? 0.56})`,
                         borderBottomColor: 'rgba(0, 0, 0, 0.48)',
                         shadowColor: '#000',
                         shadowOffset: { width: 0, height: 14 },
@@ -434,15 +449,18 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
                         ...(!fullScreen
                           ? {
                               marginHorizontal: 8,
-                              borderRadius: 32,
-                              borderTopLeftRadius: 32,
-                              borderTopRightRadius: 32,
+                              borderRadius: skin.packId ? skin.sheetRadius : 32,
+                              borderTopLeftRadius: skin.packId ? skin.sheetRadius : 32,
+                              borderTopRightRadius: skin.packId ? skin.sheetRadius : 32,
                             }
                           : null),
-                        ...(Platform.OS === 'web'
-                          ? ({ backdropFilter: 'blur(30px) saturate(185%)' } as any)
-                          : null),
                       }
+                    : null),
+                  ...(shouldFrostBlur && Platform.OS === 'web'
+                    ? ({
+                        backdropFilter: 'blur(30px) saturate(185%)',
+                        WebkitBackdropFilter: 'blur(30px) saturate(185%)',
+                      } as any)
                     : null),
                   marginBottom: isFloatingIosSheet
                     ? keyboardHeight > 0
@@ -457,15 +475,28 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
                   height: Math.max(280, windowHeight - keyboardHeight - insets.top - 8),
                 },
                 sheetStyle,
+                Platform.OS === 'android' && isTranslucentSheet
+                  ? { backgroundColor: boostColorOpacity(effectiveBgCandidate, 0.92) }
+                  : null,
                 { paddingBottom: safeBottomPad },
                 { transform: [{ translateY }] },
               ]}
             >
-              {skin.id === 'ios' && Platform.OS === 'ios' && (
+              {shouldFrostBlur && Platform.OS === 'ios' && (
                 <BlurView
                   intensity={55}
                   tint="dark"
-                  style={[StyleSheet.absoluteFill, { borderRadius: fullScreen ? 0 : 32 }]}
+                  style={[
+                    StyleSheet.absoluteFill,
+                    {
+                      borderRadius:
+                        isFloatingIosSheet && !skin.packId
+                          ? 32
+                          : fullScreen
+                            ? 0
+                            : skin.sheetRadius,
+                    },
+                  ]}
                 />
               )}
               {skin.id !== 'material' && (

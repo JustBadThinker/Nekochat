@@ -45,7 +45,7 @@ const STOP_WORDS = new Set([
   'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october',
   'november', 'december', 'husband', 'wife', 'baby', 'dear', 'honey', 'love',
   'highschool', 'library', 'room', 'house', 'home', 'work', 'school', 'ooc',
-  'user', 'char', 'assistant', 'system', 'penelope', 'please', 'thanks', 'thank',
+  'user', 'char', 'assistant', 'system', 'please', 'thanks', 'thank',
   'hello', 'hi', 'hey', 'well', 'yeah', 'yes', 'no', 'okay', 'ok', 'sorry',
   'whoa', 'whoaa', 'wow', 'oh', 'ah', 'uh', 'uhh', 'umm', 'ummm', 'uhmm', 'hmm', 'ekhm', 'eh',
   'btw', 'really', 'same', 'nah', 'bruh', 'bro', 'sis', 'wait', 'actually', 'literally',
@@ -55,7 +55,7 @@ const STOP_WORDS = new Set([
 ]);
 
 function normalizeName(raw: string): string {
-  return raw.trim().replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9'-]+$/g, '');
+  return raw.trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}'-]+$/gu, '');
 }
 
 function isLikelyNameToken(token: string, excludedLower: Set<string>): boolean {
@@ -63,7 +63,7 @@ function isLikelyNameToken(token: string, excludedLower: Set<string>): boolean {
   if (clean.length < 2 || clean.length > 24) return false;
   const lower = clean.toLowerCase();
   if (STOP_WORDS.has(lower) || excludedLower.has(lower)) return false;
-  return /^[a-zA-Z][a-zA-Z'-]+$/.test(clean);
+  return /^\p{L}[\p{L}'-]+$/u.test(clean);
 }
 
 /**
@@ -79,13 +79,20 @@ export function detectCastCandidates(params: {
   const text = String(params.message || '').trim();
   if (!text) return [];
 
-  const excluded = new Set<string>([
-    params.primaryCharName.toLowerCase(),
-    params.userName.toLowerCase(),
-  ]);
+  const excluded = new Set<string>();
+  const addExcluded = (raw: string) => {
+    const trimmed = String(raw || '').trim().toLowerCase();
+    if (!trimmed) return;
+    excluded.add(trimmed);
+    for (const part of trimmed.split(/\s+/)) {
+      if (part.length >= 2) excluded.add(part);
+    }
+  };
+  addExcluded(params.primaryCharName);
+  addExcluded(params.userName);
   for (const m of params.existingCast) {
-    excluded.add(m.name.toLowerCase());
-    for (const a of m.aliases || []) excluded.add(a.toLowerCase());
+    addExcluded(m.name);
+    for (const a of m.aliases || []) addExcluded(a);
   }
 
   const found = new Map<string, CastCandidateSuggestion>();
@@ -103,10 +110,10 @@ export function detectCastCandidates(params: {
 
   // 1. Direct interaction (require capitalized name or explicit greeting + capitalized/explicit name)
   const vocativePatterns = [
-    /(?:^|[.!?\n]\s*)(?:hey|hi|hello)\s+([A-Z][a-zA-Z'-]{1,20})\b/g,
-    /(?:^|[.!?\n]\s*)([A-Z][a-zA-Z'-]{1,20})\s*,/g,
-    /,\s*([A-Z][a-zA-Z'-]{1,20})\s*[?!.]+$/g,
-    /\b(?:isn't it|right|aren't you|will you|can you)\s+([a-zA-Z'-]{2,20})\s*[?!.]/gi,
+    /(?:^|[.!?\n]\s*)(?:hey|hi|hello)\s+([\p{Lu}\p{Lt}][\p{L}'-]{1,20})(?=$|[^\p{L}\p{N}_'-])/gu,
+    /(?:^|[.!?\n]\s*)([\p{Lu}\p{Lt}][\p{L}'-]{1,20})\s*,/gu,
+    /,\s*([\p{Lu}\p{Lt}][\p{L}'-]{1,20})\s*[?!.]+$/gu,
+    /\b(?:isn't it|right|aren't you|will you|can you)\s+([\p{L}'-]{2,20})\s*[?!.]/giu,
   ];
   for (const rx of vocativePatterns) {
     let m: RegExpExecArray | null;
@@ -122,7 +129,7 @@ export function detectCastCandidates(params: {
 
   // 2. Character introduction ("meet Clara", "this is Clara", "with Clara", "chatting with Clara")
   const introPatterns = [
-    /\b(?:this is|meet|introduce you to|hang out with|hanging out with|chatting with|talking with|met)\s+([a-zA-Z'-]{2,20})\b/gi,
+    /\b(?:this is|meet|introduce you to|hang out with|hanging out with|chatting with|talking with|met)\s+([\p{L}'-]{2,20})(?=$|[^\p{L}\p{N}_'-])/giu,
   ];
   for (const rx of introPatterns) {
     let m: RegExpExecArray | null;
@@ -137,7 +144,7 @@ export function detectCastCandidates(params: {
   }
 
   // 3. Capitalized mid-sentence mentions ("told Clara", "saw Clara")
-  const capMatches = text.matchAll(/(?:^|\s)([A-Z][a-z]{1,20})\b/g);
+  const capMatches = text.matchAll(/(?:^|\s)([\p{Lu}\p{Lt}][\p{L}'-]{1,20})(?=$|[^\p{L}\p{N}_'-])/gu);
   for (const m of capMatches) {
     addCandidate(m[1], {
       name: m[1],
@@ -298,6 +305,7 @@ export function createProvisionalCastMember(params: {
   conversationId: string;
   characterId: string;
   name: string;
+  aliases?: string[];
   presence?: CastPresenceStatus;
   aiControlled?: boolean;
   characteristics?: string;
@@ -331,7 +339,7 @@ export function createProvisionalCastMember(params: {
     conversationId: params.conversationId,
     characterId: params.characterId,
     name: params.name.trim(),
-    aliases: [],
+    aliases: (params.aliases || []).map(a => a.trim()).filter(Boolean),
     isPrimary: false,
     presence: params.presence ?? 'present',
     aiControlled: params.aiControlled ?? true,
@@ -470,8 +478,10 @@ export function buildDynamicCastPromptSection(params: {
         !m.isPrimary && m.unknownFields.length > 0
           ? ` | Unknown: ${m.unknownFields.join(', ')} (do not invent)`
           : '';
+      const aliasNote =
+        !m.isPrimary && m.aliases && m.aliases.length > 0 ? ` (aka ${m.aliases.join(', ')})` : '';
       lines.push(
-        `- ${m.name}${m.isPrimary ? ' (Primary)' : ''}: ${
+        `- ${m.name}${aliasNote}${m.isPrimary ? ' (Primary)' : ''}: ${
           confirmed || (m.isPrimary ? 'Use primary character card above' : 'Provisional stub — wait for user details, do not invent backstory')
         }${unknownNote}`
       );
@@ -527,8 +537,14 @@ export function buildDynamicCastPromptSection(params: {
     lines.push(...kbLines);
   }
 
-  // Respect strict token budget
+  // Respect strict token budget at line boundaries
   const joined = lines.join('\n');
   const maxChars = maxTokens * 4;
-  return joined.length > maxChars ? `${joined.slice(0, maxChars - 16)}\n[...cast trimmed]` : joined;
+  if (joined.length <= maxChars) return joined;
+  const suffix = '\n[...cast trimmed]';
+  const limit = Math.max(0, maxChars - suffix.length);
+  const sliced = joined.slice(0, limit);
+  const lastNewline = sliced.lastIndexOf('\n');
+  const cleanCut = lastNewline > 0 ? sliced.slice(0, lastNewline) : sliced;
+  return `${cleanCut}${suffix}`;
 }

@@ -7,14 +7,18 @@ import {
   Animated,
   Easing,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Lock, Delete } from 'lucide-react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { getScreenBg } from '../theme/skins';
 import { runEnterAnimation } from '../theme/animations';
 import {
+  clearPasscodeLockoutState,
   computeLockoutMs,
+  loadPasscodeLockoutState,
   PASSCODE_MAX_ATTEMPTS,
+  savePasscodeLockoutState,
   verifyPasscode,
 } from '../services/passcodeService';
 import { NekoLogoSvg } from './NekoLogoSvg';
@@ -34,9 +38,23 @@ export const PasscodeGate: React.FC<PasscodeGateProps> = ({ expectedPin, onUnloc
 
   const enterAnim = useRef(new Animated.Value(0)).current;
   const shakeAnim = useRef(new Animated.Value(0)).current;
+  const pinResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     runEnterAnimation(enterAnim, skin.animation);
+    let mounted = true;
+    loadPasscodeLockoutState(AsyncStorage).then(state => {
+      if (!mounted) return;
+      if (state.failedAttempts > 0) setFailedAttempts(state.failedAttempts);
+      if (state.lockoutUntilMs > Date.now()) {
+        setLockoutUntilMs(state.lockoutUntilMs);
+        setRemainingSec(Math.ceil((state.lockoutUntilMs - Date.now()) / 1000));
+      }
+    });
+    return () => {
+      mounted = false;
+      if (pinResetTimerRef.current) clearTimeout(pinResetTimerRef.current);
+    };
   }, [enterAnim, skin.animation]);
 
   useEffect(() => {
@@ -78,6 +96,7 @@ export const PasscodeGate: React.FC<PasscodeGateProps> = ({ expectedPin, onUnloc
         setFailedAttempts(0);
         setLockoutUntilMs(0);
         setRemainingSec(0);
+        clearPasscodeLockoutState(AsyncStorage).catch(() => {});
         Animated.timing(enterAnim, {
           toValue: 0,
           duration: 220,
@@ -89,8 +108,9 @@ export const PasscodeGate: React.FC<PasscodeGateProps> = ({ expectedPin, onUnloc
         setFailedAttempts(nextAttempts);
         triggerShake();
         const lockMs = computeLockoutMs(nextAttempts);
+        const until = lockMs > 0 ? Date.now() + lockMs : 0;
+        savePasscodeLockoutState({ failedAttempts: nextAttempts, lockoutUntilMs: until }, AsyncStorage).catch(() => {});
         if (lockMs > 0) {
-          const until = Date.now() + lockMs;
           const sec = Math.ceil(lockMs / 1000);
           setLockoutUntilMs(until);
           setRemainingSec(sec);
@@ -103,7 +123,8 @@ export const PasscodeGate: React.FC<PasscodeGateProps> = ({ expectedPin, onUnloc
               : 'Incorrect passcode'
           );
         }
-        setTimeout(() => setPin(''), 240);
+        if (pinResetTimerRef.current) clearTimeout(pinResetTimerRef.current);
+        pinResetTimerRef.current = setTimeout(() => setPin(''), 240);
       }
     }
   };

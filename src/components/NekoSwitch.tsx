@@ -31,7 +31,7 @@ export const NekoSwitch: React.FC<NekoSwitchProps> = ({
   const trackH = isM3 ? 32 : isIos ? 30 : isNekoBento ? 30 : 26;
   const thumbW = isIos ? 34 : isNekoBento ? 21 : 18;
   const thumbH = isIos ? 24 : isNekoBento ? 21 : 18;
-  const travel = 20;
+  const travel = isIos ? 18 : 20;
 
   const translateX = anim.interpolate({
     inputRange: [0, 1],

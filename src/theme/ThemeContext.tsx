@@ -52,16 +52,13 @@ export const ThemeProvider: React.FC<{
     applyThemePalette(resolvedPalette.id, resolvedPalette);
   }, [resolvedPalette]);
 
-  const value = useMemo<ThemeContextValue>(() => {
-    const palette = applyThemePalette(resolvedPalette.id, resolvedPalette);
-    return {
-      themeId: resolvedPalette.id,
-      palette,
-      skinId: resolvedSkin.id,
-      skin: resolvedSkin,
-      activePack: activeThemePack || null,
-    };
-  }, [resolvedPalette, resolvedSkin, activeThemePack]);
+  const value = useMemo<ThemeContextValue>(() => ({
+    themeId: resolvedPalette.id,
+    palette: resolvedPalette,
+    skinId: resolvedSkin.id,
+    skin: resolvedSkin,
+    activePack: activeThemePack || null,
+  }), [resolvedPalette, resolvedSkin, activeThemePack]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };

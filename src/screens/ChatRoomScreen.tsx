@@ -157,6 +157,7 @@ interface ChatRoomScreenProps {
 }
 
 interface MemoizedMessageRowProps {
+  idx: number;
   msg: ChatMessage;
   isSelected: boolean;
   isEditing: boolean;
@@ -172,7 +173,11 @@ interface MemoizedMessageRowProps {
   chatFontFamily: string;
   enableWallpaper: boolean;
   accentColor: string;
+  skinId: string;
+  syntaxColors: { dialogue: string; narration: string; thoughts: string; bold: string; code: string };
+  activeConversationId: string;
   isOpeningGreeting: boolean;
+  greetingIndex: number;
   greetingsCount: number;
   render: () => React.ReactNode;
 }
@@ -182,6 +187,7 @@ const MemoizedMessageRow = React.memo(
     return <>{render()}</>;
   },
   (prev, next) =>
+    prev.idx === next.idx &&
     prev.msg === next.msg &&
     prev.isSelected === next.isSelected &&
     prev.isEditing === next.isEditing &&
@@ -197,7 +203,11 @@ const MemoizedMessageRow = React.memo(
     prev.chatFontFamily === next.chatFontFamily &&
     prev.enableWallpaper === next.enableWallpaper &&
     prev.accentColor === next.accentColor &&
+    prev.skinId === next.skinId &&
+    prev.syntaxColors === next.syntaxColors &&
+    prev.activeConversationId === next.activeConversationId &&
     prev.isOpeningGreeting === next.isOpeningGreeting &&
+    prev.greetingIndex === next.greetingIndex &&
     prev.greetingsCount === next.greetingsCount
 );
 
@@ -303,6 +313,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const [helpLorebookVisible, setHelpLorebookVisible] = useState(false);
   const [responseLength, setResponseLength] = useState<'standard' | 'shorter'>('standard');
   const [tokenOptimizerLevel, setTokenOptimizerLevel] = useState<TokenOptimizerLevel>('off');
+  const [chatCurrency, setChatCurrency] = useState<'IDR' | 'USD'>('IDR');
   const [prefillEnabled, setPrefillEnabled] = useState(false);
   const [prefillText, setPrefillText] = useState('');
   const [forbiddenWords, setForbiddenWords] = useState<string[]>([]);
@@ -320,7 +331,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const [chatFontFamily, setChatFontFamily] = useState<'default' | 'serif' | 'monospace' | 'light'>('default');
   const [expandedInspectorIds, setExpandedInspectorIds] = useState<Record<string, boolean>>({});
   const inspectorScrollRefs = useRef<Record<string, React.ComponentRef<typeof ScrollView> | null>>({});
-  const [expandedColorPicker, setExpandedColorPicker] = useState<'dialogue' | 'narration' | 'bold' | 'code' | null>(null);
+  const [expandedColorPicker, setExpandedColorPicker] = useState<'dialogue' | 'narration' | 'thoughts' | 'bold' | 'code' | null>(null);
   const [activeImageProvider, setActiveImageProvider] = useState<string>('');
   const [fetchedChatModels, setFetchedChatModels] = useState<{ id: string; name: string }[]>([]);
   const [loadingChatModels, setLoadingChatModels] = useState(false);
@@ -344,6 +355,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const [editingCastId, setEditingCastId] = useState<string | null>(null);
   const [castDraftName, setCastDraftName] = useState('');
   const [castDraftCharacteristics, setCastDraftCharacteristics] = useState('');
+  const [castDraftSingleTurnOnly, setCastDraftSingleTurnOnly] = useState(true);
   const [castLocationDraft, setCastLocationDraft] = useState('');
   const [castTimeDraft, setCastTimeDraft] = useState('');
 
@@ -361,6 +373,14 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const prevMsgCountRef = useRef(0);
   const initialScrollSettledRef = useRef(false);
   const chatListOpacity = useRef(new Animated.Value(0)).current;
+  const activeSessionEpochRef = useRef<number>(0);
+  const activeStreamTokenRef = useRef<number>(0);
+  const messagesRef = useRef<ChatMessage[]>(messages);
+  messagesRef.current = messages;
+  const castMembersRef = useRef<DynamicCastMember[]>(castMembers);
+  castMembersRef.current = castMembers;
+  const characterRef = useRef<Character>(character);
+  characterRef.current = character;
 
   const [customChatNameOverride, setCustomChatNameOverride] = useState<string>(character.customChatName || '');
   const [editingCharName, setEditingCharName] = useState(false);
@@ -389,7 +409,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       customChatName: trimmed || undefined,
     };
     onUpdateCharacter?.(updatedChar);
-    await storageService.upsertCharacter(updatedChar).catch(() => {});
+    await storageService.upsertCharacter(updatedChar).catch(() => { });
 
     if (!isWorldOrRpgCard(character)) {
       const resolvedDisplayName = trimmed || autoChatCharName;
@@ -401,7 +421,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           updatedAt: Date.now(),
         };
         setCastMembers(prev => prev.map(m => (m.id === updatedPrimary.id ? updatedPrimary : m)));
-        await storageService.saveCastMember(updatedPrimary).catch(() => {});
+        await storageService.saveCastMember(updatedPrimary).catch(() => { });
       }
     }
   };
@@ -413,7 +433,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
   const currentScenario = (character.scenarios || []).find(s => s.id === activeScenarioId);
 
-  // Load persistent reading view mode (Novel vs Bubble) & Fidget stats
+  // Load persistent global reading view mode & Fidget stats
   useEffect(() => {
     AsyncStorage.getItem('@nekochat:chat_style').then(saved => {
       if (saved === 'novel' || saved === 'bubble') {
@@ -458,33 +478,6 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         } catch { }
       }
     });
-    AsyncStorage.getItem(`@nekochat:chat_settings_${character.id}`).then(raw => {
-      if (raw) {
-        try {
-          const s = JSON.parse(raw);
-          if (s.responseLength === 'standard' || s.responseLength === 'shorter') setResponseLength(s.responseLength);
-          if (
-            s.tokenOptimizer === 'off' ||
-            s.tokenOptimizer === 'easy' ||
-            s.tokenOptimizer === 'medium' ||
-            s.tokenOptimizer === 'aggressive'
-          ) {
-            setTokenOptimizerLevel(s.tokenOptimizer);
-          }
-          if (typeof s.temperature === 'number') setChatTemperature(s.temperature);
-          if (typeof s.maxTokens === 'number') setChatMaxTokens(s.maxTokens);
-          if (typeof s.prefillEnabled === 'boolean') setPrefillEnabled(s.prefillEnabled);
-          if (typeof s.prefillText === 'string') setPrefillText(s.prefillText);
-          if (Array.isArray(s.forbiddenWords)) setForbiddenWords(s.forbiddenWords);
-          if (Array.isArray(s.attachedLorebookIds)) setAttachedLorebookIds(s.attachedLorebookIds);
-          if (typeof s.memoryReplacesOld === 'boolean') setMemoryReplacesOld(s.memoryReplacesOld);
-          if (typeof s.autoMemoryEnabled === 'boolean') setAutoMemoryEnabled(s.autoMemoryEnabled);
-          if (typeof s.autoMemoryInterval === 'number' && s.autoMemoryInterval >= 4) {
-            setAutoMemoryInterval(s.autoMemoryInterval);
-          }
-        } catch { }
-      }
-    });
     AsyncStorage.getItem('@nekochat:fidget_stats').then(raw => {
       if (raw) {
         try {
@@ -495,6 +488,53 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       }
     });
   }, []);
+
+  // Load per-character settings whenever character.id changes (resetting defaults first)
+  useEffect(() => {
+    let cancelled = false;
+    setResponseLength('standard');
+    setTokenOptimizerLevel('off');
+    setChatTemperature(0.7);
+    setChatMaxTokens(512);
+    setPrefillEnabled(false);
+    setPrefillText('');
+    setForbiddenWords([]);
+    setAttachedLorebookIds(characterRef.current.lorebookIds || []);
+    setMemoryReplacesOld(false);
+    setAutoMemoryEnabled(false);
+    setAutoMemoryInterval(6);
+    setCustomChatNameOverride(characterRef.current.customChatName || '');
+
+    AsyncStorage.getItem(`@nekochat:chat_settings_${character.id}`).then(raw => {
+      if (cancelled || !raw) return;
+      try {
+        const s = JSON.parse(raw);
+        if (s.responseLength === 'standard' || s.responseLength === 'shorter') setResponseLength(s.responseLength);
+        if (
+          s.tokenOptimizer === 'off' ||
+          s.tokenOptimizer === 'easy' ||
+          s.tokenOptimizer === 'medium' ||
+          s.tokenOptimizer === 'aggressive'
+        ) {
+          setTokenOptimizerLevel(s.tokenOptimizer);
+        }
+        if (typeof s.temperature === 'number') setChatTemperature(s.temperature);
+        if (typeof s.maxTokens === 'number') setChatMaxTokens(s.maxTokens);
+        if (typeof s.prefillEnabled === 'boolean') setPrefillEnabled(s.prefillEnabled);
+        if (typeof s.prefillText === 'string') setPrefillText(s.prefillText);
+        if (Array.isArray(s.forbiddenWords)) setForbiddenWords(s.forbiddenWords);
+        if (Array.isArray(s.attachedLorebookIds)) setAttachedLorebookIds(s.attachedLorebookIds);
+        if (typeof s.memoryReplacesOld === 'boolean') setMemoryReplacesOld(s.memoryReplacesOld);
+        if (typeof s.autoMemoryEnabled === 'boolean') setAutoMemoryEnabled(s.autoMemoryEnabled);
+        if (typeof s.autoMemoryInterval === 'number' && s.autoMemoryInterval >= 4) {
+          setAutoMemoryInterval(s.autoMemoryInterval);
+        }
+      } catch { }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [character.id]);
 
   useEffect(() => {
     const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -621,6 +661,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       if (savedColors) {
         setSyntaxColors(prev => ({ ...prev, ...JSON.parse(savedColors) }));
       }
+      const savedSettings = await storageService.getSettings().catch(() => null);
+      if (savedSettings?.currency) {
+        setChatCurrency(savedSettings.currency);
+      }
     } catch { }
   };
 
@@ -689,6 +733,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       return;
     }
 
+    const mySessionEpoch = activeSessionEpochRef.current;
+    const targetConvId = activeConversationId;
     setIsSummarizingMemory(true);
     if (!silent) {
       setMemoryNoticeText(
@@ -700,6 +746,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
     try {
       const activeConfig = await resolveActiveConfig();
+      if (mySessionEpoch !== activeSessionEpochRef.current) return;
       const existingCount = (chatMemory.match(/\[Checkpoint\s*#?(\d+)/gi) || []).length;
       const nextNum = existingCount + 1;
 
@@ -716,6 +763,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           checkpointNumber: nextNum,
         }
       );
+      if (mySessionEpoch !== activeSessionEpochRef.current) return;
 
       autoMemoryBackoffUntilRef.current = 0;
       const cleanExisting = chatMemory.replace(/<memory>\s*<\/memory>/gi, '').trim();
@@ -724,7 +772,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       const newLastIdx = targetMessages.length - 1;
       setLastCheckpointIndex(newLastIdx);
 
-      await persistSessionMemory(activeConversationId, updated, newLastIdx);
+      await persistSessionMemory(targetConvId, updated, newLastIdx);
 
       if (!silent) {
         setMemoryNoticeText(
@@ -734,14 +782,17 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         );
       }
     } catch (err: any) {
+      if (mySessionEpoch !== activeSessionEpochRef.current) return;
       autoMemoryBackoffUntilRef.current = Date.now() + 2 * 60 * 1000;
       if (!silent) {
         setMemoryNoticeText(`⚠️ Summary failed (${err?.message || 'Error'}) — memory & turn count kept unchanged.`);
       }
     } finally {
-      setIsSummarizingMemory(false);
-      if (!silent) {
-        setTimeout(() => setMemoryNoticeText(''), 5000);
+      if (mySessionEpoch === activeSessionEpochRef.current) {
+        setIsSummarizingMemory(false);
+        if (!silent) {
+          setTimeout(() => setMemoryNoticeText(''), 5000);
+        }
       }
     }
   };
@@ -755,11 +806,14 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const handleFullRescanMemory = async () => {
     if (isSummarizingMemory || messages.length === 0) return;
 
+    const mySessionEpoch = activeSessionEpochRef.current;
+    const targetConvId = activeConversationId;
     setIsSummarizingMemory(true);
     setMemoryNoticeText(`Synthesizing full master arc (${messages.length} messages)...`);
 
     try {
       const activeConfig = await resolveActiveConfig();
+      if (mySessionEpoch !== activeSessionEpochRef.current) return;
       const masterCheckpoint = await aiProviderService.summarizeChatToCheckpoint(
         { ...character, name: chatCharName, customChatName: customChatNameOverride.trim() || undefined },
         messages,
@@ -770,20 +824,24 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           checkpointNumber: 1,
         }
       );
+      if (mySessionEpoch !== activeSessionEpochRef.current) return;
 
       autoMemoryBackoffUntilRef.current = 0;
       setChatMemory(masterCheckpoint);
       const newLastIdx = messages.length - 1;
       setLastCheckpointIndex(newLastIdx);
 
-      await persistSessionMemory(activeConversationId, masterCheckpoint, newLastIdx);
+      await persistSessionMemory(targetConvId, masterCheckpoint, newLastIdx);
 
       setMemoryNoticeText(`✓ Master Checkpoint synthesized from start to finish!`);
     } catch (err: any) {
+      if (mySessionEpoch !== activeSessionEpochRef.current) return;
       setMemoryNoticeText(`⚠️ Full summary failed: ${err?.message || 'Error'} — existing memory & turn count kept unchanged.`);
     } finally {
-      setIsSummarizingMemory(false);
-      setTimeout(() => setMemoryNoticeText(''), 5000);
+      if (mySessionEpoch === activeSessionEpochRef.current) {
+        setIsSummarizingMemory(false);
+        setTimeout(() => setMemoryNoticeText(''), 5000);
+      }
     }
   };
 
@@ -1002,9 +1060,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     setPromptPresets(next);
     await AsyncStorage.setItem('@nekochat:custom_prompt_presets', JSON.stringify(next));
     if (activePresetId === id) {
-      setActivePresetId(null);
-      setCustomPrompt('');
-      await AsyncStorage.removeItem('@nekochat:active_custom_prompt').catch(() => { });
+      await handleApplyCustomPrompt('', null);
     }
   };
 
@@ -1106,13 +1162,28 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     }
   };
 
+  const cancelActiveSessionWork = () => {
+    aiProviderService.abortGeneration();
+    activeStreamTokenRef.current += 1;
+    activeSessionEpochRef.current += 1;
+    setIsStreaming(false);
+    setIsContinuingWait(false);
+    setIsSummarizingMemory(false);
+    setLocalReveal(null);
+  };
+
   const loadChat = async () => {
+    cancelActiveSessionWork();
+    const myEpoch = activeSessionEpochRef.current;
+
     // 1. Load active Lorebooks
     const lbs = await storageService.getLorebooks();
+    if (myEpoch !== activeSessionEpochRef.current) return;
     setLorebooks(lbs);
 
     // 2. Load conversations for this character
     const convs = await storageService.getConversationsForCharacter(character.id);
+    if (myEpoch !== activeSessionEpochRef.current) return;
     setConversations(convs);
 
     if (convs.length > 0) {
@@ -1121,13 +1192,15 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         : convs[0];
       setActiveConversationId(activeConv.id);
       setActiveScenarioId(activeConv.scenarioId || null);
+      setActivePresetId(null);
       setCustomPrompt(activeConv.customPrompt || '');
       initialScrollSettledRef.current = false;
       isNearBottomRef.current = true;
       prevMsgCountRef.current = 0;
-      chatListOpacity.setValue(0);
+      const loadedMsgs = activeConv.messages || [];
+      chatListOpacity.setValue(loadedMsgs.length === 0 ? 1 : 0);
       setVisibleMessageCount(6);
-      setMessages(activeConv.messages || []);
+      setMessages(loadedMsgs);
     } else {
       // Create first conversation
       const newConv = await storageService.createConversation(
@@ -1137,21 +1210,25 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         character.scenarios?.[0]?.id,
         character.scenarios?.[0]?.title
       );
+      if (myEpoch !== activeSessionEpochRef.current) return;
       setConversations([newConv]);
       setActiveConversationId(newConv.id);
       setActiveScenarioId(newConv.scenarioId || null);
+      setActivePresetId(null);
       setCustomPrompt(newConv.customPrompt || '');
       initialScrollSettledRef.current = false;
       isNearBottomRef.current = true;
       prevMsgCountRef.current = 0;
-      chatListOpacity.setValue(0);
+      const loadedMsgs = newConv.messages || [];
+      chatListOpacity.setValue(loadedMsgs.length === 0 ? 1 : 0);
       setVisibleMessageCount(6);
-      setMessages(newConv.messages || []);
+      setMessages(loadedMsgs);
     }
   };
 
   // --- Session Switching ---
   const handleStartNewSession = async (scenario?: CharacterScenario) => {
+    cancelActiveSessionWork();
     setShowSessionModal(false);
     setShowScenarioModal(false);
     setShowHeaderMenu(false);
@@ -1162,31 +1239,53 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       scenario?.id,
       scenario?.title
     );
-    const updated = [newConv, ...conversations];
-    setConversations(updated);
+    setConversations(prev => [newConv, ...prev.filter(c => c.id !== newConv.id)]);
     setActiveConversationId(newConv.id);
     setActiveScenarioId(newConv.scenarioId || null);
+    setActivePresetId(null);
     setCustomPrompt(newConv.customPrompt || '');
     initialScrollSettledRef.current = false;
     isNearBottomRef.current = true;
     prevMsgCountRef.current = 0;
-    chatListOpacity.setValue(0);
+    const nextMsgs = newConv.messages || [];
+    chatListOpacity.setValue(nextMsgs.length === 0 ? 1 : 0);
     setVisibleMessageCount(6);
-    setMessages(newConv.messages || []);
+    setMessages(nextMsgs);
     setGreetingIndex(0);
   };
 
   const handleSwitchSession = (conv: Conversation) => {
+    cancelActiveSessionWork();
     setShowSessionModal(false);
     setActiveConversationId(conv.id);
     setActiveScenarioId(conv.scenarioId || null);
+    setActivePresetId(null);
     setCustomPrompt(conv.customPrompt || '');
     initialScrollSettledRef.current = false;
     isNearBottomRef.current = true;
     prevMsgCountRef.current = 0;
-    chatListOpacity.setValue(0);
+    const nextMsgs = conv.messages || [];
+    chatListOpacity.setValue(nextMsgs.length === 0 ? 1 : 0);
     setVisibleMessageCount(6);
-    setMessages(conv.messages || []);
+    setMessages(nextMsgs);
+  };
+
+  const ensureActiveConversationId = async (): Promise<string | null> => {
+    if (activeConversationId) return activeConversationId;
+    try {
+      const created = await storageService.createConversation(
+        character,
+        persona?.id || 'persona_default',
+        config?.id || 'prov_gemini',
+        activeScenarioId || character.scenarios?.[0]?.id,
+        character.scenarios?.[0]?.title
+      );
+      setActiveConversationId(created.id);
+      setConversations(prev => [created, ...prev.filter(c => c.id !== created.id)]);
+      return created.id;
+    } catch {
+      return null;
+    }
   };
 
   // --- Alternate Greetings Cycler ---
@@ -1200,14 +1299,15 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     };
     const updated = [updatedFirst];
     setMessages(updated);
-    if (activeConversationId) {
-      const conv = await storageService.getConversation(activeConversationId);
+    const targetConvId = await ensureActiveConversationId();
+    if (targetConvId) {
+      const conv = await storageService.getConversation(targetConvId);
       if (conv) {
         await storageService.updateConversation({ ...conv, messages: updated });
+        return;
       }
-    } else {
-      await storageService.saveMessages(character.id, updated);
     }
+    await storageService.saveMessages(character.id, updated, targetConvId || undefined);
   };
 
   const handleCycleGreeting = () => handleStepGreeting(1);
@@ -1227,6 +1327,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     setEditingCastId(null);
     setCastDraftName(prefillName || '');
     setCastDraftCharacteristics('');
+    setCastDraftSingleTurnOnly(true);
     setShowCastSheet(true);
   };
 
@@ -1247,20 +1348,29 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
     const existing = editingCastId ? current.find(m => m.id === editingCastId) : undefined;
     if (existing) {
-      let updated: DynamicCastMember = { ...existing, name: cleanName, facts: [], updatedAt: Date.now() };
+      const prevSummary = getConfirmedCharacteristicsSummary(existing).trim();
       const cleanDesc = castDraftCharacteristics.trim();
-      if (cleanDesc) {
-        const lastMsg = messages[messages.length - 1];
-        updated = appendCastFact(updated, {
-          field: 'fact',
-          value: cleanDesc,
-          sourceType: 'user',
-          confirmed: true,
-          sourceMessageId: lastMsg?.id,
-          turnIndex: messages.length > 0 ? messages.length - 1 : undefined,
-        });
-      } else {
-        updated.profileStatus = 'stub';
+      let updated: DynamicCastMember = {
+        ...existing,
+        name: cleanName,
+        singleTurnOnly: castDraftSingleTurnOnly,
+        updatedAt: Date.now(),
+      };
+      if (cleanDesc !== prevSummary) {
+        updated.facts = [];
+        if (cleanDesc) {
+          const lastMsg = messages[messages.length - 1];
+          updated = appendCastFact(updated, {
+            field: 'fact',
+            value: cleanDesc,
+            sourceType: 'user',
+            confirmed: true,
+            sourceMessageId: lastMsg?.id,
+            turnIndex: messages.length > 0 ? messages.length - 1 : undefined,
+          });
+        } else {
+          updated.profileStatus = 'stub';
+        }
       }
       await storageService.saveCastMember(updated);
       setCastMembers(current.map(m => (m.id === updated.id ? updated : m)));
@@ -1276,7 +1386,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         sourceMessageId: lastMsg?.id,
         turnIndex: messages.length > 0 ? messages.length - 1 : undefined,
       });
-      created.singleTurnOnly = true;
+      created.singleTurnOnly = castDraftSingleTurnOnly;
       await storageService.saveCastMember(created);
       setCastMembers([...current, created]);
       if (castCandidate && castCandidate.name.toLowerCase() === cleanName.toLowerCase()) {
@@ -1286,6 +1396,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     setEditingCastId(null);
     setCastDraftName('');
     setCastDraftCharacteristics('');
+    setCastDraftSingleTurnOnly(true);
   };
 
   const handleCycleCastPresence = async (member: DynamicCastMember) => {
@@ -1378,6 +1489,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     const promptText = lastTurn.role === 'user' ? lastTurn.content : '[Continue the opening scene in character.]';
     setMessages(trimmed);
     await persistMessagesList(trimmed);
+    await invalidateSessionMemoriesForTurn([lastMsg.id], lastIdx, 'regenerate');
     await triggerAiStream(trimmed, promptText, swipes);
   };
 
@@ -1453,8 +1565,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     setMessages(updated);
 
     try {
-      if (activeConversationId) {
-        await storageService.appendMessageToConversation(activeConversationId, userMsg);
+      const targetConvId = await ensureActiveConversationId();
+      if (targetConvId) {
+        await storageService.appendMessageToConversation(targetConvId, {
+          ...userMsg,
+          conversationId: targetConvId,
+        });
       } else {
         await storageService.appendMessage(character.id, userMsg);
       }
@@ -1477,16 +1593,17 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     await triggerAiStream(updated, text);
   };
 
-  const persistMessagesList = async (updatedList: ChatMessage[]) => {
+  const persistMessagesList = async (updatedList: ChatMessage[], explicitConvId?: string | null) => {
     try {
-      if (activeConversationId) {
-        const conv = await storageService.getConversation(activeConversationId);
+      const targetConvId = explicitConvId ?? (await ensureActiveConversationId());
+      if (targetConvId) {
+        const conv = await storageService.getConversation(targetConvId);
         if (conv) {
           await storageService.updateConversation({ ...conv, messages: updatedList });
+          return;
         }
-      } else {
-        await storageService.saveMessages(character.id, updatedList);
       }
+      await storageService.saveMessages(character.id, updatedList, targetConvId || undefined);
     } catch (err) {
       console.warn('[ChatRoomScreen] Failed to persist messages list:', err);
     }
@@ -1497,6 +1614,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     userMessage: string,
     existingSwipes?: string[]
   ) => {
+    const myStreamToken = ++activeStreamTokenRef.current;
+    const mySessionEpoch = activeSessionEpochRef.current;
+    const isStale = () =>
+      myStreamToken !== activeStreamTokenRef.current || mySessionEpoch !== activeSessionEpochRef.current;
+    const targetConvId = activeConversationId;
+
     setIsStreaming(true);
     let incomingAssistantText = '';
     let capturedBackendPrompt = '';
@@ -1504,7 +1627,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     const assistantPlaceholderId = `bot-${Date.now()}`;
     const assistantMsg: ChatMessage = {
       id: assistantPlaceholderId,
-      conversationId: activeConversationId || undefined,
+      conversationId: targetConvId || undefined,
       characterId: character.id,
       role: 'assistant',
       content: '...',
@@ -1515,13 +1638,15 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     setMessages(withPlaceholder);
 
     const activeConfig = await resolveActiveConfig();
+    if (isStale()) return;
     const extraContext = buildExtraContext();
     const freshLorebooks = await storageService.getLorebooks().catch(() => lorebooks);
+    if (isStale()) return;
     if (freshLorebooks.length !== lorebooks.length) setLorebooks(freshLorebooks);
     const effectiveChar: Character = {
       ...character,
       customChatName: customChatNameOverride.trim() || undefined,
-      lorebookIds: Array.from(new Set([...(character.lorebookIds || []), ...attachedLorebookIds])),
+      lorebookIds: attachedLorebookIds,
     };
 
     await aiProviderService.streamChat(
@@ -1532,6 +1657,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       activeConfig,
       {
         onPromptBuilt: builtPrompt => {
+          if (isStale()) return;
           capturedBackendPrompt = builtPrompt;
           setMessages(prev =>
             prev.map(m =>
@@ -1540,6 +1666,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           );
         },
         onChunk: chunk => {
+          if (isStale()) return;
           incomingAssistantText += chunk;
           if (textStreamingEnabled) {
             const now = Date.now();
@@ -1558,6 +1685,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           }
         },
         onStreamMetrics: metrics => {
+          if (isStale()) return;
           setLastStreamMode(metrics.streamMode);
           const ttfb = metrics.firstByteAt ? metrics.firstByteAt - metrics.requestStartedAt : undefined;
           const ttft = metrics.firstDeltaAt ? metrics.firstDeltaAt - metrics.requestStartedAt : undefined;
@@ -1567,6 +1695,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           capturedBackendPrompt = capturedBackendPrompt ? `${capturedBackendPrompt}\n\n${summary}` : summary;
         },
         onError: err => {
+          if (isStale()) return;
           setIsStreaming(false);
           setIsContinuingWait(false);
           setLocalReveal(null);
@@ -1579,7 +1708,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 : [interruptedContent];
             const interruptedMsg: ChatMessage = {
               id: assistantPlaceholderId,
-              conversationId: activeConversationId || undefined,
+              conversationId: targetConvId || undefined,
               characterId: character.id,
               role: 'assistant',
               content: interruptedContent,
@@ -1594,7 +1723,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
             );
             const interruptedMessages = trimmedHistory.concat([interruptedMsg]);
             setMessages(interruptedMessages);
-            void persistMessagesList(interruptedMessages);
+            void persistMessagesList(interruptedMessages, targetConvId);
           } else {
             setMessages(prev =>
               prev.map(m =>
@@ -1606,13 +1735,15 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           }
         },
         onComplete: async (fullText, tokenCount, thought, meta) => {
+          if (isStale()) return;
           // Auto-reset 1-turn-only cast members back to away so they don't leak into subsequent turns
-          const singleTurnMembers = castMembers.filter(
+          const currentCast = castMembersRef.current;
+          const singleTurnMembers = currentCast.filter(
             m => !m.isPrimary && m.singleTurnOnly && m.presence === 'present'
           );
           if (singleTurnMembers.length > 0) {
             const nowMs = Date.now();
-            const nextCast = castMembers.map(m =>
+            const nextCast = currentCast.map(m =>
               !m.isPrimary && m.singleTurnOnly && m.presence === 'present'
                 ? { ...m, presence: 'away' as CastPresenceStatus, aiControlled: false, updatedAt: nowMs }
                 : m
@@ -1653,7 +1784,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           const finishSummary = formatFinishSummary(meta);
           const finalMsg: ChatMessage = {
             id: assistantPlaceholderId,
-            conversationId: activeConversationId || undefined,
+            conversationId: targetConvId || undefined,
             characterId: character.id,
             role: 'assistant',
             content: finalText,
@@ -1670,7 +1801,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           );
           const finalMessages = trimmedHistory.concat([finalMsg]);
           setMessages(finalMessages);
-          await persistMessagesList(finalMessages);
+          await persistMessagesList(finalMessages, targetConvId);
+          if (isStale()) return;
 
           const isTruncated =
             !meta?.aborted &&
@@ -1692,6 +1824,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               activeConfig,
               {
                 onChunk: chunk => {
+                  if (isStale()) return;
                   setIsContinuingWait(false);
                   contAddition += chunk;
                   contContent = joinContinuation(finalMsg.content, contAddition);
@@ -1712,6 +1845,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   }
                 },
                 onError: () => {
+                  if (isStale()) return;
                   setIsContinuingWait(false);
                   setIsStreaming(false);
                   const latestContent = contAddition ? contContent : finalMsg.content;
@@ -1724,9 +1858,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   };
                   const keptMessages = trimmedHistory.concat([keptMsg]);
                   setMessages(keptMessages);
-                  void persistMessagesList(keptMessages);
+                  void persistMessagesList(keptMessages, targetConvId);
                 },
                 onComplete: async (contFullText, contTokens, contThought, contMeta) => {
+                  if (isStale()) return;
                   setIsContinuingWait(false);
                   setIsStreaming(false);
                   const effectiveAddition = contAddition || contFullText || '';
@@ -1749,7 +1884,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   };
                   const completedMessages = trimmedHistory.concat([mergedMsg]);
                   setMessages(completedMessages);
-                  await persistMessagesList(completedMessages);
+                  await persistMessagesList(completedMessages, targetConvId);
+                  if (isStale()) return;
 
                   const turnsSinceCheckpoint = completedMessages.length - 1 - lastCheckpointIndex;
                   if (
@@ -1760,10 +1896,14 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   ) {
                     runIncrementalCheckpointForList(completedMessages, true).catch(() => { });
                   }
+                  const ttsCfgCont = ttsService.getConfig();
+                  if (!contMeta?.aborted && ttsCfgCont.enabled && ttsCfgCont.autoPlay && mergedMsg.content.trim()) {
+                    ttsService.speak(mergedMsg.content, mergedMsg.id).catch(() => { });
+                  }
                 },
               },
               {
-                conversationId: activeConversationId || undefined,
+                conversationId: targetConvId || undefined,
                 scenario: currentScenario,
                 lorebooks: freshLorebooks,
                 isContinue: true,
@@ -1796,10 +1936,14 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           ) {
             runIncrementalCheckpointForList(finalMessages, true).catch(() => { });
           }
+          const ttsCfg = ttsService.getConfig();
+          if (!meta?.aborted && ttsCfg.enabled && ttsCfg.autoPlay && visibleText.length > 0) {
+            ttsService.speak(finalMsg.content, finalMsg.id).catch(() => { });
+          }
         },
       },
       {
-        conversationId: activeConversationId || undefined,
+        conversationId: targetConvId || undefined,
         scenario: currentScenario,
         lorebooks: freshLorebooks,
         memory: chatMemory,
@@ -1811,13 +1955,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
   // --- Message Actions ---
   const handleCopyMessage = async (msg: ChatMessage) => {
-    try {
-      await Clipboard.setStringAsync(msg.content);
-    } catch {
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        navigator.clipboard.writeText(msg.content).catch(() => { });
-      }
-    }
+    await Clipboard.setStringAsync(msg.content).catch(() => { });
     setCopiedId(msg.id);
     setSelectedMessageId(null);
     setTimeout(() => setCopiedId(null), 1800);
@@ -1900,12 +2038,13 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   };
 
   /**
-   * Native SQLite-only atomic conversation branching up to `msg` (inclusive).
-   * Excludes future turns, unattributed/future memories, and future checkpoints.
+   * Conversation branching up to `msg` (inclusive).
+   * Uses SQLite transactions on native platforms and pure-JS slicing on Web,
+   * excluding future turns, unattributed/future memories, and future checkpoints.
    */
   const handleBranchFromMessage = async (msg: ChatMessage) => {
     setSelectedMessageId(null);
-    if (isStreaming || Platform.OS === 'web' || !activeConversationId) return;
+    if (isStreaming || !activeConversationId) return;
 
     const targetIdx = messages.findIndex(m => m.id === msg.id);
     if (targetIdx < 0) return;
@@ -1954,28 +2093,42 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
   const handleSaveEdit = async (regenerateAfter: boolean = false) => {
     if (!editingMessageId || !editText.trim()) return;
-    const targetIdx = messages.findIndex(m => m.id === editingMessageId);
+    const liveMessages = messagesRef.current;
+    const targetIdx = liveMessages.findIndex(m => m.id === editingMessageId);
     if (targetIdx < 0) return;
+    const nextContent = editText.trim();
     const affectedIds = regenerateAfter
-      ? messages.slice(targetIdx).map(m => m.id)
-      : [messages[targetIdx].id];
+      ? liveMessages.slice(targetIdx).map(m => m.id)
+      : [liveMessages[targetIdx].id];
 
     if (regenerateAfter) {
       if (isStreaming) {
         aiProviderService.abortGeneration();
+        activeStreamTokenRef.current += 1;
         setIsStreaming(false);
         setIsContinuingWait(false);
+        setLocalReveal(null);
       }
       setEditingMessageId(null);
-      const updated = [...messages];
-      updated[targetIdx] = { ...updated[targetIdx], content: editText.trim() };
+      const updated = [...liveMessages];
+      updated[targetIdx] = { ...updated[targetIdx], content: nextContent };
       setMessages(updated);
       await persistMessagesList(updated);
       await invalidateSessionMemoriesForTurn(affectedIds, targetIdx, 'regenerate');
-      await handleRegenerate(targetIdx, editText.trim());
+      await handleRegenerate(targetIdx, nextContent, true, updated);
     } else {
-      const updated = [...messages];
-      updated[targetIdx] = { ...updated[targetIdx], content: editText.trim() };
+      const updated = [...liveMessages];
+      const existingMsg = updated[targetIdx];
+      let nextSwipes = existingMsg.swipes;
+      if (existingMsg.role === 'assistant' && Array.isArray(existingMsg.swipes) && existingMsg.swipes.length > 0) {
+        const curSwipeIdx =
+          typeof existingMsg.swipeIndex === 'number'
+            ? existingMsg.swipeIndex
+            : existingMsg.swipes.length - 1;
+        nextSwipes = existingMsg.swipes.slice();
+        nextSwipes[curSwipeIdx] = nextContent;
+      }
+      updated[targetIdx] = { ...existingMsg, content: nextContent, ...(nextSwipes ? { swipes: nextSwipes } : {}) };
       setMessages(updated);
       setEditingMessageId(null);
       await persistMessagesList(updated);
@@ -1988,41 +2141,56 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
    * Truncates any assistant replies after the target user message, persists the clean history,
    * and streams a fresh response from the active AI provider.
    */
-  const handleRegenerate = async (specificIndex?: number, newText?: string) => {
-    if (isStreaming || messages.length === 0) return;
+  const handleRegenerate = async (
+    specificIndex?: number,
+    newText?: string,
+    forceBypassStreamingCheck: boolean = false,
+    overrideMessages?: ChatMessage[]
+  ) => {
+    const liveMessages = overrideMessages || messagesRef.current;
+    if ((!forceBypassStreamingCheck && isStreaming) || liveMessages.length === 0) return;
     setSelectedMessageId(null);
     composerRef.current?.closeActionDeck();
 
     let trimmed: ChatMessage[] = [];
+    let existingSwipes: string[] | undefined;
     if (specificIndex !== undefined) {
-      const targetMsg = messages[specificIndex];
+      const targetMsg = liveMessages[specificIndex];
       if (targetMsg && targetMsg.role === 'assistant') {
         // Regenerating from an assistant bubble: keep everything up to the preceding message
-        trimmed = messages.slice(0, specificIndex);
+        trimmed = liveMessages.slice(0, specificIndex);
+        if (specificIndex === liveMessages.length - 1 && !newText) {
+          existingSwipes =
+            targetMsg.swipes && targetMsg.swipes.length > 0 ? targetMsg.swipes : [targetMsg.content];
+        }
       } else {
-        trimmed = messages.slice(0, specificIndex + 1);
+        trimmed = liveMessages.slice(0, specificIndex + 1);
         if (newText) {
           trimmed[specificIndex] = { ...trimmed[specificIndex], content: newText };
         }
       }
     } else {
       let lastUserIdx = -1;
-      for (let i = messages.length - 1; i >= 0; i--) {
-        if (messages[i].role === 'user') {
+      for (let i = liveMessages.length - 1; i >= 0; i--) {
+        if (liveMessages[i].role === 'user') {
           lastUserIdx = i;
           break;
         }
       }
       if (lastUserIdx >= 0) {
-        trimmed = messages.slice(0, lastUserIdx + 1);
+        trimmed = liveMessages.slice(0, lastUserIdx + 1);
+        if (lastUserIdx === liveMessages.length - 2 && liveMessages[liveMessages.length - 1]?.role === 'assistant') {
+          const tail = liveMessages[liveMessages.length - 1];
+          existingSwipes = tail.swipes && tail.swipes.length > 0 ? tail.swipes : [tail.content];
+        }
       } else {
         // Opening greeting only — regenerate a fresh follow-up from the character
-        trimmed = messages.slice(0, 1);
+        trimmed = liveMessages.slice(0, 1);
       }
     }
 
     if (trimmed.length === 0) return;
-    const removedIds = messages.slice(trimmed.length).map(m => m.id);
+    const removedIds = liveMessages.slice(trimmed.length).map(m => m.id);
     const lastTurn = trimmed[trimmed.length - 1];
     const promptText = lastTurn.role === 'user' ? lastTurn.content : '[Continue the opening scene in character.]';
 
@@ -2031,7 +2199,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     if (removedIds.length > 0) {
       await invalidateSessionMemoriesForTurn(removedIds, trimmed.length, 'regenerate');
     }
-    await triggerAiStream(trimmed, promptText);
+    await triggerAiStream(trimmed, promptText, existingSwipes);
   };
 
   const joinContinuation = (base: string, addition: string): string => {
@@ -2051,36 +2219,60 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   };
 
   const handleContinue = async () => {
-    if (isStreaming || messages.length === 0) return;
+    const startMessages = messagesRef.current;
+    if (isStreaming || startMessages.length === 0) return;
     setSelectedMessageId(null);
 
-    const lastIdx = messages.length - 1;
-    const lastMsg = messages[lastIdx];
+    const lastIdx = startMessages.length - 1;
+    const lastMsg = startMessages[lastIdx];
     if (lastMsg.role !== 'assistant') return;
+
+    const myStreamToken = ++activeStreamTokenRef.current;
+    const mySessionEpoch = activeSessionEpochRef.current;
+    const isStale = () =>
+      myStreamToken !== activeStreamTokenRef.current || mySessionEpoch !== activeSessionEpochRef.current;
+    const targetConvId = activeConversationId;
 
     setIsStreaming(true);
     setIsContinuingWait(true);
+    setLocalReveal(null);
     let rawAddition = '';
     let continuedText = lastMsg.content;
+    let capturedBackendPrompt = lastMsg.backendPrompt || '';
+
+    const buildSwipesWithContent = (content: string) => {
+      const baseSwipes =
+        lastMsg.swipes && lastMsg.swipes.length > 0 ? lastMsg.swipes.slice() : [lastMsg.content];
+      const curIdx =
+        typeof lastMsg.swipeIndex === 'number'
+          ? Math.max(0, Math.min(lastMsg.swipeIndex, baseSwipes.length - 1))
+          : baseSwipes.length - 1;
+      baseSwipes[curIdx] = content;
+      return { swipes: baseSwipes, swipeIndex: curIdx };
+    };
 
     const activeConfig = await resolveActiveConfig();
+    if (isStale()) return;
     const extraContext = buildExtraContext();
     const freshLorebooks = await storageService.getLorebooks().catch(() => lorebooks);
+    if (isStale()) return;
     if (freshLorebooks.length !== lorebooks.length) setLorebooks(freshLorebooks);
     const effectiveChar: Character = {
       ...character,
       customChatName: customChatNameOverride.trim() || undefined,
-      lorebookIds: Array.from(new Set([...(character.lorebookIds || []), ...attachedLorebookIds])),
+      lorebookIds: attachedLorebookIds,
     };
 
     await aiProviderService.streamChat(
       effectiveChar,
-      getPromptHistory(messages),
+      getPromptHistory(startMessages),
       '',
       persona,
       activeConfig,
       {
         onPromptBuilt: builtPrompt => {
+          if (isStale()) return;
+          capturedBackendPrompt = builtPrompt;
           setMessages(prev =>
             prev.map((m, idx) =>
               idx === lastIdx ? { ...m, backendPrompt: builtPrompt } : m
@@ -2088,6 +2280,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           );
         },
         onChunk: chunk => {
+          if (isStale()) return;
           setIsContinuingWait(false);
           rawAddition += chunk;
           continuedText = joinContinuation(lastMsg.content, rawAddition);
@@ -2105,23 +2298,73 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
             }
           }
         },
+        onStreamMetrics: metrics => {
+          if (isStale()) return;
+          setLastStreamMode(metrics.streamMode);
+          const ttfb = metrics.firstByteAt ? metrics.firstByteAt - metrics.requestStartedAt : undefined;
+          const ttft = metrics.firstDeltaAt ? metrics.firstDeltaAt - metrics.requestStartedAt : undefined;
+          const total = metrics.finalCommittedAt ? metrics.finalCommittedAt - metrics.requestStartedAt : undefined;
+          const summary = `[Stream Continue] ${metrics.model || 'model'} · mode=${metrics.streamMode} · deltas=${metrics.deltaCount} · TTFB=${ttfb ?? '-'}ms · TTFT=${ttft ?? '-'}ms · total=${total ?? '-'}ms`;
+          console.info(summary);
+          capturedBackendPrompt = capturedBackendPrompt ? `${capturedBackendPrompt}\n\n${summary}` : summary;
+        },
         onError: err => {
+          if (isStale()) return;
           setIsContinuingWait(false);
           setIsStreaming(false);
-          setMessages(prev =>
-            prev.map((m, idx) =>
-              idx === lastIdx ? { ...m, content: `${m.content}\n\n⚠️ Error continuing: ${err.message}` } : m
-            )
-          );
+          if (stripThinkTags(rawAddition).trim().length > 0) {
+            const interruptedContent = `${continuedText.trimEnd()}\n\n*(Continue interrupted: ${err.message})*`;
+            const { swipes, swipeIndex } = buildSwipesWithContent(interruptedContent);
+            const interruptedMsg: ChatMessage = {
+              ...lastMsg,
+              content: interruptedContent,
+              swipes,
+              swipeIndex,
+              backendPrompt: capturedBackendPrompt || undefined,
+              finishReason: 'INTERRUPTED',
+            };
+            const live = messagesRef.current;
+            const interruptedMessages = live.map((m, idx) => (idx === lastIdx ? interruptedMsg : m));
+            setMessages(interruptedMessages);
+            void persistMessagesList(interruptedMessages, targetConvId);
+          } else {
+            setMessages(prev =>
+              prev.map((m, idx) =>
+                idx === lastIdx ? { ...m, content: `${m.content}\n\n⚠️ Error continuing: ${err.message}` } : m
+              )
+            );
+          }
         },
         onComplete: async (fullText, tokenCount, thought, meta) => {
+          if (isStale()) return;
           setIsContinuingWait(false);
           setIsStreaming(false);
+
+          const currentCast = castMembersRef.current;
+          const singleTurnMembers = currentCast.filter(
+            m => !m.isPrimary && m.singleTurnOnly && m.presence === 'present'
+          );
+          if (singleTurnMembers.length > 0) {
+            const nowMs = Date.now();
+            const nextCast = currentCast.map(m =>
+              !m.isPrimary && m.singleTurnOnly && m.presence === 'present'
+                ? { ...m, presence: 'away' as CastPresenceStatus, aiControlled: false, updatedAt: nowMs }
+                : m
+            );
+            setCastMembers(nextCast);
+            for (const m of nextCast) {
+              if (!m.isPrimary && m.singleTurnOnly) {
+                storageService.saveCastMember(m).catch(() => { });
+              }
+            }
+          }
+
           const effectiveAddition = rawAddition || fullText || '';
           if (meta?.aborted && !effectiveAddition) return;
           const finalContent = effectiveAddition
             ? joinContinuation(lastMsg.content, effectiveAddition)
             : continuedText;
+          const { swipes, swipeIndex } = buildSwipesWithContent(finalContent);
           const finishSummary = meta?.finishReason
             ? meta.usage && typeof meta.usage.outputTokens === 'number'
               ? `${meta.finishReason} (out: ${meta.usage.outputTokens}${typeof meta.usage.thoughtsTokens === 'number' ? `, think: ${meta.usage.thoughtsTokens}` : ''})`
@@ -2130,17 +2373,46 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           const finalMsg: ChatMessage = {
             ...lastMsg,
             content: finalContent,
+            swipes,
+            swipeIndex,
+            backendPrompt: capturedBackendPrompt || undefined,
             tokenCount: (lastMsg.tokenCount || 0) + tokenCount,
             thought: thought || lastMsg.thought,
             finishReason: finishSummary,
           };
-          const updated = messages.map((m, idx) => (idx === lastIdx ? finalMsg : m));
+          const live = messagesRef.current;
+          const updated = live.map((m, idx) => (idx === lastIdx ? finalMsg : m));
           setMessages(updated);
-          await persistMessagesList(updated);
+          await persistMessagesList(updated, targetConvId);
+          if (isStale()) return;
+
+          if (
+            !meta?.aborted &&
+            animateNonStreamed &&
+            textStreamingEnabled &&
+            (meta?.streamMode === 'non-stream-fallback' || meta?.streamMode === 'sse-single-burst')
+          ) {
+            const preWords = stripThinkTags(lastMsg.content).match(/\S+\s*/g)?.length || 0;
+            setLocalReveal({ msgId: lastMsg.id, shownWords: Math.max(4, preWords + 4) });
+          }
+
+          const turnsSinceCheckpoint = updated.length - 1 - lastCheckpointIndex;
+          if (
+            !meta?.aborted &&
+            autoMemoryEnabled &&
+            !isSummarizingMemory &&
+            turnsSinceCheckpoint >= Math.max(4, autoMemoryInterval)
+          ) {
+            runIncrementalCheckpointForList(updated, true).catch(() => { });
+          }
+          const ttsCfg = ttsService.getConfig();
+          if (!meta?.aborted && ttsCfg.enabled && ttsCfg.autoPlay && finalMsg.content.trim()) {
+            ttsService.speak(finalMsg.content, finalMsg.id).catch(() => { });
+          }
         },
       },
       {
-        conversationId: activeConversationId || undefined,
+        conversationId: targetConvId || undefined,
         scenario: currentScenario,
         lorebooks: freshLorebooks,
         isContinue: true,
@@ -2177,9 +2449,13 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         mode === 'write'
           ? scratchContext || messages.filter(m => m.role === 'assistant').pop()?.content || ''
           : messages.filter(m => m.role === 'assistant').pop()?.content || '';
+      const charWithCustomName: Character = {
+        ...character,
+        customChatName: customChatNameOverride.trim() || undefined,
+      };
       const polished = await aiProviderService.refineMessage(
         mode === 'write' ? '' : draftText,
-        character,
+        charWithCustomName,
         lastBot,
         persona,
         activeConfig
@@ -2199,8 +2475,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     );
     const fallbackLast =
       validRecent[validRecent.length - 1]?.content || character.firstMessage;
+    const charWithCustomName: Character = {
+      ...character,
+      customChatName: customChatNameOverride.trim() || undefined,
+    };
     return imageGenService.buildScenePrompt(
-      character,
+      charWithCustomName,
       fallbackLast,
       persona,
       targetStyle,
@@ -2231,8 +2511,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       const activeConfig = await resolveActiveConfig();
       const styleOpt =
         IMAGE_STYLE_OPTIONS.find(s => s.id === targetStyle) || IMAGE_STYLE_OPTIONS[0];
+      const charWithCustomName: Character = {
+        ...character,
+        customChatName: customChatNameOverride.trim() || undefined,
+      };
       const directed = await aiProviderService.generateSceneIllustrationPrompt({
-        character,
+        character: charWithCustomName,
         recentMessages: validRecent.slice(-6),
         persona,
         styleLabel: styleOpt.label,
@@ -2285,8 +2569,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
   const handleInsertSceneImageToChat = async () => {
     if (!generatedImage) return;
+    const targetConvId = await ensureActiveConversationId();
     const newMsg: ChatMessage = {
       id: `msg_img_${Date.now()}`,
+      conversationId: targetConvId || undefined,
       characterId: character.id,
       role: 'assistant',
       sender: 'character',
@@ -2297,15 +2583,20 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     };
     const updated = [...messages, newMsg];
     setMessages(updated);
-    if (activeConversationId) {
-      const conv = await storageService.getConversation(activeConversationId);
+    if (targetConvId) {
+      const conv = await storageService.getConversation(targetConvId);
       if (conv) {
         await storageService.updateConversation({ ...conv, messages: updated });
+      } else {
+        await storageService.saveMessages(character.id, updated, targetConvId);
       }
     } else {
       await storageService.saveMessages(character.id, updated);
     }
     setShowImageModal(false);
+    setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, 120);
   };
 
   const stripThinkTags = (text: string) =>
@@ -2315,29 +2606,33 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       .replace(/\[(?:think|thinking|thought)\][\s\S]*?\[\/(?:think|thinking|thought)\]/gi, '')
       .trim();
 
+  const localRevealMsgId = localReveal?.msgId || null;
   useEffect(() => {
-    if (!localReveal) return;
-    const targetMsg = messages.find(m => m.id === localReveal.msgId);
-    const cleanTarget = stripThinkTags(targetMsg?.content || '');
-    if (!cleanTarget || cleanTarget === '...') {
-      setLocalReveal(null);
-      return;
-    }
-    const words = cleanTarget.match(/\S+\s*/g) || [];
-    if (localReveal.shownWords >= words.length) {
-      setLocalReveal(null);
-      return;
-    }
+    if (!localRevealMsgId) return;
     const timer = setInterval(() => {
+      const targetMsg = messagesRef.current.find(m => m.id === localRevealMsgId);
+      const cleanTarget = stripThinkTags(targetMsg?.content || '');
+      if (!cleanTarget || cleanTarget === '...') {
+        setLocalReveal(prev => (prev?.msgId === localRevealMsgId ? null : prev));
+        return;
+      }
+      const words = cleanTarget.match(/\S+\s*/g) || [];
       setLocalReveal(prev => {
-        if (!prev || prev.msgId !== localReveal.msgId) return prev;
+        if (!prev || prev.msgId !== localRevealMsgId) return prev;
+        if (prev.shownWords >= words.length) return null;
         const nextCount = prev.shownWords + 4;
         if (nextCount >= words.length) return null;
         return { ...prev, shownWords: nextCount };
       });
     }, 24);
     return () => clearInterval(timer);
-  }, [localReveal, messages]);
+  }, [localRevealMsgId]);
+
+  useEffect(() => {
+    if (messages.length === 0) {
+      chatListOpacity.setValue(1);
+    }
+  }, [messages.length, chatListOpacity]);
 
   const renderBoldInline = (str: string, baseStyle: any, keyPrefix: string, highlightDialogueColor?: string) => {
     const inlineRegex = highlightDialogueColor
@@ -2562,9 +2857,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               <TouchableOpacity
                 style={styles.checkpointCopyBtn}
                 onPress={() => {
-                  if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                    navigator.clipboard.writeText(memMatch[0]);
-                  }
+                  Clipboard.setStringAsync(memMatch[0]).catch(() => { });
                   setCopiedId(`mem_${Date.now()}`);
                   setTimeout(() => setCopiedId(null), 1500);
                 }}
@@ -2942,7 +3235,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     {chatCharName}
                   </Text>
                   <Text style={styles.costBadge}>
-                    {tokenPriceService.formatTokenCount(totalTokens)} tokens • {calculateCost(totalTokens, 'IDR')}
+                    {tokenPriceService.formatTokenCount(totalTokens)} tokens • {calculateCost(totalTokens, chatCurrency, chatModel || config?.model)}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -3172,16 +3465,16 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   },
                   ...(developerMode
                     ? [
-                        {
-                          label: 'Developer Console',
-                          Icon: Terminal,
-                          onPress: () => {
-                            setShowHeaderMenu(false);
-                            setDevInspectorTab('overview');
-                            setShowDevInspector(true);
-                          },
+                      {
+                        label: 'Developer Console',
+                        Icon: Terminal,
+                        onPress: () => {
+                          setShowHeaderMenu(false);
+                          setDevInspectorTab('overview');
+                          setShowDevInspector(true);
                         },
-                      ]
+                      },
+                    ]
                     : []),
                   {
                     label: 'All Chats',
@@ -3210,13 +3503,13 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           const hasGreetingSubHeader = messages.length === 1 && allGreetings.length > 1;
           const glassPillStyle = isIosGlass
             ? {
-                borderRadius: 16,
-                backgroundColor: 'rgba(18, 20, 30, 0.62)',
-                borderWidth: 1,
-                borderColor: 'rgba(255, 255, 255, 0.22)',
-                borderTopColor: 'rgba(255, 255, 255, 0.42)',
-                borderBottomColor: 'rgba(255, 255, 255, 0.14)',
-              }
+              borderRadius: 16,
+              backgroundColor: 'rgba(18, 20, 30, 0.62)',
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.22)',
+              borderTopColor: 'rgba(255, 255, 255, 0.42)',
+              borderBottomColor: 'rgba(255, 255, 255, 0.14)',
+            }
             : null;
 
           const subHeaderInner = (
@@ -3394,7 +3687,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                             return (
                               <View style={styles.novelAvatarFallback}>
                                 <Text style={styles.novelAvatarFallbackText}>
-                                  {(isUser ? persona.name : chatCharName).charAt(0).toUpperCase()}
+                                  {((isUser ? persona?.name : chatCharName) || '?').charAt(0).toUpperCase()}
                                 </Text>
                               </View>
                             );
@@ -3518,28 +3811,32 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleCopyMessage(msg)}>
                             <Copy size={13} color={palette.accent} style={{ marginRight: 4 }} />
                             <Text style={styles.bubbleActionText}>
-                              {copiedId === msg.id ? 'Copied!' : 'Copy'}
+                              {copiedId === msg.id ? 'Copied!' : t('chat.copy')}
                             </Text>
                           </TouchableOpacity>
-                          {Platform.OS !== 'web' && Boolean(activeConversationId) && (
+                          {Boolean(activeConversationId) && (
                             <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleBranchFromMessage(msg)}>
                               <GitBranch size={13} color={palette.accent} style={{ marginRight: 4 }} />
-                              <Text style={styles.bubbleActionText}>Branch</Text>
+                              <Text style={styles.bubbleActionText}>{t('chat.branch')}</Text>
                             </TouchableOpacity>
                           )}
                           {isUser ? (
                             <>
                               <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleStartEdit(msg)}>
                                 <Edit2 size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
-                                <Text style={styles.bubbleActionText}>Edit</Text>
+                                <Text style={styles.bubbleActionText}>{t('chat.edit')}</Text>
                               </TouchableOpacity>
                               <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleRegenerate(idx)}>
                                 <RotateCcw size={13} color={palette.accent} style={{ marginRight: 4 }} />
-                                <Text style={styles.bubbleActionText}>Regenerate</Text>
+                                <Text style={styles.bubbleActionText}>{t('chat.regenerate')}</Text>
                               </TouchableOpacity>
                             </>
                           ) : (
                             <>
+                              <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleStartEdit(msg)}>
+                                <Edit2 size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
+                                <Text style={styles.bubbleActionText}>{t('chat.edit')}</Text>
+                              </TouchableOpacity>
                               <TouchableOpacity
                                 style={styles.bubbleActionBtn}
                                 onPress={() => ttsService.speak(msg.content, msg.id)}
@@ -3552,18 +3849,18 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                 ) : (
                                   <>
                                     <Volume2 size={13} color={palette.accent} style={{ marginRight: 4 }} />
-                                    <Text style={styles.bubbleActionText}>Voice</Text>
+                                    <Text style={styles.bubbleActionText}>{t('chat.voice')}</Text>
                                   </>
                                 )}
                               </TouchableOpacity>
                               <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleRegenerate(idx)}>
                                 <RotateCcw size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
-                                <Text style={styles.bubbleActionText}>Regenerate</Text>
+                                <Text style={styles.bubbleActionText}>{t('chat.regenerate')}</Text>
                               </TouchableOpacity>
                               {isLastAssistant && (
                                 <TouchableOpacity style={styles.bubbleActionBtn} onPress={handleContinue}>
                                   <Play size={13} color={palette.accent} style={{ marginRight: 4 }} />
-                                  <Text style={styles.bubbleActionText}>Continue</Text>
+                                  <Text style={styles.bubbleActionText}>{t('chat.continue')}</Text>
                                 </TouchableOpacity>
                               )}
                             </>
@@ -3574,7 +3871,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           </TouchableOpacity>
                           <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleDeleteMessage(msg.id)}>
                             <Trash2 size={13} color="#FF6B6B" style={{ marginRight: 4 }} />
-                            <Text style={[styles.bubbleActionText, { color: '#FF6B6B' }]}>Delete</Text>
+                            <Text style={[styles.bubbleActionText, { color: '#FF6B6B' }]}>{t('chat.delete')}</Text>
                           </TouchableOpacity>
                         </View>
                       )}
@@ -3732,28 +4029,32 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleCopyMessage(msg)}>
                           <Copy size={13} color={palette.accent} style={{ marginRight: 4 }} />
                           <Text style={styles.bubbleActionText}>
-                            {copiedId === msg.id ? 'Copied!' : 'Copy'}
+                            {copiedId === msg.id ? 'Copied!' : t('chat.copy')}
                           </Text>
                         </TouchableOpacity>
-                        {Platform.OS !== 'web' && Boolean(activeConversationId) && (
+                        {Boolean(activeConversationId) && (
                           <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleBranchFromMessage(msg)}>
                             <GitBranch size={13} color={palette.accent} style={{ marginRight: 4 }} />
-                            <Text style={styles.bubbleActionText}>Branch</Text>
+                            <Text style={styles.bubbleActionText}>{t('chat.branch')}</Text>
                           </TouchableOpacity>
                         )}
                         {isUser ? (
                           <>
                             <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleStartEdit(msg)}>
                               <Edit2 size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
-                              <Text style={styles.bubbleActionText}>Edit</Text>
+                              <Text style={styles.bubbleActionText}>{t('chat.edit')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleRegenerate(idx)}>
                               <RotateCcw size={13} color={palette.accent} style={{ marginRight: 4 }} />
-                              <Text style={styles.bubbleActionText}>Regenerate</Text>
+                              <Text style={styles.bubbleActionText}>{t('chat.regenerate')}</Text>
                             </TouchableOpacity>
                           </>
                         ) : (
                           <>
+                            <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleStartEdit(msg)}>
+                              <Edit2 size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
+                              <Text style={styles.bubbleActionText}>{t('chat.edit')}</Text>
+                            </TouchableOpacity>
                             <TouchableOpacity
                               style={styles.bubbleActionBtn}
                               onPress={() => ttsService.speak(msg.content, msg.id)}
@@ -3766,18 +4067,18 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                               ) : (
                                 <>
                                   <Volume2 size={13} color={palette.accent} style={{ marginRight: 4 }} />
-                                  <Text style={styles.bubbleActionText}>Voice</Text>
+                                  <Text style={styles.bubbleActionText}>{t('chat.voice')}</Text>
                                 </>
                               )}
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleRegenerate(idx)}>
                               <RotateCcw size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
-                              <Text style={styles.bubbleActionText}>Regenerate</Text>
+                              <Text style={styles.bubbleActionText}>{t('chat.regenerate')}</Text>
                             </TouchableOpacity>
                             {isLastAssistant && (
                               <TouchableOpacity style={styles.bubbleActionBtn} onPress={handleContinue}>
                                 <Play size={13} color={palette.accent} style={{ marginRight: 4 }} />
-                                <Text style={styles.bubbleActionText}>Continue</Text>
+                                <Text style={styles.bubbleActionText}>{t('chat.continue')}</Text>
                               </TouchableOpacity>
                             )}
                           </>
@@ -3788,7 +4089,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleDeleteMessage(msg.id)}>
                           <Trash2 size={13} color="#FF6B6B" style={{ marginRight: 4 }} />
-                          <Text style={[styles.bubbleActionText, { color: '#FF6B6B' }]}>Delete</Text>
+                          <Text style={[styles.bubbleActionText, { color: '#FF6B6B' }]}>{t('chat.delete')}</Text>
                         </TouchableOpacity>
                       </View>
                     )}
@@ -3799,6 +4100,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
             return (
               <MemoizedMessageRow
+                idx={idx}
                 msg={msg}
                 isSelected={isSelected}
                 isEditing={isEditing}
@@ -3814,7 +4116,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 chatFontFamily={chatFontFamily}
                 enableWallpaper={appearance.enableWallpaper}
                 accentColor={palette.accent}
+                skinId={skin.id}
+                syntaxColors={syntaxColors}
+                activeConversationId={activeConversationId || ''}
                 isOpeningGreeting={isOpeningGreeting}
+                greetingIndex={greetingIndex}
                 greetingsCount={isOpeningGreeting ? allGreetings.length : 0}
                 render={renderInner}
               />
@@ -3858,22 +4164,26 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 onContentSizeChange={() => {
                   const grewMessages = messages.length > prevMsgCountRef.current;
                   prevMsgCountRef.current = messages.length;
-                  if (!initialScrollSettledRef.current && visibleMessages.length > 0) {
-                    initialScrollSettledRef.current = true;
-                    isNearBottomRef.current = true;
-                    scrollViewRef.current?.scrollToEnd({ animated: false });
-                    requestAnimationFrame(() => {
+                  if (!initialScrollSettledRef.current) {
+                    if (visibleMessages.length > 0) {
+                      initialScrollSettledRef.current = true;
+                      isNearBottomRef.current = true;
                       scrollViewRef.current?.scrollToEnd({ animated: false });
-                      Animated.timing(chatListOpacity, {
-                        toValue: 1,
-                        duration: 180,
-                        easing: Easing.out(Easing.cubic),
-                        useNativeDriver: true,
-                      }).start();
-                    });
+                      requestAnimationFrame(() => {
+                        scrollViewRef.current?.scrollToEnd({ animated: false });
+                        Animated.timing(chatListOpacity, {
+                          toValue: 1,
+                          duration: 180,
+                          easing: Easing.out(Easing.cubic),
+                          useNativeDriver: true,
+                        }).start();
+                      });
+                    } else {
+                      chatListOpacity.setValue(1);
+                    }
                     return;
                   }
-                  if (isNearBottomRef.current && (isStreaming || grewMessages)) {
+                  if (autoScrollEnabled && isNearBottomRef.current && (isStreaming || grewMessages)) {
                     scrollViewRef.current?.scrollToEnd({ animated: false });
                   }
                 }}
@@ -3952,25 +4262,25 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           : `rgba(${palette.accentRgb}, 0.45)`,
                       ...(isM3
                         ? {
-                            width: 44,
-                            height: 44,
-                            borderRadius: 14,
-                            borderWidth: 0,
-                            elevation: 6,
-                          }
+                          width: 44,
+                          height: 44,
+                          borderRadius: 14,
+                          borderWidth: 0,
+                          elevation: 6,
+                        }
                         : null),
                       ...(isNekoBento
                         ? {
-                            borderRadius: 14,
-                            borderBottomWidth: 3,
-                            borderBottomColor: `rgba(${palette.accentRgb}, 0.55)`,
-                          }
+                          borderRadius: 14,
+                          borderBottomWidth: 3,
+                          borderBottomColor: `rgba(${palette.accentRgb}, 0.55)`,
+                        }
                         : null),
                       ...(isIosGlass
                         ? {
-                            borderTopColor: 'rgba(255, 255, 255, 0.56)',
-                            elevation: 10,
-                          }
+                          borderTopColor: 'rgba(255, 255, 255, 0.56)',
+                          elevation: 10,
+                        }
                         : null),
                     },
                   ]}
@@ -4085,6 +4395,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 castCandidate={castCandidate}
                 onSend={handleSend}
                 onStopStreaming={() => {
+                  activeStreamTokenRef.current += 1;
                   aiProviderService.abortGeneration();
                   setIsStreaming(false);
                   setIsContinuingWait(false);
@@ -4144,14 +4455,22 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       {/* ================= MODAL: DYNAMIC CAST & SCENE ================= */}
       <BottomSheetModal
         visible={showCastSheet}
-        onClose={() => setShowCastSheet(false)}
+        onClose={() => {
+          void handleSaveSceneLocationTime();
+          setShowCastSheet(false);
+        }}
       >
         <View style={styles.modalHeader}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Users size={18} color={palette.accent} />
             <Text style={styles.modalTitle}>Dynamic Cast & Scene</Text>
           </View>
-          <TouchableOpacity onPress={() => setShowCastSheet(false)}>
+          <TouchableOpacity
+            onPress={() => {
+              void handleSaveSceneLocationTime();
+              setShowCastSheet(false);
+            }}
+          >
             <X size={20} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
@@ -4327,6 +4646,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           setEditingCastId(member.id);
                           setCastDraftName(member.name);
                           setCastDraftCharacteristics(summary);
+                          setCastDraftSingleTurnOnly(Boolean(member.singleTurnOnly));
                         }}
                       >
                         <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '700' }}>
@@ -4387,6 +4707,27 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 placeholderTextColor="#64748b"
               />
             </BottomSheetGestureLock>
+            <TouchableOpacity
+              onPress={() => setCastDraftSingleTurnOnly(prev => !prev)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: 'rgba(255,255,255,0.05)',
+                borderRadius: skin.inputRadius,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+              }}
+            >
+              <Text style={{ color: '#cbd5e1', fontSize: 12, fontWeight: '600' }}>
+                {castDraftSingleTurnOnly
+                  ? 'Duration: 1-Turn Cameo (Auto-Away next turn)'
+                  : 'Duration: Persist in Scene across turns'}
+              </Text>
+              <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
+                Toggle
+              </Text>
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={handleSaveCastDraft}
               activeOpacity={0.85}
@@ -4609,6 +4950,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 source={{ uri: generatedImage.imageUrl }}
                 style={styles.generatedImagePreview}
                 resizeMode="cover"
+                onError={() => {
+                  setGeneratedImage(null);
+                  setImageError('Generated image failed to load or decode. Try regenerating or check Settings → Scene Art.');
+                }}
               />
               <Text style={styles.generatedPromptCaption} numberOfLines={2}>
                 {generatedImage.prompt}
@@ -4694,6 +5039,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   onPress={() => {
                     onSelectPersona(p);
                     setShowPersonaModal(false);
+                    if (activeConversationId) {
+                      storageService
+                        .getConversation(activeConversationId)
+                        .then(conv => (conv ? storageService.updateConversation({ ...conv, personaId: p.id }) : null))
+                        .catch(() => { });
+                    }
                   }}
                   activeOpacity={0.78}
                 >
@@ -5087,12 +5438,13 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     <TouchableOpacity
                       onPress={() => {
                         if (!chatMemory.trim()) return;
-                        if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                          navigator.clipboard.writeText(chatMemory);
-                          setMemoryNoticeText('Copied summary to clipboard.');
-                        } else {
-                          Share.share({ message: chatMemory }).catch(() => { });
-                        }
+                        Clipboard.setStringAsync(chatMemory)
+                          .then(() => {
+                            setMemoryNoticeText('Copied summary to clipboard.');
+                          })
+                          .catch(() => {
+                            Share.share({ message: chatMemory }).catch(() => { });
+                          });
                       }}
                       hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
                     >
@@ -5575,7 +5927,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
                     {/* Instructions Bento Group */}
                     <View style={[styles.settingsBentoCard, { paddingVertical: 6 }]}>
-                      <Text style={[styles.settingsCardTitle, { paddingTop: 6, paddingBottom: 6 }]}>Instructions</Text>
+                      <Text style={[styles.settingsCardTitle, { paddingTop: 6, paddingBottom: 6 }]}>{t('chat.instructions')}</Text>
 
                       <TouchableOpacity
                         style={styles.settingsDrillRow}
@@ -5583,7 +5935,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         activeOpacity={0.75}
                       >
                         <View style={{ flex: 1, paddingRight: 10 }}>
-                          <Text style={styles.settingsRowLabel}>Custom prompt</Text>
+                          <Text style={styles.settingsRowLabel}>{t('chat.customPrompt')}</Text>
                           <Text style={{ color: '#64748b', fontSize: 11, marginTop: 1 }}>
                             Extra rules or writing style for the AI
                           </Text>
@@ -5639,7 +5991,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           activeOpacity={0.75}
                         >
                           <View style={{ flex: 1, paddingRight: 10 }}>
-                            <Text style={styles.settingsRowLabel}>Prefill</Text>
+                            <Text style={styles.settingsRowLabel}>{t('chat.prefill')}</Text>
                             <Text style={{ color: '#64748b', fontSize: 11, marginTop: 1 }}>
                               Force how the AI starts its next reply
                             </Text>
@@ -5660,7 +6012,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           activeOpacity={0.75}
                         >
                           <View style={{ flex: 1, paddingRight: 10 }}>
-                            <Text style={styles.settingsRowLabel}>Forbidden words</Text>
+                            <Text style={styles.settingsRowLabel}>{t('chat.forbiddenWords')}</Text>
                             <Text style={{ color: '#64748b', fontSize: 11, marginTop: 1 }}>
                               Words or clichés the AI must avoid
                             </Text>
@@ -6257,7 +6609,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 {/* ── CARD 1: OPTIONS ── */}
                 <View style={styles.settingsBentoCard}>
                   <Text style={{ color: '#f8fafc', fontSize: 15, fontWeight: '700', marginBottom: 10 }}>
-                    Options
+                    {t('chat.options')}
                   </Text>
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -6280,7 +6632,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.settingsCardTitle}>Text streaming</Text>
+                      <Text style={styles.settingsCardTitle}>{t('chat.textStreaming')}</Text>
                       <Text style={styles.settingsHelperText}>
                         Determines if text comes all at once or bit-by-bit. Turning this off may improve performance.
                       </Text>
@@ -6369,7 +6721,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                               fontWeight: active ? '700' : '600',
                             }}
                           >
-                            {mode === 'bubble' ? 'Chat Bubbles' : 'Novel View'}
+                            {mode === 'bubble' ? t('chat.chatBubbles') : t('chat.novelView')}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -6381,7 +6733,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 <View style={styles.settingsBentoCard}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                     <Text style={{ color: '#f8fafc', fontSize: 15, fontWeight: '700' }}>
-                      Background image
+                      {t('chat.bgImage')}
                     </Text>
                     {appearance.wallpaperUrl ? (
                       <TouchableOpacity
@@ -6644,7 +6996,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     }}
                     onPress={() => {
                       setChatFontSize(15);
-                      persistCustomizePrefs({ chatFontSize: 15 });
+                      setChatFontFamily('default');
+                      persistCustomizePrefs({ chatFontSize: 15, chatFontFamily: 'default' });
                       handleUpdateSyntaxColors({
                         dialogue: '#FFFFFF',
                         narration: '#94A3B8',
@@ -6671,6 +7024,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       label: 'Italic text color',
                       color: syntaxColors.narration,
                       swatches: ['#94A3B8', '#cbd5e1', '#a3e635', '#64748b', '#e2e8f0', '#38bdf8'],
+                    },
+                    {
+                      key: 'thoughts' as const,
+                      label: 'Thoughts color',
+                      color: syntaxColors.thoughts,
+                      swatches: ['#38BDF8', '#94A3B8', '#A78BFA', '#34d399', palette.accent, '#f472b6'],
                     },
                     {
                       key: 'bold' as const,
@@ -6996,9 +7355,9 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       borderColor: skin.id === 'ios' ? 'rgba(255, 255, 255, 0.20)' : 'rgba(255, 255, 255, 0.1)',
       ...(skin.id === 'ios'
         ? {
-            backgroundColor: 'rgba(24, 26, 36, 0.72)',
-            borderTopColor: 'rgba(255, 255, 255, 0.36)',
-          }
+          backgroundColor: 'rgba(24, 26, 36, 0.72)',
+          borderTopColor: 'rgba(255, 255, 255, 0.36)',
+        }
         : null),
     },
     bubbleActionBtn: {
@@ -7568,10 +7927,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor: skin.id === 'ios' ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.06)',
       ...(skin.id === 'ios'
         ? {
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.16)',
-            borderTopColor: 'rgba(255, 255, 255, 0.28)',
-          }
+          borderWidth: 1,
+          borderColor: 'rgba(255, 255, 255, 0.16)',
+          borderTopColor: 'rgba(255, 255, 255, 0.28)',
+        }
         : null),
     },
     ttsPillActive: {
@@ -7873,50 +8232,50 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
         ? getCardSurfaceStyle(palette, skin)
         : skin.id === 'ios'
           ? {
-              borderRadius: 18,
-              backgroundColor: 'rgba(255, 255, 255, 0.06)',
-              borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.14)',
-              borderTopColor: 'rgba(255, 255, 255, 0.28)',
-            }
+            borderRadius: 18,
+            backgroundColor: 'rgba(255, 255, 255, 0.06)',
+            borderWidth: 1,
+            borderColor: 'rgba(255, 255, 255, 0.14)',
+            borderTopColor: 'rgba(255, 255, 255, 0.28)',
+          }
           : skin.id === 'material'
             ? {
-                borderRadius: 16,
-                borderWidth: 0,
-                backgroundColor: getM3TonalContainer(palette, 'container'),
-              }
+              borderRadius: 16,
+              borderWidth: 0,
+              backgroundColor: getM3TonalContainer(palette, 'container'),
+            }
             : {
-                borderRadius: skin.cardRadius,
-                backgroundColor: 'rgba(255, 255, 255, 0.045)',
-                borderWidth: 1,
-                borderColor: 'rgba(255, 255, 255, 0.09)',
-                borderTopColor: 'rgba(255, 255, 255, 0.14)',
-              }),
+              borderRadius: skin.cardRadius,
+              backgroundColor: 'rgba(255, 255, 255, 0.045)',
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.09)',
+              borderTopColor: 'rgba(255, 255, 255, 0.14)',
+            }),
     },
     personaSwitchCardActive:
       skin.id === 'bento'
         ? {
-            backgroundColor: `rgba(${palette.accentRgb}, 0.13)`,
-            borderColor: `rgba(${palette.accentRgb}, 0.55)`,
-            borderTopColor: `rgba(${palette.accentRgb}, 0.65)`,
-            borderBottomWidth: 3.5,
-            borderBottomColor: `rgba(${palette.accentRgb}, 0.72)`,
-          }
+          backgroundColor: `rgba(${palette.accentRgb}, 0.13)`,
+          borderColor: `rgba(${palette.accentRgb}, 0.55)`,
+          borderTopColor: `rgba(${palette.accentRgb}, 0.65)`,
+          borderBottomWidth: 3.5,
+          borderBottomColor: `rgba(${palette.accentRgb}, 0.72)`,
+        }
         : skin.id === 'ios'
           ? {
-              backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
-              borderColor: `rgba(${palette.accentRgb}, 0.45)`,
-              borderTopColor: `rgba(${palette.accentRgb}, 0.65)`,
-            }
+            backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
+            borderColor: `rgba(${palette.accentRgb}, 0.45)`,
+            borderTopColor: `rgba(${palette.accentRgb}, 0.65)`,
+          }
           : skin.id === 'material'
             ? {
-                backgroundColor: getM3TonalContainer(palette, 'primaryContainer'),
-              }
+              backgroundColor: getM3TonalContainer(palette, 'primaryContainer'),
+            }
             : {
-                backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
-                borderColor: `rgba(${palette.accentRgb}, 0.48)`,
-                borderTopColor: `rgba(${palette.accentRgb}, 0.60)`,
-              },
+              backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
+              borderColor: `rgba(${palette.accentRgb}, 0.48)`,
+              borderTopColor: `rgba(${palette.accentRgb}, 0.60)`,
+            },
     personaSwitchAvatar: {
       width: 44,
       height: 44,
@@ -7974,13 +8333,13 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       justifyContent: 'center',
       ...(skin.id === 'janitor'
         ? {
-            backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
-            borderWidth: 1,
-            borderColor: `rgba(${palette.accentRgb}, 0.45)`,
-          }
+          backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
+          borderWidth: 1,
+          borderColor: `rgba(${palette.accentRgb}, 0.45)`,
+        }
         : {
-            backgroundColor: palette.accent,
-          }),
+          backgroundColor: palette.accent,
+        }),
     },
     charProfileCardSheet: {
       backgroundColor: '#10141f',

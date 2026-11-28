@@ -9,31 +9,42 @@ import {
   ActivityIndicator,
   Animated,
   Image,
+  Platform,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import {
   ArrowLeft,
   Check,
   Download,
+  FolderOpen,
+  Layers,
   Palette,
   RefreshCw,
   Sparkles,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react-native';
-import { BottomSheetModal, BottomSheetScrollView } from './BottomSheetModal';
+import { BottomSheetModal, BottomSheetScrollView, BottomSheetGestureLock } from './BottomSheetModal';
+import { AnimatedTabTransition } from './SmoothTransition';
 import { useTheme } from '../theme/ThemeContext';
 import { runTabFadeAnimation } from '../theme/animations';
-import { NekoThemePack, ThemePackManifestItem } from '../theme/themePackSchema';
+import { compareSemver } from '../services/githubUpdateService';
+import { NekoThemePack, ThemePackManifestItem, hexToRgbCsv } from '../theme/themePackSchema';
 import {
+  fetchRemotePackPreview,
   getCatalogSync,
   getInstalledThemePacksSync,
   getPreviewPackSync,
   hydrateInstalledThemePacks,
   installThemePack,
+  installThemePackFromJson,
   refreshThemeCatalog,
   uninstallThemePack,
 } from '../services/themeStoreService';
@@ -41,10 +52,78 @@ import {
 interface ThemeStoreModalProps {
   visible: boolean;
   activePackId?: string | null;
+  activeThemeId?: string | null;
   onClose: () => void;
   onApplyPack: (pack: NekoThemePack, options?: { keepCurrentColors?: boolean }) => Promise<void> | void;
+  onApplyColorScheme?: (pack: NekoThemePack, paletteId: string) => Promise<void> | void;
   onPackUninstalled?: (packId: string) => Promise<void> | void;
 }
+
+type StoreTab = 'full_pack' | 'color_scheme';
+
+interface StoreColorSchemeEntry {
+  key: string;
+  paletteId: string;
+  name: string;
+  desc: string;
+  accent: string;
+  accentRgb: string;
+  bgDark: string;
+  bgSurface: string;
+  bgSurfaceSubtle: string;
+  userBubbleBg?: string;
+  aiBubbleBg?: string;
+  installed: boolean;
+  packItem: ThemePackManifestItem;
+}
+
+const buildColorSchemesForItems = (
+  items: ThemePackManifestItem[],
+  installedSet: Set<string>
+): StoreColorSchemeEntry[] => {
+  const out: StoreColorSchemeEntry[] = [];
+  for (const item of items) {
+    const installed = installedSet.has(item.id);
+    const previewPack = getPreviewPackSync(item.id);
+    if (previewPack && previewPack.palettes.length > 0) {
+      for (const pal of previewPack.palettes) {
+        out.push({
+          key: `${item.id}::${pal.id}`,
+          paletteId: pal.id,
+          name: pal.name,
+          desc: pal.desc || item.description,
+          accent: pal.accent,
+          accentRgb: pal.accentRgb,
+          bgDark: pal.bgDark,
+          bgSurface: pal.bgSurface,
+          bgSurfaceSubtle: pal.bgSurfaceSubtle,
+          userBubbleBg: pal.userBubbleBg,
+          aiBubbleBg: pal.aiBubbleBg,
+          installed,
+          packItem: item,
+        });
+      }
+    } else if (item.previewSwatches.length >= 3) {
+      const bgDark = item.previewSwatches[0] || '#0B0D12';
+      const bgSurface = item.previewSwatches[1] || '#141822';
+      const accent = item.previewSwatches[2] || '#D4FF00';
+      out.push({
+        key: `${item.id}::default`,
+        paletteId: item.id,
+        name: item.name,
+        desc: item.description,
+        accent,
+        accentRgb: hexToRgbCsv(accent) || '212, 255, 0',
+        bgDark,
+        bgSurface,
+        bgSurfaceSubtle: bgSurface,
+        installed,
+        packItem: item,
+      });
+    }
+  }
+  return out;
+};
 
 const FILTER_TAGS = ['All', 'Installed', 'Sci-Fi', 'Pastel', 'Neon', 'Minimal', 'Retro'] as const;
 type FilterTag = (typeof FILTER_TAGS)[number];
@@ -54,6 +133,27 @@ const BASE_SKIN_LABELS: Record<string, string> = {
   ios: 'HIG Liquid Glass',
   material: 'Material 3',
   janitor: 'Classic',
+};
+
+const packToManifestItem = (pack: NekoThemePack): ThemePackManifestItem => {
+  const pal = pack.palettes[0] || pack.palette;
+  const previewSwatches = pal
+    ? [pal.bgDark, pal.bgSurface, pal.accent, pal.accentMuted]
+    : ['#0B0D12', '#141822', '#D4FF00'];
+  return {
+    id: pack.id,
+    name: pack.name,
+    author: pack.author || 'Local',
+    version: pack.version || '1.0.0',
+    description: pack.description || `Locally imported theme pack (${pack.baseSkin})`,
+    badge: pack.badge || 'Local',
+    baseSkin: pack.baseSkin,
+    tags: pack.tags.length > 0 ? pack.tags : ['Custom'],
+    ...(pack.previewImage ? { previewImage: pack.previewImage } : {}),
+    previewSwatches,
+    motionSummary: pack.animation?.mode === 'timing' ? 'Eased timing' : 'Custom spring',
+    packUrl: '',
+  };
 };
 
 const ThemeLivePreview: React.FC<{
@@ -67,9 +167,11 @@ const ThemeLivePreview: React.FC<{
   const bgSurface = packDetail?.palettes[0]?.bgSurface || packDetail?.palette?.bgSurface || item.previewSwatches[1] || '#12151e';
   const accent = packDetail?.palettes[0]?.accent || packDetail?.palette?.accent || item.previewSwatches[2] || '#D4FF00';
   const accentMuted = packDetail?.palettes[0]?.accentMuted || packDetail?.palette?.accentMuted || item.previewSwatches[3] || accent;
+  const accentRgb = packDetail?.palettes[0]?.accentRgb || packDetail?.palette?.accentRgb || hexToRgbCsv(accent) || '212, 255, 0';
+  const rgbaAccent = (alpha: number) => `rgba(${accentRgb}, ${alpha})`;
   const dockBg = packDetail?.palettes[0]?.dockBg || packDetail?.palette?.dockBg || bgSurface;
   const userBubbleBg =
-    packDetail?.palettes[0]?.userBubbleBg || packDetail?.surfaces?.userBubbleBg || `${accent}33`;
+    packDetail?.palettes[0]?.userBubbleBg || packDetail?.surfaces?.userBubbleBg || rgbaAccent(0.2);
   const aiBubbleBg =
     packDetail?.palettes[0]?.aiBubbleBg || packDetail?.surfaces?.aiBubbleBg || bgSurface;
 
@@ -79,9 +181,33 @@ const ThemeLivePreview: React.FC<{
   const tailRadius = Math.min(8, packDetail?.geometry?.bubbleTailRadius ?? 4);
   const buttonRadius = Math.min(999, packDetail?.geometry?.buttonRadius ?? 12);
   const dockCfg = packDetail?.dock;
-  const dockPlacement = dockCfg?.placement ?? ((packDetail?.geometry?.dockRadius ?? 18) > 0 ? 'floating' : 'docked');
+  const dockShape = dockCfg?.shape ?? 'standard';
+  const dockPlacement =
+    dockCfg?.placement ??
+    (dockShape === 'top_rounded'
+      ? 'docked'
+      : (packDetail?.geometry?.dockRadius ?? 18) > 0
+        ? 'floating'
+        : 'docked');
   const dockRadius = Math.min(22, dockCfg?.radius ?? packDetail?.geometry?.dockRadius ?? (dockPlacement === 'floating' ? 18 : 0));
-  const dockBorderColor = `${accent}${Math.round((dockCfg?.borderAccentMix ?? 0.35) * 255).toString(16).padStart(2, '0')}`;
+  const dockCornerRadii = dockCfg?.cornerRadii;
+  const previewDockCorners = dockCornerRadii
+    ? {
+        borderTopLeftRadius: Math.min(18, dockCornerRadii[0]),
+        borderTopRightRadius: Math.min(18, dockCornerRadii[1]),
+        borderBottomRightRadius: Math.min(18, dockCornerRadii[2]),
+        borderBottomLeftRadius: Math.min(18, dockCornerRadii[3]),
+      }
+    : dockShape === 'top_rounded'
+      ? {
+          borderTopLeftRadius: Math.max(10, dockRadius),
+          borderTopRightRadius: Math.max(10, dockRadius),
+          borderBottomRightRadius: 0,
+          borderBottomLeftRadius: 0,
+        }
+      : { borderRadius: dockRadius };
+  const dockBorderColor = rgbaAccent(dockCfg?.borderAccentMix ?? 0.35);
+  const cardLayout = packDetail?.layout?.cardLayout;
   const cardFrame = packDetail?.surfaces?.cardFrameStyle;
   const lipWidth =
     packDetail?.baseSkin === 'bento' && (!cardFrame || cardFrame === 'keycap')
@@ -99,18 +225,18 @@ const ThemeLivePreview: React.FC<{
           backgroundColor: bgDark,
           ...(cornerRadii
             ? {
-                borderTopLeftRadius: Math.min(20, cornerRadii[0]),
-                borderTopRightRadius: Math.min(20, cornerRadii[1]),
-                borderBottomRightRadius: Math.min(20, cornerRadii[2]),
-                borderBottomLeftRadius: Math.min(20, cornerRadii[3]),
-              }
+              borderTopLeftRadius: Math.min(20, cornerRadii[0]),
+              borderTopRightRadius: Math.min(20, cornerRadii[1]),
+              borderBottomRightRadius: Math.min(20, cornerRadii[2]),
+              borderBottomLeftRadius: Math.min(20, cornerRadii[3]),
+            }
             : { borderRadius: Math.max(4, cardRadius) }),
           borderColor:
             cardFrame === 'neon_frame' || cardFrame === 'hud_dual_edge'
-              ? `${accent}99`
-              : `${accent}44`,
+              ? rgbaAccent(0.6)
+              : rgbaAccent(0.27),
           ...(cardFrame === 'hud_dual_edge'
-            ? { borderTopWidth: 2, borderBottomWidth: 2, borderTopColor: accent, borderBottomColor: `${accent}99` }
+            ? { borderTopWidth: 2, borderBottomWidth: 2, borderTopColor: accent, borderBottomColor: rgbaAccent(0.6) }
             : cardFrame === 'accent_left'
               ? { borderLeftWidth: 3.5, borderLeftColor: accent }
               : null),
@@ -126,10 +252,12 @@ const ThemeLivePreview: React.FC<{
           <View
             style={[
               styles.previewBadgePill,
-              { backgroundColor: `${accent}26`, borderColor: `${accent}66`, borderRadius: buttonRadius },
+              { backgroundColor: rgbaAccent(0.15), borderColor: rgbaAccent(0.4), borderRadius: buttonRadius },
             ]}
           >
-            <Text style={[styles.previewBadgeText, { color: accent }]}>{item.badge}</Text>
+            <Text style={[styles.previewBadgeText, { color: accent }]}>
+              {cardLayout && cardLayout !== 'default' ? `${item.badge} • ${cardLayout}` : item.badge}
+            </Text>
           </View>
         </View>
 
@@ -165,7 +293,7 @@ const ThemeLivePreview: React.FC<{
                 borderTopRightRadius: bubbleRadius,
                 borderBottomLeftRadius: bubbleRadius,
                 borderBottomRightRadius: tailRadius,
-                borderColor: `${accent}88`,
+                borderColor: rgbaAccent(0.53),
               },
             ]}
           >
@@ -174,33 +302,73 @@ const ThemeLivePreview: React.FC<{
         </View>
 
         {/* Mini Dock / Composer */}
-        <View
-          style={[
-            styles.previewMiniDock,
-            {
-              backgroundColor: dockBg,
-              borderRadius: dockRadius,
-              borderColor: dockBorderColor,
-              marginHorizontal: dockPlacement === 'floating' ? 10 : -10,
-              marginBottom: dockPlacement === 'docked' ? -10 : 0,
-              paddingBottom: dockPlacement === 'docked' ? 8 : 5,
-            },
-          ]}
-        >
+        {dockShape === 'split_pills' ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              gap: 5,
+              marginHorizontal: 8,
+            }}
+          >
+            {[0, 1, 2, 3].map(idx => (
+              <View
+                key={idx}
+                style={{
+                  flex: 1,
+                  height: 16,
+                  backgroundColor: idx === 0 && dockCfg?.indicatorStyle === 'filled_block' ? accent : dockBg,
+                  borderColor: idx === 0 ? accent : dockBorderColor,
+                  borderWidth: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  ...previewDockCorners,
+                }}
+              >
+                <View
+                  style={[
+                    styles.previewDockDot,
+                    {
+                      backgroundColor:
+                        idx === 0
+                          ? dockCfg?.indicatorStyle === 'filled_block'
+                            ? '#06080D'
+                            : accent
+                          : 'rgba(255,255,255,0.28)',
+                    },
+                  ]}
+                />
+              </View>
+            ))}
+          </View>
+        ) : (
           <View
             style={[
-              styles.previewDockPill,
+              styles.previewMiniDock,
               {
-                backgroundColor:
-                  dockCfg?.indicatorStyle === 'dot' ? accent : accent,
-                borderRadius: dockCfg?.indicatorStyle === 'top_line' || dockCfg?.indicatorStyle === 'underline' ? 1 : buttonRadius,
-                height: dockCfg?.indicatorStyle === 'top_line' || dockCfg?.indicatorStyle === 'underline' ? 3 : 7,
+                backgroundColor: dockBg,
+                ...previewDockCorners,
+                borderColor: dockBorderColor,
+                marginHorizontal: dockPlacement === 'floating' ? 10 : -10,
+                marginBottom: dockPlacement === 'docked' ? -10 : 0,
+                paddingBottom: dockPlacement === 'docked' ? 8 : 5,
               },
             ]}
-          />
-          <View style={[styles.previewDockDot, { backgroundColor: accentMuted }]} />
-          <View style={[styles.previewDockDot, { backgroundColor: 'rgba(255,255,255,0.28)' }]} />
-        </View>
+          >
+            <View
+              style={[
+                styles.previewDockPill,
+                {
+                  backgroundColor: accent,
+                  borderRadius: dockCfg?.indicatorStyle === 'top_line' || dockCfg?.indicatorStyle === 'underline' ? 1 : buttonRadius,
+                  height: dockCfg?.indicatorStyle === 'top_line' || dockCfg?.indicatorStyle === 'underline' ? 3 : 7,
+                  ...(dockShape === 'notched' ? { transform: [{ translateY: -3 }] } : null),
+                },
+              ]}
+            />
+            <View style={[styles.previewDockDot, { backgroundColor: accentMuted }]} />
+            <View style={[styles.previewDockDot, { backgroundColor: 'rgba(255,255,255,0.28)' }]} />
+          </View>
+        )}
       </View>
 
       {/* Remote Screenshot Overlay when provided by the theme pack */}
@@ -219,17 +387,23 @@ const ThemeLivePreview: React.FC<{
 export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
   visible,
   activePackId,
+  activeThemeId,
   onClose,
   onApplyPack,
+  onApplyColorScheme,
   onPackUninstalled,
 }) => {
   const { palette, skin } = useTheme();
   const [catalog, setCatalog] = useState<ThemePackManifestItem[]>(() => getCatalogSync());
-  const [installedIds, setInstalledIds] = useState<string[]>(() =>
-    getInstalledThemePacksSync().map(p => p.id)
+  const [installedPacks, setInstalledPacks] = useState<NekoThemePack[]>(() =>
+    getInstalledThemePacksSync()
   );
+  const [storeTab, setStoreTab] = useState<StoreTab>('full_pack');
   const [selectedFilter, setSelectedFilter] = useState<FilterTag>('All');
   const [selectedItem, setSelectedItem] = useState<ThemePackManifestItem | null>(null);
+  const [remoteDetailPack, setRemoteDetailPack] = useState<NekoThemePack | null>(null);
+  const [showImportBox, setShowImportBox] = useState(false);
+  const [importJsonText, setImportJsonText] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [busyPackId, setBusyPackId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -237,14 +411,17 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
 
   useEffect(() => {
     if (!visible) return;
+    setStoreTab('full_pack');
     setSelectedItem(null);
+    setRemoteDetailPack(null);
+    setShowImportBox(false);
     setNotice(null);
     let cancelled = false;
 
     const syncCatalog = async () => {
       await hydrateInstalledThemePacks();
       if (cancelled) return;
-      setInstalledIds(getInstalledThemePacksSync().map(p => p.id));
+      setInstalledPacks(getInstalledThemePacksSync());
       setCatalog(getCatalogSync());
       setRefreshing(true);
       const res = await refreshThemeCatalog();
@@ -261,18 +438,37 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
 
   useEffect(() => {
     runTabFadeAnimation(viewFadeAnim, skin.animation, 0.25);
-  }, [selectedItem?.id, viewFadeAnim, skin.animation]);
+    setRemoteDetailPack(null);
+    if (!selectedItem || !selectedItem.packUrl || getPreviewPackSync(selectedItem.id)) return;
+    let cancelled = false;
+    fetchRemotePackPreview(selectedItem)
+      .then(fetched => {
+        if (!cancelled && fetched) setRemoteDetailPack(fetched);
+      })
+      .catch(() => { });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedItem, viewFadeAnim, skin.animation]);
 
-  const installedSet = useMemo(() => new Set(installedIds), [installedIds]);
+  const installedSet = useMemo(() => new Set(installedPacks.map(p => p.id)), [installedPacks]);
+
+  const combinedCatalog = useMemo(() => {
+    const existingIds = new Set(catalog.map(c => c.id));
+    const localOnly = installedPacks
+      .filter(p => !existingIds.has(p.id))
+      .map(packToManifestItem);
+    return [...localOnly, ...catalog];
+  }, [catalog, installedPacks]);
 
   const filteredCatalog = useMemo(() => {
-    if (selectedFilter === 'All') return catalog;
+    if (selectedFilter === 'All') return combinedCatalog;
     if (selectedFilter === 'Installed') {
-      return catalog.filter(item => installedSet.has(item.id));
+      return combinedCatalog.filter(item => installedSet.has(item.id));
     }
     const target = selectedFilter.toLowerCase();
-    return catalog.filter(item => item.tags.some(t => t.toLowerCase() === target));
-  }, [catalog, selectedFilter, installedSet]);
+    return combinedCatalog.filter(item => item.tags.some(t => t.toLowerCase() === target));
+  }, [combinedCatalog, selectedFilter, installedSet]);
 
   const installedItems = useMemo(
     () => filteredCatalog.filter(item => installedSet.has(item.id)),
@@ -282,6 +478,26 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
   const exploreItems = useMemo(
     () => filteredCatalog.filter(item => !installedSet.has(item.id)),
     [filteredCatalog, installedSet]
+  );
+
+  const colorSchemeEntries = useMemo(
+    () => buildColorSchemesForItems(filteredCatalog, installedSet),
+    [filteredCatalog, installedSet]
+  );
+
+  const totalColorSchemeCount = useMemo(
+    () => buildColorSchemesForItems(combinedCatalog, installedSet).length,
+    [combinedCatalog, installedSet]
+  );
+
+  const installedColorSchemes = useMemo(
+    () => colorSchemeEntries.filter(entry => entry.installed),
+    [colorSchemeEntries]
+  );
+
+  const exploreColorSchemes = useMemo(
+    () => colorSchemeEntries.filter(entry => !entry.installed),
+    [colorSchemeEntries]
   );
 
   const handleRefresh = async () => {
@@ -300,14 +516,18 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
   const handleInstallOrApply = async (
     item: ThemePackManifestItem,
     applyAfter: boolean,
-    keepCurrentColors = false
+    keepCurrentColors = false,
+    forceDownload = false
   ) => {
     setBusyPackId(item.id);
     setNotice(null);
     try {
       const existing = getInstalledThemePacksSync().find(p => p.id === item.id);
-      const pack = existing || (await installThemePack(item));
-      setInstalledIds(getInstalledThemePacksSync().map(p => p.id));
+      const needsUpdate = existing ? compareSemver(item.version, existing.version) > 0 : false;
+      const pack = (!existing || needsUpdate || forceDownload)
+        ? await installThemePack(item)
+        : existing;
+      setInstalledPacks(getInstalledThemePacksSync());
       if (applyAfter) {
         await onApplyPack(pack, { keepCurrentColors });
         setNotice(
@@ -316,10 +536,46 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
             : `${pack.name} applied.`
         );
       } else {
-        setNotice(`${pack.name} installed.`);
+        setNotice(needsUpdate ? `${pack.name} updated to v${pack.version}.` : `${pack.name} installed.`);
       }
     } catch (err: any) {
       setNotice(err?.message || 'Failed to install theme pack.');
+    } finally {
+      setBusyPackId(null);
+    }
+  };
+
+  const handleInstallOrApplyColorScheme = async (
+    packItem: ThemePackManifestItem,
+    paletteId: string
+  ) => {
+    const busyKey = `color:${paletteId}`;
+    setBusyPackId(busyKey);
+    setNotice(null);
+    try {
+      const existing = getInstalledThemePacksSync().find(p => p.id === packItem.id);
+      const needsUpdate = existing ? compareSemver(packItem.version, existing.version) > 0 : false;
+      const pack = (!existing || needsUpdate)
+        ? await installThemePack(packItem)
+        : existing;
+      setInstalledPacks(getInstalledThemePacksSync());
+
+      const matchedPalette =
+        pack.palettes.find(p => p.id === paletteId) ||
+        pack.palettes.find(p => p.id === pack.defaultPaletteId) ||
+        pack.palettes[0];
+      const resolvedId = matchedPalette?.id || pack.defaultPaletteId || paletteId;
+      const resolvedName = matchedPalette?.name || pack.name;
+
+      if (onApplyColorScheme) {
+        await onApplyColorScheme(pack, resolvedId);
+        setNotice(`${resolvedName} color scheme applied (keeping your current UI skin).`);
+      } else {
+        await onApplyPack(pack, { keepCurrentColors: false });
+        setNotice(`${resolvedName} applied.`);
+      }
+    } catch (err: any) {
+      setNotice(err?.message || 'Failed to apply color scheme.');
     } finally {
       setBusyPackId(null);
     }
@@ -329,18 +585,94 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
     setBusyPackId(item.id);
     try {
       await uninstallThemePack(item.id);
-      setInstalledIds(getInstalledThemePacksSync().map(p => p.id));
-      if (activePackId === item.id) {
-        await onPackUninstalled?.(item.id);
+      setInstalledPacks(getInstalledThemePacksSync());
+      await onPackUninstalled?.(item.id);
+      if (selectedItem?.id === item.id && !item.packUrl) {
+        setSelectedItem(null);
       }
       setNotice(`${item.name} uninstalled.`);
+    } catch (err: any) {
+      setNotice(err?.message || 'Failed to uninstall theme pack.');
     } finally {
       setBusyPackId(null);
     }
   };
 
-  const detailPack = selectedItem ? getPreviewPackSync(selectedItem.id) : null;
-  const isDetailInstalled = selectedItem ? installedSet.has(selectedItem.id) : false;
+  const handleImportPackJson = async () => {
+    setBusyPackId('__import__');
+    setNotice(null);
+    try {
+      const pack = await installThemePackFromJson(importJsonText);
+      setInstalledPacks(getInstalledThemePacksSync());
+      await onApplyPack(pack, { keepCurrentColors: false });
+      setImportJsonText('');
+      setShowImportBox(false);
+      setNotice(`Imported & applied ${pack.name} (v${pack.version}).`);
+    } catch (err: any) {
+      setNotice(err?.message || 'Invalid theme pack JSON/JSONC.');
+    } finally {
+      setBusyPackId(null);
+    }
+  };
+
+  const handlePickThemeFile = async () => {
+    setNotice(null);
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: ['application/json', 'text/plain', '*/*'],
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets || !res.assets[0]) return;
+      const asset = res.assets[0];
+      setBusyPackId('__import__');
+
+      let content = '';
+      if (Platform.OS === 'web') {
+        content = asset.file
+          ? await asset.file.text()
+          : asset.uri
+            ? await (await fetch(asset.uri)).text()
+            : '';
+      } else if (asset.uri) {
+        content = await FileSystem.readAsStringAsync(asset.uri, {
+          encoding: FileSystem.EncodingType.UTF8,
+        });
+      }
+
+      if (!content.trim()) {
+        setNotice('Selected file is empty.');
+        return;
+      }
+      if (content.length > 512 * 1024) {
+        setNotice('Theme file is too large (max 512 KB).');
+        return;
+      }
+
+      setImportJsonText(content);
+      const pack = await installThemePackFromJson(content);
+      setInstalledPacks(getInstalledThemePacksSync());
+      await onApplyPack(pack, { keepCurrentColors: false });
+      setImportJsonText('');
+      setShowImportBox(false);
+      setNotice(`Imported "${asset.name || pack.name}" & applied v${pack.version}.`);
+    } catch (err: any) {
+      setNotice(err?.message || 'Could not import theme file.');
+    } finally {
+      setBusyPackId(null);
+    }
+  };
+
+  const detailPack = selectedItem ? (getPreviewPackSync(selectedItem.id) || remoteDetailPack) : null;
+  const installedDetailPack = selectedItem
+    ? installedPacks.find(p => p.id === selectedItem.id)
+    : undefined;
+  const isDetailInstalled = Boolean(installedDetailPack);
+  const isDetailUpdateAvailable = Boolean(
+    selectedItem &&
+    selectedItem.packUrl &&
+    installedDetailPack &&
+    compareSemver(selectedItem.version, installedDetailPack.version) > 0
+  );
   const isDetailActive = selectedItem ? activePackId === selectedItem.id : false;
 
   const renderSectionDivider = (label: string, count: number) => (
@@ -457,6 +789,125 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
     );
   };
 
+  const renderColorSchemeCard = (entry: StoreColorSchemeEntry) => {
+    const isPackInstalled = installedSet.has(entry.packItem.id);
+    const isActiveColor = activeThemeId === entry.paletteId;
+    const isBusy = busyPackId === `color:${entry.paletteId}` || busyPackId === entry.packItem.id;
+
+    return (
+      <TouchableOpacity
+        key={entry.key}
+        activeOpacity={0.85}
+        onPress={() => setSelectedItem(entry.packItem)}
+        style={[
+          styles.colorSchemeCard,
+          {
+            backgroundColor: palette.bgSurface,
+            borderRadius: skin.cardRadius,
+            borderColor: isActiveColor ? palette.accent : 'rgba(255, 255, 255, 0.1)',
+          },
+        ]}
+      >
+        <View
+          style={[
+            styles.colorSchemePreviewStrip,
+            { backgroundColor: entry.bgDark, borderColor: `rgba(${entry.accentRgb}, 0.25)` },
+          ]}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+            <View
+              style={[
+                styles.colorPreviewBubble,
+                { backgroundColor: entry.aiBubbleBg || entry.bgSurfaceSubtle },
+              ]}
+            >
+              <View style={[styles.colorPreviewLine, { width: 34, backgroundColor: '#E2E8F0', opacity: 0.7 }]} />
+            </View>
+            <View
+              style={[
+                styles.colorPreviewBubble,
+                {
+                  backgroundColor: entry.userBubbleBg || `rgba(${entry.accentRgb}, 0.24)`,
+                  borderWidth: 1,
+                  borderColor: entry.accent,
+                },
+              ]}
+            >
+              <View style={[styles.colorPreviewLine, { width: 28, backgroundColor: entry.accent }]} />
+            </View>
+          </View>
+          <View
+            style={[
+              styles.colorHexPill,
+              { backgroundColor: `rgba(${entry.accentRgb}, 0.18)`, borderColor: `rgba(${entry.accentRgb}, 0.45)` },
+            ]}
+          >
+            <Text style={[styles.colorHexPillText, { color: entry.accent }]}>
+              {entry.accent.toUpperCase()}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.colorCardBody}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardTitle} numberOfLines={1}>
+              {entry.name}
+            </Text>
+            <Text style={styles.colorPackMeta} numberOfLines={1}>
+              from {entry.packItem.name} • #{entry.packItem.tags[0] || 'Theme'}
+            </Text>
+            <View style={[styles.swatchesRow, { marginTop: 8 }]}>
+              {[entry.bgDark, entry.bgSurface, entry.bgSurfaceSubtle, entry.accent].map((hex, i) => (
+                <View
+                  key={`${entry.key}-sw-${i}`}
+                  style={[styles.swatchDot, { backgroundColor: hex }]}
+                />
+              ))}
+            </View>
+          </View>
+
+          <TouchableOpacity
+            disabled={isBusy || isActiveColor}
+            onPress={() => void handleInstallOrApplyColorScheme(entry.packItem, entry.paletteId)}
+            activeOpacity={0.82}
+            style={[
+              styles.actionBtn,
+              {
+                borderRadius: Math.min(18, skin.buttonRadius),
+                backgroundColor: isActiveColor
+                  ? `rgba(${palette.accentRgb}, 0.18)`
+                  : isPackInstalled
+                    ? palette.bgSurfaceSubtle
+                    : palette.accent,
+                borderColor: isActiveColor ? palette.accent : 'transparent',
+                borderWidth: isActiveColor ? 1 : 0,
+              },
+            ]}
+          >
+            {isBusy ? (
+              <ActivityIndicator
+                size="small"
+                color={isPackInstalled ? palette.accent : '#0A0D12'}
+              />
+            ) : isActiveColor ? (
+              <>
+                <Check size={13} color={palette.accent} />
+                <Text style={[styles.actionBtnText, { color: palette.accent }]}>Active</Text>
+              </>
+            ) : isPackInstalled ? (
+              <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>Apply</Text>
+            ) : (
+              <>
+                <Download size={13} color="#0A0D12" />
+                <Text style={[styles.actionBtnText, { color: '#0A0D12' }]}>Install</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <BottomSheetModal
       visible={visible}
@@ -487,23 +938,35 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
           <Text style={styles.headerSubtitle} numberOfLines={1}>
             {selectedItem
               ? `by @${selectedItem.author} • v${selectedItem.version}`
-              : `${catalog.length} optional themes • GitHub synced`}
+              : storeTab === 'full_pack'
+                ? `${catalog.length} full theme packs • GitHub synced`
+                : `${totalColorSchemeCount} color schemes • keeps current skin`}
           </Text>
         </View>
 
         {!selectedItem && (
-          <TouchableOpacity
-            onPress={handleRefresh}
-            disabled={refreshing}
-            style={[styles.iconBtn, { backgroundColor: palette.bgSurfaceSubtle, marginRight: 8 }]}
-            activeOpacity={0.75}
-          >
-            {refreshing ? (
-              <ActivityIndicator size="small" color={palette.accent} />
-            ) : (
-              <RefreshCw size={15} color={palette.accent} />
-            )}
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginRight: 8 }}>
+            <TouchableOpacity
+              onPress={() => setShowImportBox(v => !v)}
+              style={[styles.iconBtn, { backgroundColor: showImportBox ? `rgba(${palette.accentRgb}, 0.2)` : palette.bgSurfaceSubtle }]}
+              activeOpacity={0.75}
+              accessibilityLabel="Import custom JSON/JSONC theme pack"
+            >
+              <Upload size={15} color={palette.accent} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleRefresh}
+              disabled={refreshing}
+              style={[styles.iconBtn, { backgroundColor: palette.bgSurfaceSubtle }]}
+              activeOpacity={0.75}
+            >
+              {refreshing ? (
+                <ActivityIndicator size="small" color={palette.accent} />
+              ) : (
+                <RefreshCw size={15} color={palette.accent} />
+              )}
+            </TouchableOpacity>
+          </View>
         )}
 
         <TouchableOpacity
@@ -535,6 +998,62 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
       <Animated.View style={{ flex: 1, opacity: viewFadeAnim }}>
         {!selectedItem ? (
           <>
+            {/* 2-Tab Switcher: Full Pack vs Color Scheme */}
+            <View
+              style={[
+                styles.storeTabBar,
+                { backgroundColor: palette.bgSurface, borderRadius: skin.pillRadius },
+              ]}
+            >
+              <TouchableOpacity
+                onPress={() => setStoreTab('full_pack')}
+                activeOpacity={0.82}
+                style={[
+                  styles.storeTabBtn,
+                  { borderRadius: Math.max(8, skin.pillRadius - 4) },
+                  storeTab === 'full_pack' && {
+                    backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
+                    borderColor: `rgba(${palette.accentRgb}, 0.45)`,
+                    borderWidth: 1,
+                  },
+                ]}
+              >
+                <Layers size={14} color={storeTab === 'full_pack' ? palette.accent : '#94A3B8'} />
+                <Text
+                  style={[
+                    styles.storeTabText,
+                    { color: storeTab === 'full_pack' ? palette.accent : '#CBD5E1' },
+                  ]}
+                >
+                  Full Pack ({combinedCatalog.length})
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setStoreTab('color_scheme')}
+                activeOpacity={0.82}
+                style={[
+                  styles.storeTabBtn,
+                  { borderRadius: Math.max(8, skin.pillRadius - 4) },
+                  storeTab === 'color_scheme' && {
+                    backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
+                    borderColor: `rgba(${palette.accentRgb}, 0.45)`,
+                    borderWidth: 1,
+                  },
+                ]}
+              >
+                <Palette size={14} color={storeTab === 'color_scheme' ? palette.accent : '#94A3B8'} />
+                <Text
+                  style={[
+                    styles.storeTabText,
+                    { color: storeTab === 'color_scheme' ? palette.accent : '#CBD5E1' },
+                  ]}
+                >
+                  Color Scheme ({totalColorSchemeCount})
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             {/* Filter Chips */}
             <View style={styles.filterRow}>
               {FILTER_TAGS.map(tag => {
@@ -567,35 +1086,142 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
 
             <View style={styles.headerDivider} />
 
+            {showImportBox && (
+              <View
+                style={{
+                  padding: 12,
+                  marginBottom: 12,
+                  borderRadius: skin.cardRadius,
+                  backgroundColor: palette.bgSurface,
+                  borderWidth: 1,
+                  borderColor: `rgba(${palette.accentRgb}, 0.3)`,
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', marginBottom: 4 }}>
+                  Import Theme Pack (JSON / JSONC)
+                </Text>
+                <Text style={{ color: '#94A3B8', fontSize: 11.5, marginBottom: 8 }}>
+                  Pick a theme file from device or paste JSON/JSONC below
+                </Text>
+                <TouchableOpacity
+                  disabled={busyPackId === '__import__'}
+                  onPress={() => void handlePickThemeFile()}
+                  activeOpacity={0.82}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 7,
+                    paddingVertical: 9,
+                    marginBottom: 8,
+                    borderRadius: skin.buttonRadius,
+                    backgroundColor: palette.bgSurfaceSubtle,
+                    borderWidth: 1,
+                    borderColor: `rgba(${palette.accentRgb}, 0.4)`,
+                  }}
+                >
+                  <FolderOpen size={14} color={palette.accent} />
+                  <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
+                    Choose .json / .jsonc File
+                  </Text>
+                </TouchableOpacity>
+                <BottomSheetGestureLock>
+                  <TextInput
+                    style={{
+                      backgroundColor: 'rgba(255,255,255,0.05)',
+                      color: '#FFFFFF',
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: 'rgba(255,255,255,0.12)',
+                      padding: 10,
+                      height: 88,
+                      fontSize: 12,
+                      textAlignVertical: 'top',
+                    }}
+                    multiline
+                    value={importJsonText}
+                    onChangeText={setImportJsonText}
+                    placeholder="Paste NekoChat Theme Pack JSON or JSONC..."
+                    placeholderTextColor="#64748b"
+                  />
+                </BottomSheetGestureLock>
+                <TouchableOpacity
+                  disabled={busyPackId === '__import__'}
+                  onPress={handleImportPackJson}
+                  style={{
+                    marginTop: 8,
+                    paddingVertical: 9,
+                    borderRadius: skin.buttonRadius,
+                    backgroundColor: palette.accent,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ color: '#0A0D12', fontSize: 12.5, fontWeight: '800' }}>
+                    {busyPackId === '__import__' ? 'Validating...' : 'Validate, Install & Apply'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             <BottomSheetScrollView
               style={{ flex: 1 }}
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
             >
-              {filteredCatalog.length === 0 ? (
-                <View style={[styles.emptyBox, { backgroundColor: palette.bgSurface }]}>
-                  <Text style={styles.emptyTitle}>No themes in &ldquo;{selectedFilter}&rdquo;</Text>
-                  <Text style={styles.emptyDesc}>
-                    Tap All to browse every theme pack or install one to see it here.
-                  </Text>
-                </View>
-              ) : selectedFilter === 'All' && installedItems.length > 0 ? (
-                <>
-                  {renderSectionDivider('INSTALLED', installedItems.length)}
-                  {installedItems.map(renderThemeCard)}
-                  {exploreItems.length > 0 && (
+              <AnimatedTabTransition transitionKey={storeTab} slideOffset={6}>
+                {storeTab === 'full_pack' ? (
+                  filteredCatalog.length === 0 ? (
+                    <View style={[styles.emptyBox, { backgroundColor: palette.bgSurface }]}>
+                      <Text style={styles.emptyTitle}>No themes in &ldquo;{selectedFilter}&rdquo;</Text>
+                      <Text style={styles.emptyDesc}>
+                        Tap All to browse every theme pack or install one to see it here.
+                      </Text>
+                    </View>
+                  ) : selectedFilter === 'All' && installedItems.length > 0 ? (
                     <>
-                      {renderSectionDivider('EXPLORE CATALOG', exploreItems.length)}
-                      {exploreItems.map(renderThemeCard)}
+                      {renderSectionDivider('INSTALLED FULL PACKS', installedItems.length)}
+                      {installedItems.map(renderThemeCard)}
+                      {exploreItems.length > 0 && (
+                        <>
+                          {renderSectionDivider('EXPLORE FULL PACKS', exploreItems.length)}
+                          {exploreItems.map(renderThemeCard)}
+                        </>
+                      )}
                     </>
-                  )}
-                </>
-              ) : (
-                <>
-                  {renderSectionDivider(selectedFilter.toUpperCase(), filteredCatalog.length)}
-                  {filteredCatalog.map(renderThemeCard)}
-                </>
-              )}
+                  ) : (
+                    <>
+                      {renderSectionDivider(selectedFilter.toUpperCase(), filteredCatalog.length)}
+                      {filteredCatalog.map(renderThemeCard)}
+                    </>
+                  )
+                ) : colorSchemeEntries.length === 0 ? (
+                  <View style={[styles.emptyBox, { backgroundColor: palette.bgSurface }]}>
+                    <Text style={styles.emptyTitle}>No color schemes in &ldquo;{selectedFilter}&rdquo;</Text>
+                    <Text style={styles.emptyDesc}>
+                      Tap All to browse every standalone color scheme from the catalog.
+                    </Text>
+                  </View>
+                ) : selectedFilter === 'All' && installedColorSchemes.length > 0 ? (
+                  <>
+                    {renderSectionDivider('INSTALLED COLOR SCHEMES', installedColorSchemes.length)}
+                    {installedColorSchemes.map(renderColorSchemeCard)}
+                    {exploreColorSchemes.length > 0 && (
+                      <>
+                        {renderSectionDivider('EXPLORE COLOR SCHEMES', exploreColorSchemes.length)}
+                        {exploreColorSchemes.map(renderColorSchemeCard)}
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {renderSectionDivider(
+                      `${selectedFilter.toUpperCase()} SCHEMES`,
+                      colorSchemeEntries.length
+                    )}
+                    {colorSchemeEntries.map(renderColorSchemeCard)}
+                  </>
+                )}
+              </AnimatedTabTransition>
             </BottomSheetScrollView>
           </>
         ) : (
@@ -647,12 +1273,12 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                     {detailPack?.geometry?.cardCornerRadii
                       ? `Corners [${detailPack.geometry.cardCornerRadii.join('/')}]`
                       : `Card ${detailPack?.geometry?.cardRadius ?? 20}px`}{' '}
-                    • Bubble {detailPack?.geometry?.bubbleRadius ?? 20}px
+                    • Cards: {detailPack?.layout?.cardLayout || 'default'}
                   </Text>
                   <Text style={styles.specSub}>
                     Frame: {detailPack?.surfaces?.cardFrameStyle || 'default'} • Dock:{' '}
                     {detailPack?.dock
-                      ? `${detailPack.dock.placement || 'custom'} (${detailPack.dock.indicatorStyle || 'pill'})`
+                      ? `${detailPack.dock.shape || detailPack.dock.placement || 'custom'}${detailPack.dock.cornerRadii ? ` [${detailPack.dock.cornerRadii.join('/')}]` : ''} (${detailPack.dock.indicatorStyle || 'pill'})`
                       : detailPack?.layout?.navBarStyle || 'skin default'}
                   </Text>
                 </View>
@@ -666,30 +1292,41 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                     INCLUDED COLOR SCHEMES ({detailPack.palettes.length})
                   </Text>
                   <View style={{ gap: 6 }}>
-                    {detailPack.palettes.map(pal => (
-                      <View
-                        key={pal.id}
-                        style={[
-                          styles.detailSwatchItem,
-                          {
-                            backgroundColor: palette.bgSurfaceSubtle,
-                            justifyContent: 'space-between',
-                            paddingVertical: 8,
-                            paddingHorizontal: 10,
-                          },
-                        ]}
-                      >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                          <View style={[styles.detailSwatchColor, { backgroundColor: pal.bgDark }]} />
-                          <View style={[styles.detailSwatchColor, { backgroundColor: pal.bgSurface }]} />
-                          <View style={[styles.detailSwatchColor, { backgroundColor: pal.accent }]} />
-                          <Text style={[styles.detailSwatchHex, { fontWeight: '700' }]} numberOfLines={1}>
-                            {pal.name}
+                    {detailPack.palettes.map(pal => {
+                      const isThisColorActive = activeThemeId === pal.id;
+                      const isColorBusy = busyPackId === `color:${pal.id}`;
+                      return (
+                        <TouchableOpacity
+                          key={pal.id}
+                          disabled={isColorBusy}
+                          onPress={() => void handleInstallOrApplyColorScheme(selectedItem, pal.id)}
+                          activeOpacity={0.8}
+                          style={[
+                            styles.detailSwatchItem,
+                            {
+                              backgroundColor: palette.bgSurfaceSubtle,
+                              justifyContent: 'space-between',
+                              paddingVertical: 8,
+                              paddingHorizontal: 10,
+                              borderWidth: isThisColorActive ? 1 : 0,
+                              borderColor: isThisColorActive ? pal.accent : 'transparent',
+                            },
+                          ]}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                            <View style={[styles.detailSwatchColor, { backgroundColor: pal.bgDark }]} />
+                            <View style={[styles.detailSwatchColor, { backgroundColor: pal.bgSurface }]} />
+                            <View style={[styles.detailSwatchColor, { backgroundColor: pal.accent }]} />
+                            <Text style={[styles.detailSwatchHex, { fontWeight: '700' }]} numberOfLines={1}>
+                              {pal.name}
+                            </Text>
+                          </View>
+                          <Text style={[styles.detailSwatchHex, { color: pal.accent, fontWeight: '800' }]}>
+                            {isColorBusy ? '...' : isThisColorActive ? '✓ Active' : 'Use Colors'}
                           </Text>
-                        </View>
-                        <Text style={[styles.detailSwatchHex, { color: pal.accent }]}>{pal.accent}</Text>
-                      </View>
-                    ))}
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
                 </>
               ) : (
@@ -711,23 +1348,31 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
             <View style={{ gap: 8, marginTop: 4 }}>
               <View style={styles.detailActions}>
                 <TouchableOpacity
-                  disabled={busyPackId === selectedItem.id || isDetailActive}
-                  onPress={() => void handleInstallOrApply(selectedItem, true, false)}
+                  disabled={busyPackId === selectedItem.id || (isDetailActive && !isDetailUpdateAvailable)}
+                  onPress={() => void handleInstallOrApply(selectedItem, true, false, isDetailUpdateAvailable)}
                   activeOpacity={0.85}
                   style={[
                     styles.primaryDetailBtn,
                     {
                       borderRadius: skin.buttonRadius,
-                      backgroundColor: isDetailActive
-                        ? `rgba(${palette.accentRgb}, 0.2)`
-                        : palette.accent,
-                      borderWidth: isDetailActive ? 1 : 0,
+                      backgroundColor:
+                        isDetailActive && !isDetailUpdateAvailable
+                          ? `rgba(${palette.accentRgb}, 0.2)`
+                          : palette.accent,
+                      borderWidth: isDetailActive && !isDetailUpdateAvailable ? 1 : 0,
                       borderColor: palette.accent,
                     },
                   ]}
                 >
                   {busyPackId === selectedItem.id ? (
                     <ActivityIndicator size="small" color={isDetailActive ? palette.accent : '#0A0D12'} />
+                  ) : isDetailUpdateAvailable ? (
+                    <>
+                      <Download size={16} color="#0A0D12" />
+                      <Text style={[styles.primaryDetailBtnText, { color: '#0A0D12' }]}>
+                        Update to v{selectedItem.version}
+                      </Text>
+                    </>
                   ) : isDetailActive ? (
                     <>
                       <Check size={16} color={palette.accent} />
@@ -1171,5 +1816,71 @@ const styles = StyleSheet.create({
     color: '#CBD5E1',
     fontSize: 12.5,
     fontWeight: '700',
+  },
+  storeTabBar: {
+    flexDirection: 'row',
+    padding: 4,
+    gap: 6,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  storeTabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  storeTabText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  colorSchemeCard: {
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  colorSchemePreviewStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  colorPreviewBubble: {
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  colorPreviewLine: {
+    height: 4,
+    borderRadius: 2,
+  },
+  colorHexPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  colorHexPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  colorCardBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  colorPackMeta: {
+    color: '#94A3B8',
+    fontSize: 11.5,
+    marginTop: 2,
   },
 });

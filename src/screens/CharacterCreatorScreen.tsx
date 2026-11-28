@@ -26,8 +26,9 @@ import {
   MessageSquare,
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Character, ContentRating } from '../types';
+import type { Character, ContentRating, Lorebook } from '../types';
 import { useTheme } from '../theme/ThemeContext';
+import { confirmAction, showNoticeAlert } from '../utils/platformAlert';
 import { getCardSurfaceStyle, getScreenBg, getSurfaceBg } from '../theme/skins';
 import { estimateTokens } from '../services/tokenOptimizerService';
 import { compressImageFile } from '../utils/imageUtils';
@@ -35,6 +36,7 @@ import { compressImageFile } from '../utils/imageUtils';
 interface CharacterCreatorScreenProps {
   visible: boolean;
   editingCharacter?: Character | null;
+  availableLorebooks?: Lorebook[];
   fallbackAvatar: string;
   onCancel: () => void;
   onSave: (character: Character) => Promise<void> | void;
@@ -54,6 +56,7 @@ const SUGGESTED_TAGS = [
 export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
   visible,
   editingCharacter,
+  availableLorebooks = [],
   fallbackAvatar,
   onCancel,
   onSave,
@@ -61,6 +64,7 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
   const { palette, skin } = useTheme();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const focusedFieldRef = useRef<'personality' | 'scenario' | 'background' | 'greeting' | 'exampleDialogs' | 'systemPrompt'>('personality');
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
@@ -85,28 +89,43 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
   const [name, setName] = useState('');
   const [chatName, setChatName] = useState('');
   const [bio, setBio] = useState('');
+  const [description, setDescription] = useState('');
+  const [ageStr, setAgeStr] = useState('');
   const [avatar, setAvatar] = useState(fallbackAvatar);
+  const [coverUrl, setCoverUrl] = useState('');
   const [tags, setTags] = useState<string[]>(['Anime', 'Roleplay']);
   const [tagInput, setTagInput] = useState('');
   const [rating, setRating] = useState<ContentRating>('SFW');
   const [personality, setPersonality] = useState('');
+  const [background, setBackground] = useState('');
   const [scenario, setScenario] = useState('');
   const [greetings, setGreetings] = useState<string[]>(['']);
   const [activeGreetingIdx, setActiveGreetingIdx] = useState(0);
   const [greetingPreviewMode, setGreetingPreviewMode] = useState(false);
   const [exampleDialogs, setExampleDialogs] = useState('');
+  const [systemPromptText, setSystemPromptText] = useState('');
+  const [lorebookIds, setLorebookIds] = useState<string[]>([]);
+  const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const markDirty = () => {
+    if (!isDirty) setIsDirty(true);
+  };
 
   useEffect(() => {
     if (!visible) return;
     if (editingCharacter) {
       setName(editingCharacter.name || '');
       setChatName(editingCharacter.chatName || '');
-      setBio(editingCharacter.tagline || editingCharacter.description || '');
+      setBio(editingCharacter.tagline || '');
+      setDescription(editingCharacter.description || editingCharacter.tagline || '');
+      setAgeStr(typeof editingCharacter.age === 'number' && editingCharacter.age > 0 ? String(editingCharacter.age) : '');
       setAvatar(editingCharacter.avatar || fallbackAvatar);
+      setCoverUrl(editingCharacter.coverUrl || '');
       setTags(editingCharacter.tags?.length ? editingCharacter.tags.slice(0, 10) : ['Anime', 'Roleplay']);
       setRating(editingCharacter.contentRating || 'SFW');
       setPersonality(editingCharacter.personality || '');
+      setBackground(editingCharacter.background || '');
       setScenario(editingCharacter.scenario || '');
       const allG = [
         editingCharacter.firstMessage || '',
@@ -114,30 +133,71 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
       ].filter((g, i) => i === 0 || g.trim().length > 0);
       setGreetings(allG.length > 0 ? allG : ['']);
       setActiveGreetingIdx(0);
-      setExampleDialogs(editingCharacter.systemPrompt || '');
+      setExampleDialogs(editingCharacter.exampleDialogue || '');
+      setSystemPromptText(editingCharacter.systemPrompt || '');
+      setLorebookIds(editingCharacter.lorebookIds ? [...editingCharacter.lorebookIds] : []);
     } else {
       setName('');
       setChatName('');
       setBio('');
+      setDescription('');
+      setAgeStr('');
       setAvatar(fallbackAvatar);
+      setCoverUrl('');
       setTags(['Anime', 'Roleplay']);
       setRating('SFW');
       setPersonality('');
+      setBackground('');
       setScenario('');
       setGreetings(['']);
       setActiveGreetingIdx(0);
       setExampleDialogs('');
+      setSystemPromptText('');
+      setLorebookIds([]);
     }
     setTagInput('');
     setGreetingPreviewMode(false);
+    setIsDirty(false);
   }, [visible, editingCharacter, fallbackAvatar]);
 
   const personalityTokens = useMemo(() => estimateTokens(personality), [personality]);
+  const backgroundTokens = useMemo(() => estimateTokens(background), [background]);
   const scenarioTokens = useMemo(() => estimateTokens(scenario), [scenario]);
   const currentGreeting = greetings[activeGreetingIdx] ?? '';
   const greetingTokens = useMemo(() => estimateTokens(currentGreeting), [currentGreeting]);
   const exampleTokens = useMemo(() => estimateTokens(exampleDialogs), [exampleDialogs]);
-  const totalDefTokens = personalityTokens + scenarioTokens + greetingTokens + exampleTokens;
+  const systemPromptTokens = useMemo(() => estimateTokens(systemPromptText), [systemPromptText]);
+  const totalDefTokens = personalityTokens + backgroundTokens + scenarioTokens + greetingTokens + exampleTokens + systemPromptTokens;
+
+  const handleRequestClose = async () => {
+    if (isDirty) {
+      const ok = await confirmAction(
+        'Discard Unsaved Changes?',
+        'You have unsaved edits on this character card. Discard them?',
+        'Discard'
+      );
+      if (!ok) return;
+    }
+    onCancel();
+  };
+
+  const handleInsertMacro = (macro: string) => {
+    markDirty();
+    const target = focusedFieldRef.current;
+    if (target === 'scenario') {
+      setScenario(prev => (prev ? `${prev} ${macro}` : macro));
+    } else if (target === 'background') {
+      setBackground(prev => (prev ? `${prev} ${macro}` : macro));
+    } else if (target === 'greeting') {
+      setGreetings(prev => prev.map((g, i) => (i === activeGreetingIdx ? (g ? `${g} ${macro}` : macro) : g)));
+    } else if (target === 'exampleDialogs') {
+      setExampleDialogs(prev => (prev ? `${prev} ${macro}` : macro));
+    } else if (target === 'systemPrompt') {
+      setSystemPromptText(prev => (prev ? `${prev} ${macro}` : macro));
+    } else {
+      setPersonality(prev => (prev ? `${prev} ${macro}` : macro));
+    }
+  };
 
   const handlePickAvatar = async () => {
     try {
@@ -150,13 +210,17 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
           if (file) {
             const compressed = await compressImageFile(file, 720);
             setAvatar(compressed);
+            markDirty();
           }
         };
         input.click();
         return;
       }
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) return;
+      if (!perm.granted) {
+        showNoticeAlert('Permission Needed', 'Please allow photo library access in Settings to choose a character avatar.');
+        return;
+      }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
@@ -167,8 +231,11 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
       if (!result.canceled && result.assets?.[0]) {
         const asset = result.assets[0];
         setAvatar(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
+        markDirty();
       }
-    } catch {}
+    } catch (e: any) {
+      showNoticeAlert('Upload Error', e?.message || 'Could not pick avatar image.');
+    }
   };
 
   const handleAddTag = (raw: string) => {
@@ -176,6 +243,7 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
     if (!clean || tags.length >= 10) return;
     if (!tags.some(t => t.toLowerCase() === clean.toLowerCase())) {
       setTags(prev => [...prev, clean]);
+      markDirty();
     }
     setTagInput('');
   };
@@ -183,7 +251,7 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
   const handleSave = async () => {
     const cleanName = name.trim();
     if (!cleanName) {
-      alert('Please enter a Character Name / Title.');
+      showNoticeAlert('Missing Name', 'Please enter a Character Name / Title.');
       return;
     }
     setSaving(true);
@@ -192,18 +260,24 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
       const firstMessage =
         cleanGreetings[0] || `*${chatName.trim() || cleanName} looks over and greets you.* "Hello."`;
       const alternateGreetings = cleanGreetings.slice(1);
+      const parsedAge = parseInt(ageStr.trim(), 10);
 
       const nextChar: Character = {
         ...(editingCharacter || {}),
         id: editingCharacter?.id || `user_char_${Date.now()}`,
         name: cleanName,
         chatName: chatName.trim() || undefined,
-        tagline: bio.trim() || 'Custom AI Companion',
-        description: bio.trim() || scenario.trim() || personality.trim() || 'A user-created companion.',
+        tagline: bio.trim() || description.trim().slice(0, 120) || 'Custom AI Companion',
+        description: description.trim() || bio.trim() || scenario.trim() || personality.trim() || 'A user-created companion.',
+        ...(Number.isFinite(parsedAge) && parsedAge > 0 ? { age: parsedAge } : { age: undefined }),
         avatar: avatar.trim() || fallbackAvatar,
+        coverUrl: coverUrl.trim() || undefined,
         personality: personality.trim() || 'Warm, attentive, and responsive.',
+        background: background.trim() || undefined,
         scenario: scenario.trim() || 'Meeting in a comfortable setting.',
-        systemPrompt: exampleDialogs.trim() || undefined,
+        exampleDialogue: exampleDialogs.trim() || undefined,
+        systemPrompt: systemPromptText.trim() || undefined,
+        lorebookIds: lorebookIds.length > 0 ? lorebookIds : undefined,
         firstMessage,
         alternateGreetings: alternateGreetings.length > 0 ? alternateGreetings : undefined,
         tags: tags.length > 0 ? tags : ['Anime', 'Custom'],
@@ -216,6 +290,9 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
         isFavorite: editingCharacter?.isFavorite || false,
       };
       await onSave(nextChar);
+      setIsDirty(false);
+    } catch (err: any) {
+      showNoticeAlert('Save Error', err?.message || 'Failed to save character card.');
     } finally {
       setSaving(false);
     }
@@ -230,7 +307,7 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onCancel}>
+    <Modal visible={visible} animationType="slide" onRequestClose={handleRequestClose}>
       <SafeAreaView style={[styles.safe, { backgroundColor: getScreenBg(palette, skin) }]}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -246,12 +323,12 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
               },
             ]}
           >
-            <TouchableOpacity onPress={onCancel} style={styles.headerBackBtn} activeOpacity={0.75}>
+            <TouchableOpacity onPress={handleRequestClose} style={styles.headerBackBtn} activeOpacity={0.75}>
               <ArrowLeft size={20} color="#FFFFFF" />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
               <Text style={styles.headerTitle}>
-                {editingCharacter ? 'Edit Character' : 'Create Character'}
+                {editingCharacter?.id ? 'Edit Character' : 'Create Character'}
               </Text>
               <Text style={{ color: '#94a3b8', fontSize: 11.5 }}>
                 {totalDefTokens} definition tokens • 100% Local
@@ -321,14 +398,16 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                   <Image source={{ uri: avatar || fallbackAvatar }} style={styles.liveCardImg} />
                   <View style={styles.liveCardTopBadge}>
                     <MessageSquare size={10} color="#fff" />
-                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>0</Text>
+                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>
+                      {editingCharacter?.totalChats || 0}
+                    </Text>
                   </View>
                   <View style={styles.liveCardFooter}>
                     <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }} numberOfLines={1}>
                       {name.trim() || 'Untitled'}
                     </Text>
                     <Text style={{ color: palette.accent, fontSize: 10, fontWeight: '700' }}>
-                      {rating === 'NSFW' ? '18+ NSFW' : 'SFW'} • {totalDefTokens}t
+                      {rating === 'NSFW' ? '18+ NSFW' : rating === 'Mature' ? '16+ Mature' : 'SFW'} • {totalDefTokens}t
                     </Text>
                   </View>
                 </View>
@@ -337,8 +416,24 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
               <TextInput
                 style={[styles.input, inputSurface, { marginTop: 10 }]}
                 value={avatar}
-                onChangeText={setAvatar}
+                onChangeText={v => {
+                  setAvatar(v);
+                  markDirty();
+                }}
                 placeholder="Or paste Avatar Image URL..."
+                placeholderTextColor="#64748b"
+                autoCapitalize="none"
+              />
+
+              <Text style={[styles.label, { marginTop: 10 }]}>Cover / Banner URL (Optional)</Text>
+              <TextInput
+                style={[styles.input, inputSurface]}
+                value={coverUrl}
+                onChangeText={v => {
+                  setCoverUrl(v);
+                  markDirty();
+                }}
+                placeholder="Optional backdrop/wallpaper image URL..."
                 placeholderTextColor="#64748b"
                 autoCapitalize="none"
               />
@@ -352,7 +447,10 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
               <TextInput
                 style={[styles.input, inputSurface]}
                 value={name}
-                onChangeText={setName}
+                onChangeText={v => {
+                  setName(v);
+                  markDirty();
+                }}
                 placeholder="A unique name for your character"
                 placeholderTextColor="#64748b"
               />
@@ -361,17 +459,48 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
               <TextInput
                 style={[styles.input, inputSurface]}
                 value={chatName}
-                onChangeText={setChatName}
+                onChangeText={v => {
+                  setChatName(v);
+                  markDirty();
+                }}
                 placeholder="Nickname shown in chat & LLM prompt"
                 placeholderTextColor="#64748b"
               />
 
-              <Text style={styles.label}>Bio / Tagline *</Text>
+              <Text style={styles.label}>Age (Optional)</Text>
               <TextInput
-                style={[styles.textArea, inputSurface, { minHeight: 74 }]}
+                style={[styles.input, inputSurface]}
+                value={ageStr}
+                onChangeText={v => {
+                  setAgeStr(v.replace(/\D/g, ''));
+                  markDirty();
+                }}
+                keyboardType="number-pad"
+                placeholder="e.g. 22 (kept clear for prompt & safety rules)"
+                placeholderTextColor="#64748b"
+              />
+
+              <Text style={styles.label}>Tagline / Hook</Text>
+              <TextInput
+                style={[styles.input, inputSurface]}
                 value={bio}
-                onChangeText={setBio}
-                placeholder="Short bio or hook shown on the character card..."
+                onChangeText={v => {
+                  setBio(v);
+                  markDirty();
+                }}
+                placeholder="Short one-line hook shown on the character card..."
+                placeholderTextColor="#64748b"
+              />
+
+              <Text style={styles.label}>Character Description</Text>
+              <TextInput
+                style={[styles.textArea, inputSurface, { minHeight: 86 }]}
+                value={description}
+                onChangeText={v => {
+                  setDescription(v);
+                  markDirty();
+                }}
+                placeholder="Appearance, lore role, and overview description..."
                 placeholderTextColor="#64748b"
                 multiline
               />
@@ -450,13 +579,16 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
               </ScrollView>
 
               <Text style={[styles.label, { marginTop: 14 }]}>Content Rating</Text>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                {(['SFW', 'NSFW'] as const).map(r => {
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {(['SFW', 'Mature', 'NSFW'] as const).map(r => {
                   const active = rating === r;
                   return (
                     <TouchableOpacity
                       key={r}
-                      onPress={() => setRating(r)}
+                      onPress={() => {
+                        setRating(r);
+                        markDirty();
+                      }}
                       style={{
                         flex: 1,
                         paddingVertical: 10,
@@ -467,13 +599,47 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                         backgroundColor: active ? `rgba(${palette.accentRgb}, 0.16)` : 'rgba(255,255,255,0.04)',
                       }}
                     >
-                      <Text style={{ color: active ? palette.accent : '#cbd5e1', fontSize: 13, fontWeight: '800' }}>
-                        {r === 'SFW' ? 'SFW (All-Ages)' : 'NSFW (18+ Mature)'}
+                      <Text style={{ color: active ? palette.accent : '#cbd5e1', fontSize: 12, fontWeight: '800' }}>
+                        {r === 'SFW' ? 'SFW' : r === 'Mature' ? '16+ Mature' : '18+ NSFW'}
                       </Text>
                     </TouchableOpacity>
                   );
                 })}
               </View>
+
+              {availableLorebooks.length > 0 && (
+                <View style={{ marginTop: 14 }}>
+                  <Text style={styles.label}>Attached Codex Lorebooks</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {availableLorebooks.map(lb => {
+                      const attached = lorebookIds.includes(lb.id);
+                      return (
+                        <TouchableOpacity
+                          key={lb.id}
+                          onPress={() => {
+                            setLorebookIds(prev =>
+                              prev.includes(lb.id) ? prev.filter(x => x !== lb.id) : [...prev, lb.id]
+                            );
+                            markDirty();
+                          }}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            borderRadius: skin.pillRadius,
+                            borderWidth: 1,
+                            borderColor: attached ? palette.accent : 'rgba(255,255,255,0.14)',
+                            backgroundColor: attached ? `rgba(${palette.accentRgb}, 0.16)` : 'rgba(255,255,255,0.04)',
+                          }}
+                        >
+                          <Text style={{ color: attached ? palette.accent : '#cbd5e1', fontSize: 11.5, fontWeight: '700' }}>
+                            {attached ? '✓ ' : ''}{lb.title}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
             </View>
 
             {/* 4. Definition */}
@@ -487,7 +653,7 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                   {['{{char}}', '{{user}}'].map(macro => (
                     <TouchableOpacity
                       key={macro}
-                      onPress={() => setPersonality(prev => (prev ? `${prev} ${macro}` : macro))}
+                      onPress={() => handleInsertMacro(macro)}
                       style={{
                         paddingHorizontal: 8,
                         paddingVertical: 3,
@@ -511,8 +677,33 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
               <TextInput
                 style={[styles.textArea, inputSurface, { minHeight: 110 }]}
                 value={personality}
-                onChangeText={setPersonality}
+                onFocus={() => {
+                  focusedFieldRef.current = 'personality';
+                }}
+                onChangeText={v => {
+                  setPersonality(v);
+                  markDirty();
+                }}
                 placeholder="Describe personality, traits, voice, and behavior..."
+                placeholderTextColor="#64748b"
+                multiline
+              />
+
+              <View style={styles.labelRow}>
+                <Text style={styles.label}>Backstory / Background</Text>
+                <Text style={styles.tokenCount}>{backgroundTokens} tokens</Text>
+              </View>
+              <TextInput
+                style={[styles.textArea, inputSurface, { minHeight: 90 }]}
+                value={background}
+                onFocus={() => {
+                  focusedFieldRef.current = 'background';
+                }}
+                onChangeText={v => {
+                  setBackground(v);
+                  markDirty();
+                }}
+                placeholder="History, world origins, and relationships..."
                 placeholderTextColor="#64748b"
                 multiline
               />
@@ -524,7 +715,13 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
               <TextInput
                 style={[styles.textArea, inputSurface, { minHeight: 90 }]}
                 value={scenario}
-                onChangeText={setScenario}
+                onFocus={() => {
+                  focusedFieldRef.current = 'scenario';
+                }}
+                onChangeText={v => {
+                  setScenario(v);
+                  markDirty();
+                }}
                 placeholder="Outline the setting and circumstances of the conversation..."
                 placeholderTextColor="#64748b"
                 multiline
@@ -636,10 +833,13 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                 <TextInput
                   style={[styles.textArea, inputSurface, { minHeight: 110 }]}
                   value={currentGreeting}
-                  onChangeText={val =>
-                    setGreetings(prev => prev.map((g, i) => (i === activeGreetingIdx ? val : g)))
-                  }
-                  onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 180)}
+                  onChangeText={val => {
+                    setGreetings(prev => prev.map((g, i) => (i === activeGreetingIdx ? val : g)));
+                    markDirty();
+                  }}
+                  onFocus={() => {
+                    focusedFieldRef.current = 'greeting';
+                  }}
                   placeholder="The first message from your character (*italic* for actions, quotes for speech)..."
                   placeholderTextColor="#64748b"
                   multiline
@@ -647,15 +847,39 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
               )}
 
               <View style={styles.labelRow}>
-                <Text style={styles.label}>Example Dialogs &amp; Rules</Text>
+                <Text style={styles.label}>Example Dialogues</Text>
                 <Text style={styles.tokenCount}>{exampleTokens} tokens</Text>
               </View>
               <TextInput
                 style={[styles.textArea, inputSurface, { minHeight: 100 }]}
                 value={exampleDialogs}
-                onChangeText={setExampleDialogs}
-                onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 180)}
+                onChangeText={v => {
+                  setExampleDialogs(v);
+                  markDirty();
+                }}
+                onFocus={() => {
+                  focusedFieldRef.current = 'exampleDialogs';
+                }}
                 placeholder={'{{char}}: Hey there.\n{{user}}: Hi!\n{{char}}: Nice to meet you :)'}
+                placeholderTextColor="#64748b"
+                multiline
+              />
+
+              <View style={styles.labelRow}>
+                <Text style={styles.label}>System Prompt / Card Rules (Optional)</Text>
+                <Text style={styles.tokenCount}>{systemPromptTokens} tokens</Text>
+              </View>
+              <TextInput
+                style={[styles.textArea, inputSurface, { minHeight: 86 }]}
+                value={systemPromptText}
+                onChangeText={v => {
+                  setSystemPromptText(v);
+                  markDirty();
+                }}
+                onFocus={() => {
+                  focusedFieldRef.current = 'systemPrompt';
+                }}
+                placeholder="Card-level AI instructions or formatting rules..."
                 placeholderTextColor="#64748b"
                 multiline
               />

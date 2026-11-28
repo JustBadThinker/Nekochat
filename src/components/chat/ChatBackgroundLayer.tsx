@@ -96,7 +96,7 @@ export const ChatBackgroundLayer: React.FC<ChatBackgroundLayerProps> = ({
     return null;
   }
 
-  const baseOverlay = isNovel && appearance.overlayOpacity === 0.38 ? 0.8 : appearance.overlayOpacity;
+  const baseOverlay = isNovel ? Math.max(appearance.overlayOpacity, 0.56) : appearance.overlayOpacity;
   const effectiveOverlay =
     appearance.smartAutoOverlay !== false
       ? Math.max(baseOverlay, autoDarkness ?? 0.52)
@@ -112,6 +112,9 @@ export const ChatBackgroundLayer: React.FC<ChatBackgroundLayerProps> = ({
       }
       style={[
         StyleSheet.absoluteFill,
+        Platform.OS === 'android' && appearance.blurRadius > 0
+          ? { transform: [{ scale: 1.04 }] }
+          : null,
         Platform.OS === 'web' && appearance.blurRadius > 0
           ? ({
               filter: `blur(${appearance.blurRadius}px)`,
