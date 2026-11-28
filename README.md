@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🐾 NekoChat `(v0.2.4 Beta)`
+# 🐾 NekoChat `(v0.2.5 Beta)`
 
 ### **Local-First AI Roleplay Client — Zero Login, Zero Remote Chat DB**
 

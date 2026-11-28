@@ -2,6 +2,22 @@
 
 All notable changes to NekoChat are documented in this file.
 
+## [0.2.5] - 2026-11-29
+
+### Added
+- **2-Tab Theme Store (`Full Pack` & `Color Scheme`):** Browse and apply full UI theme packs or apply standalone color palettes onto your current UI skin (`ThemeStoreModal`, `SettingsScreen`).
+- **Custom Dock Shapes & Per-Corner Rounding:** Added `dock.shape` (`standard`, `top_rounded`, `split_pills` with inner active pill highlights, `notched`), `dock.cornerRadii` (`[tl, tr, br, bl]`), and `dock.itemGap` (`CapsuleDock`, `themePackSchema`).
+- **Discover Card Layout Presets:** Added `layout.cardLayout` (`default`, `poster` full-bleed artwork with gradient overlay, and `compact`) in `CommunityCharacterCard`.
+- **In-App `.json` / `.jsonc` File Import:** Pick theme files directly from device storage in **Settings → Theme Store → Import**, with locally imported packs surfaced immediately inside the store.
+- **Aurora Prism Glass Theme Pack:** Added `aurora-prism-glass` showcasing real-time frosted glass chrome, `poster` cards, specular `glass_rim` borders, and `split_pills` dock with inner active capsules.
+
+### Changed & Hardened
+- **Security, Storage & Vault Encryption:** Upgraded Warden Vault crypto (`vaultCrypto.ts`), tightened `expo-secure-store` key storage, passcode hashing, onboarding init, and external URL sanitization.
+- **Streaming, Memory & Context Engines:** Hardened OpenAI SSE streaming (`openAiStream.ts`), prompt budget & lorebook matching, dynamic cast tracking, memory recall, token optimization, and SQLite persistence.
+- **Unified Discover Likes & My Library Sync:** Liking a card in Discover Grid, Detail Modal, or Creator Modal now syncs across all views and `My Library → Liked`.
+- **Pollinations Image Generation & Error Diagnostics:** Set reliable `model=flux` default with fallbacks, verified base64 image decoding, and surfaced exact HTTP error reasons (e.g. `HTTP 403 Missing Turnstile token`).
+- **Automated Regression Suite:** Expanded verification to 148 automated unit & regression tests across Phases 1–4.
+
 ## [0.2.4] - 2026-11-27
 
 ### Added
