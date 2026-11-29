@@ -19,6 +19,22 @@ import type {
 import { tokenOptimizerService } from './tokenOptimizerService';
 
 export const DEFAULT_USD_TO_IDR_RATE = 16200;
+export const DEFAULT_USD_TO_EUR_RATE = 0.92;
+export const DEFAULT_USD_TO_JPY_RATE = 152;
+
+export function getCurrencyMeta(currency: TokenCurrency = 'USD'): { symbol: string; perUsdRate: number } {
+  switch (currency) {
+    case 'IDR':
+      return { symbol: 'Rp', perUsdRate: DEFAULT_USD_TO_IDR_RATE };
+    case 'EUR':
+      return { symbol: '€', perUsdRate: DEFAULT_USD_TO_EUR_RATE };
+    case 'JPY':
+      return { symbol: '¥', perUsdRate: DEFAULT_USD_TO_JPY_RATE };
+    case 'USD':
+    default:
+      return { symbol: '$', perUsdRate: 1 };
+  }
+}
 
 export const TOKEN_PRICE_PRESETS: TokenPriceConfig[] = [
   // ── Indonesian AI Routers / Proxies (Direct Rupiah Pricing) ──
@@ -283,6 +299,28 @@ export class TokenPriceService {
   }
 
   /**
+   * Computes exact USD cost from separate input & output token counts.
+   * Uses active custom pricing when `customPricingEnabled` is true, otherwise auto-matches the model preset.
+   */
+  public computeCostUsd(params: {
+    inputTokens: number;
+    outputTokens: number;
+    modelName?: string;
+    providerType?: string;
+    configOverride?: TokenPriceConfig;
+  }): number {
+    const cfg =
+      params.configOverride ||
+      (this.activeConfig.customPricingEnabled
+        ? this.activeConfig
+        : this.matchPresetByModel(params.modelName, params.providerType));
+    const unit = Math.max(1, cfg.priceUnitTokens || 1_000_000);
+    const inCost = (Math.max(0, params.inputTokens) / unit) * (cfg.pricePer1MInput || 0);
+    const outCost = (Math.max(0, params.outputTokens) / unit) * (cfg.pricePer1MOutput || 0);
+    return inCost + outCost;
+  }
+
+  /**
    * Formats a token number nicely with thousands separators (e.g. 12,450 or 1.2M)
    */
   public formatTokenCount(num: number): string {
@@ -306,8 +344,15 @@ export class TokenPriceService {
   ): string {
     if (currency === 'IDR') {
       const rate = usdToIdrRate > 0 ? usdToIdrRate : DEFAULT_USD_TO_IDR_RATE;
-      const idr = costInUSD * rate;
-      return this.formatRupiah(idr);
+      return this.formatRupiah(costInUSD * rate);
+    }
+    if (currency === 'EUR') {
+      const eurRate = this.activeConfig.usdToEurRate || DEFAULT_USD_TO_EUR_RATE;
+      return this.formatEuro(costInUSD * eurRate);
+    }
+    if (currency === 'JPY') {
+      const jpyRate = this.activeConfig.usdToJpyRate || DEFAULT_USD_TO_JPY_RATE;
+      return this.formatYen(costInUSD * jpyRate);
     }
 
     if (costInUSD <= 0) return '$0.00';
@@ -315,6 +360,21 @@ export class TokenPriceService {
     if (costInUSD < 0.0001) return `$${costInUSD.toFixed(5)}`;
     if (costInUSD < 0.01) return `$${costInUSD.toFixed(4)}`;
     return `$${costInUSD.toFixed(2)}`;
+  }
+
+  public formatEuro(amount: number): string {
+    if (amount <= 0) return '€0.00';
+    if (amount < 0.00001) return '< €0.00001';
+    if (amount < 0.0001) return `€${amount.toFixed(5)}`;
+    if (amount < 0.01) return `€${amount.toFixed(4)}`;
+    return `€${amount.toFixed(2)}`;
+  }
+
+  public formatYen(amount: number): string {
+    if (amount <= 0) return '¥0';
+    if (amount < 0.01) return '< ¥0.01';
+    if (amount < 10) return `¥${amount.toFixed(2)}`;
+    return `¥${Math.round(amount).toLocaleString('ja-JP')}`;
   }
 
   /**
@@ -449,6 +509,8 @@ export class TokenPriceService {
     let formattedTotalCost = '';
     let formattedSavedCost = '';
 
+    const unit = Math.max(1, config.priceUnitTokens || 1_000_000);
+
     if (currency === 'IDR') {
       const idrIn = typeof config.pricePer1MInputIdr === 'number' && config.pricePer1MInputIdr >= 0
         ? config.pricePer1MInputIdr
@@ -457,25 +519,37 @@ export class TokenPriceService {
         ? config.pricePer1MOutputIdr
         : (config.pricePer1MOutput || 0) * rate;
 
-      inputCost = (inputTokens / 1_000_000) * idrIn;
-      outputCost = (outputTokens / 1_000_000) * idrOut;
+      inputCost = (inputTokens / unit) * idrIn;
+      outputCost = (outputTokens / unit) * idrOut;
       totalCost = inputCost + outputCost;
-      savedCost = (savedTokens / 1_000_000) * idrIn;
+      savedCost = (savedTokens / unit) * idrIn;
 
       formattedInputCost = this.formatRupiah(inputCost);
       formattedOutputCost = this.formatRupiah(outputCost);
       formattedTotalCost = this.formatRupiah(totalCost);
       formattedSavedCost = this.formatRupiah(savedCost);
     } else {
-      inputCost = (inputTokens / 1_000_000) * config.pricePer1MInput;
-      outputCost = (outputTokens / 1_000_000) * config.pricePer1MOutput;
-      totalCost = inputCost + outputCost;
-      savedCost = (savedTokens / 1_000_000) * config.pricePer1MInput;
+      const inputUsd = (inputTokens / unit) * config.pricePer1MInput;
+      const outputUsd = (outputTokens / unit) * config.pricePer1MOutput;
+      const totalUsd = inputUsd + outputUsd;
+      const savedUsd = (savedTokens / unit) * config.pricePer1MInput;
 
-      formattedInputCost = this.formatCost(inputCost, 'USD');
-      formattedOutputCost = this.formatCost(outputCost, 'USD');
-      formattedTotalCost = this.formatCost(totalCost, 'USD');
-      formattedSavedCost = this.formatCost(savedCost, 'USD');
+      const multiplier =
+        currency === 'EUR'
+          ? config.usdToEurRate || DEFAULT_USD_TO_EUR_RATE
+          : currency === 'JPY'
+            ? config.usdToJpyRate || DEFAULT_USD_TO_JPY_RATE
+            : 1;
+
+      inputCost = inputUsd * multiplier;
+      outputCost = outputUsd * multiplier;
+      totalCost = totalUsd * multiplier;
+      savedCost = savedUsd * multiplier;
+
+      formattedInputCost = this.formatCost(inputUsd, currency);
+      formattedOutputCost = this.formatCost(outputUsd, currency);
+      formattedTotalCost = this.formatCost(totalUsd, currency);
+      formattedSavedCost = this.formatCost(savedUsd, currency);
     }
 
     const totalForBreakdown = Math.max(1, activeSystemTokens + activeHistoryTokens);

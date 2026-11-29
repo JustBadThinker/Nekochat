@@ -35,7 +35,6 @@ import {
   Play,
   RefreshCw,
   Search,
-  Server,
   Terminal,
   Trash2,
   X,
@@ -77,65 +76,6 @@ export interface DeveloperInspectorModalProps {
 
 type MessageSliceMode = 'top25' | 'checkpoint' | 'latest25' | 'all';
 type RecallExcludeMode = '6' | '12' | '20' | 'half';
-
-interface BackendProbeResult {
-  ok: boolean;
-  status?: number;
-  latencyMs: number;
-  error?: string;
-}
-
-interface BackendDevDiagnostics {
-  baseUrl: string;
-  checkedAt: number;
-  health: BackendProbeResult & { mysqlConnected: boolean; database?: string };
-  stats: BackendProbeResult & {
-    uptimeSec?: number;
-    counts?: {
-      users: number;
-      sessions: number;
-      characters: number;
-      publicCharacters: number;
-      privateCharacters: number;
-    };
-    uploads?: { fileCount: number; totalBytes: number };
-  };
-  communityProxy: BackendProbeResult;
-  rootProxy: BackendProbeResult;
-  authProbe: BackendProbeResult;
-  storedUser: { username: string; displayName: string; role: string } | null;
-}
-
-async function probeDevEndpoint(url: string): Promise<BackendProbeResult & { data?: any }> {
-  const start = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3000);
-  try {
-    const res = await fetch(url, { method: 'GET', signal: controller.signal });
-    const latencyMs = Date.now() - start;
-    let data: any;
-    try {
-      data = await res.json();
-    } catch {
-      data = undefined;
-    }
-    return {
-      ok: res.ok,
-      status: res.status,
-      latencyMs,
-      data,
-      ...(!res.ok ? { error: `HTTP ${res.status}` } : {}),
-    };
-  } catch (err: any) {
-    return {
-      ok: false,
-      latencyMs: Date.now() - start,
-      error: err?.name === 'AbortError' ? 'Timeout' : err?.message || 'Unreachable',
-    };
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 interface SqliteDiagnostics {
   engine: 'sqlite';
@@ -213,9 +153,7 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
   const selectedStorageKeyRef = useRef<string | null>(null);
   selectedStorageKeyRef.current = selectedStorageKey;
 
-  // Server & Telemetry State
-  const [backendDiag, setBackendDiag] = useState<BackendDevDiagnostics | null>(null);
-  const [probingBackend, setProbingBackend] = useState(false);
+  // Telemetry State
   const [lastPromptSnap, setLastPromptSnap] = useState<LastPromptSnapshot | null>(null);
   const [netLogs, setNetLogs] = useState<NetworkTelemetryEntry[]>([]);
 
@@ -248,61 +186,6 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
     setStatusBanner(msg);
     setTimeout(() => setStatusBanner(null), 2600);
   };
-
-  const runBackendProbe = useCallback(async () => {
-    setProbingBackend(true);
-    try {
-      const settings = await storageService.getSettings();
-      const baseUrl = (settings.backendUrl || '').trim().replace(/\/+$/, '');
-      if (!baseUrl) {
-        const offline: BackendProbeResult = {
-          ok: false,
-          latencyMs: 0,
-          error: 'Local-only mode (no backend URL configured)',
-        };
-        setBackendDiag({
-          baseUrl: 'Local-Only (Zero Remote DB)',
-          checkedAt: Date.now(),
-          health: { ...offline, mysqlConnected: false },
-          stats: { ...offline },
-          communityProxy: { ...offline },
-          rootProxy: { ...offline },
-          authProbe: { ...offline },
-          storedUser: null,
-        });
-        setNetLogs(getNetworkTelemetry());
-        return;
-      }
-
-      const [healthRes, statsRes, communityRes] = await Promise.all([
-        probeDevEndpoint(`${baseUrl}/api/health`),
-        probeDevEndpoint(`${baseUrl}/api/stats`),
-        probeDevEndpoint(`${baseUrl}/api/community/characters?limit=1`),
-      ]);
-      setBackendDiag({
-        baseUrl,
-        checkedAt: Date.now(),
-        health: {
-          ...healthRes,
-          mysqlConnected: Boolean(healthRes.data?.mysqlConnected),
-          database: healthRes.data?.database,
-        },
-        stats: {
-          ...statsRes,
-          uptimeSec: statsRes.data?.uptimeSec,
-          counts: statsRes.data?.counts,
-          uploads: statsRes.data?.uploads,
-        },
-        communityProxy: communityRes,
-        rootProxy: { ok: healthRes.ok, status: healthRes.status, latencyMs: healthRes.latencyMs },
-        authProbe: { ok: false, latencyMs: 0, error: 'Guest / Local-first' },
-        storedUser: null,
-      });
-      setNetLogs(getNetworkTelemetry());
-    } finally {
-      setProbingBackend(false);
-    }
-  }, []);
 
   const loadSnapshot = useCallback(async () => {
     setLoading(true);
@@ -370,9 +253,8 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
     if (visible) {
       setTab(initialTab);
       loadSnapshot();
-      runBackendProbe();
     }
-  }, [visible, initialTab, loadSnapshot, runBackendProbe]);
+  }, [visible, initialTab, loadSnapshot]);
 
   const selectedConv = useMemo(
     () => conversations.find(c => c.id === selectedConvId) || null,
@@ -511,16 +393,6 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
         storageKeys: rawKeys.length,
         storageKb: Number((totalStorageBytes / 1024).toFixed(1)),
       },
-      backend: backendDiag
-        ? {
-            baseUrl: backendDiag.baseUrl,
-            health: backendDiag.health,
-            stats: backendDiag.stats,
-            communityProxy: backendDiag.communityProxy,
-            rootProxy: backendDiag.rootProxy,
-            authUser: backendDiag.storedUser,
-          }
-        : null,
       activeBudget: resolvedBudget,
       lastPrompt: lastPromptSnap
         ? {
@@ -688,7 +560,6 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
     : 'No chat';
 
   const monoFont = Platform.OS === 'ios' ? 'Courier' : 'monospace';
-  const serverHealthy = Boolean(backendDiag?.health.ok && backendDiag?.health.mysqlConnected);
 
   return (
     <BottomSheetModal
@@ -729,7 +600,6 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
         <TouchableOpacity
           onPress={() => {
             loadSnapshot();
-            runBackendProbe();
           }}
           style={styles.iconBtn}
           activeOpacity={0.75}
@@ -753,7 +623,7 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
         ]}
       >
         {[
-          { id: 'overview' as InspectorTab, label: 'Overview', Icon: Database, dot: backendDiag ? (serverHealthy ? '#34d399' : '#f87171') : undefined },
+          { id: 'overview' as InspectorTab, label: 'Overview', Icon: Database, dot: sqliteDiag ? '#34d399' : undefined },
           { id: 'prompt' as InspectorTab, label: 'Prompt', Icon: Activity, dot: netLogs.length > 0 ? palette.accent : undefined },
           { id: 'messages' as InspectorTab, label: 'Msgs', Icon: Layers },
           { id: 'recall' as InspectorTab, label: 'Recall', Icon: Brain },
@@ -869,28 +739,15 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
                 <Text style={styles.kpiValue}>{(totalStorageBytes / 1024).toFixed(0)}KB</Text>
               </View>
               <View style={[styles.kpiCell, { backgroundColor: cardBg, borderWidth: cardBorderWidth }]}>
-                <Text style={styles.kpiLabel}>MySQL</Text>
-                <Text style={[styles.kpiValue, { color: serverHealthy ? '#34d399' : '#f87171' }]}>
-                  {probingBackend && !backendDiag ? '...' : serverHealthy ? 'Live' : 'Off'}
+                <Text style={styles.kpiLabel}>SQLite</Text>
+                <Text style={[styles.kpiValue, { color: sqliteDiag ? '#34d399' : '#94A3B8' }]}>
+                  {sqliteDiag ? (sqliteDiag.fts5Supported ? 'FTS5' : 'OK') : 'Web'}
                 </Text>
               </View>
             </View>
 
             {/* Quick Action Strip */}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <TouchableOpacity
-                onPress={runBackendProbe}
-                disabled={probingBackend}
-                activeOpacity={0.82}
-                style={[styles.actionBtn, { backgroundColor: cardBg, borderWidth: cardBorderWidth }]}
-              >
-                {probingBackend ? (
-                  <ActivityIndicator size="small" color={palette.accent} />
-                ) : (
-                  <Server size={13} color={palette.accent} />
-                )}
-                <Text style={styles.actionBtnText}>Ping Server</Text>
-              </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={handleSeedStressChat}
@@ -978,100 +835,6 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
                   </>
                 )}
               </View>
-            </View>
-
-            {/* MySQL Server & Proxy Health Card */}
-            <View style={[styles.card, { backgroundColor: cardBg, borderWidth: cardBorderWidth }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={styles.sectionLabel}>MYSQL & PROXY PROBES</Text>
-                {backendDiag && (
-                  <Text style={{ color: '#64748B', fontSize: 10.5, fontFamily: monoFont }} numberOfLines={1}>
-                    {backendDiag.baseUrl}
-                  </Text>
-                )}
-              </View>
-
-              {backendDiag ? (
-                <>
-                  <View style={styles.cleanList}>
-                    {[
-                      {
-                        name: '/api/health (MySQL)',
-                        probe: backendDiag.health,
-                        tag: backendDiag.health.mysqlConnected ? backendDiag.health.database || 'OK' : 'Off',
-                      },
-                      {
-                        name: '/api/dev/stats',
-                        probe: backendDiag.stats,
-                        tag: backendDiag.stats.uptimeSec !== undefined ? `up ${backendDiag.stats.uptimeSec}s` : 'Off',
-                      },
-                      {
-                        name: '/api/community',
-                        probe: backendDiag.communityProxy,
-                        tag: backendDiag.communityProxy.ok ? 'OK' : 'Err',
-                      },
-                      {
-                        name: '/health (Proxy)',
-                        probe: backendDiag.rootProxy,
-                        tag: backendDiag.rootProxy.ok ? 'OK' : 'Err',
-                      },
-                      {
-                        name: '/api/auth/me',
-                        probe: backendDiag.authProbe,
-                        tag: backendDiag.storedUser ? `@${backendDiag.storedUser.username}` : 'Guest',
-                      },
-                    ].map((row, idx) => (
-                      <React.Fragment key={row.name}>
-                        {idx > 0 && <View style={styles.hairline} />}
-                        <View style={styles.cleanRow}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                            <View
-                              style={[
-                                styles.statusDot,
-                                { backgroundColor: row.probe.ok ? '#34d399' : '#f87171' },
-                              ]}
-                            />
-                            <Text style={styles.cleanKey} numberOfLines={1}>{row.name}</Text>
-                          </View>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <Text style={{ color: '#94A3B8', fontSize: 11 }}>{row.tag}</Text>
-                            <View style={styles.latencyPill}>
-                              <Text style={{ color: row.probe.ok ? '#34d399' : '#fca5a5', fontSize: 10.5, fontFamily: monoFont, fontWeight: '700' }}>
-                                {row.probe.latencyMs}ms
-                              </Text>
-                            </View>
-                          </View>
-                        </View>
-                      </React.Fragment>
-                    ))}
-                  </View>
-
-                  {backendDiag.stats.ok && backendDiag.stats.counts && (
-                    <View style={[styles.kpiRow, { marginTop: 4 }]}>
-                      <View style={[styles.kpiMini, { backgroundColor: 'rgba(0,0,0,0.22)' }]}>
-                        <Text style={styles.kpiLabel}>Users</Text>
-                        <Text style={styles.kpiMiniVal}>{backendDiag.stats.counts.users}</Text>
-                      </View>
-                      <View style={[styles.kpiMini, { backgroundColor: 'rgba(0,0,0,0.22)' }]}>
-                        <Text style={styles.kpiLabel}>Sessions</Text>
-                        <Text style={styles.kpiMiniVal}>{backendDiag.stats.counts.sessions}</Text>
-                      </View>
-                      <View style={[styles.kpiMini, { backgroundColor: 'rgba(0,0,0,0.22)' }]}>
-                        <Text style={styles.kpiLabel}>Chars</Text>
-                        <Text style={styles.kpiMiniVal}>{backendDiag.stats.counts.characters}</Text>
-                      </View>
-                      <View style={[styles.kpiMini, { backgroundColor: 'rgba(0,0,0,0.22)' }]}>
-                        <Text style={styles.kpiLabel}>Uploads</Text>
-                        <Text style={styles.kpiMiniVal}>
-                          {backendDiag.stats.uploads?.fileCount ?? 0}
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-                </>
-              ) : (
-                <Text style={styles.mutedText}>Checking server...</Text>
-              )}
             </View>
           </View>
         )}

@@ -58,7 +58,11 @@ export function estimateTokens(text?: string): number {
 /**
  * Calculates approximate blended cost in USD & IDR for active model (defaults to Flash-tier rate).
  */
-export function calculateCost(tokens: number, currency: 'USD' | 'IDR' = 'IDR', modelName?: string): string {
+export function calculateCost(
+  tokens: number,
+  currency: 'USD' | 'EUR' | 'JPY' | 'IDR' = 'IDR',
+  modelName?: string
+): string {
   const m = String(modelName || '').toLowerCase();
   let usdPer1M = 0.15; // Default blended Gemini Flash / budget tier
   if (m.includes('free') || m.includes('simulation') || /\bsim\b/.test(m)) {
@@ -87,6 +91,17 @@ export function calculateCost(tokens: number, currency: 'USD' | 'IDR' = 'IDR', m
     if (usdCost <= 0) return '$0.00';
     if (usdCost < 0.0001) return '< $0.0001';
     return `$${usdCost.toFixed(4)}`;
+  } else if (currency === 'EUR') {
+    const eurCost = usdCost * 0.92;
+    if (eurCost <= 0) return '€0.00';
+    if (eurCost < 0.0001) return '< €0.0001';
+    return `€${eurCost.toFixed(4)}`;
+  } else if (currency === 'JPY') {
+    const jpyCost = usdCost * 152;
+    if (jpyCost <= 0) return '¥0';
+    if (jpyCost < 0.01) return '< ¥0.01';
+    if (jpyCost < 10) return `¥${jpyCost.toFixed(2)}`;
+    return `¥${Math.round(jpyCost).toLocaleString('ja-JP')}`;
   } else {
     const idrCost = usdCost * 16200;
     if (idrCost <= 0) return 'Rp 0';
@@ -504,8 +519,7 @@ DIRECTIVES FOR THIS RESPONSE:
     if (tier.level === 'easy') {
       const sections: string[] = [];
       sections.push(
-        `[CHARACTER: ${chatCharName}]\nPersonality & Acting: ${cleanPersonality}${
-          dedupedBackground ? `\nBackground: ${dedupedBackground}` : ''
+        `[CHARACTER: ${chatCharName}]\nPersonality & Acting: ${cleanPersonality}${dedupedBackground ? `\nBackground: ${dedupedBackground}` : ''
         }`
       );
 
@@ -515,8 +529,7 @@ DIRECTIVES FOR THIS RESPONSE:
           this.deduplicateAgainst(scenario.scenarioInstructions, scenario.description)
         );
         sections.push(
-          `[CURRENT ACTIVITY / SCENARIO: "${scenario.title}"]\n${cleanScenDesc}${
-            cleanScenInst ? `\nScene Direction: ${cleanScenInst}` : ''
+          `[CURRENT ACTIVITY / SCENARIO: "${scenario.title}"]\n${cleanScenDesc}${cleanScenInst ? `\nScene Direction: ${cleanScenInst}` : ''
           }`
         );
       }
@@ -593,8 +606,7 @@ DIRECTIVES FOR THIS RESPONSE:
       const backgroundCore = this.extractActingAndBehavioralCore(dedupedBackground, 320);
 
       sections.push(
-        `[CHARACTER: ${chatCharName}]\nHow ${chatCharName} Acts & Speaks: ${actingCore}${
-          backgroundCore ? `\nKey Context: ${backgroundCore}` : ''
+        `[CHARACTER: ${chatCharName}]\nHow ${chatCharName} Acts & Speaks: ${actingCore}${backgroundCore ? `\nKey Context: ${backgroundCore}` : ''
         }`
       );
 

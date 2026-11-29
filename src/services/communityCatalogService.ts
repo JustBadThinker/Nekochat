@@ -43,6 +43,7 @@ export interface CatalogResponse {
   characters: CommunityCharacter[];
   totalCount: number;
   hasMore: boolean;
+  nextOffset?: number;
   error?: string;
 }
 
@@ -135,99 +136,120 @@ class CommunityCatalogService {
   }): Promise<CatalogResponse> {
     const sessionToken = await this.ensureDatacatSession();
     const limit = params.limit || 12;
-    const offset = params.offset || 0;
+    let cursor = params.offset || 0;
 
-    const fetchLimit = params.sfwOnly ? Math.min(36, Math.max(limit * 2, 24)) : limit;
-    const realOffset = offset;
+    // Datacat `/recent-public` does not filter SFW server-side and is heavily NSFW.
+    // Scan strictly non-overlapping raw batches until we collect `limit` SFW cards (capped at 4 batches).
+    const batchSize = params.sfwOnly ? Math.min(36, Math.max(limit * 2, 24)) : limit;
+    const maxBatches = params.sfwOnly ? 4 : 1;
 
-    const query = new URLSearchParams({
-      limit: String(fetchLimit),
-      offset: String(realOffset),
-      summary: '1',
-      skipCount: '1'
-    });
-    if (params.search?.trim()) query.set('search', params.search.trim());
-    if (params.tagIds?.trim()) query.set('tagIds', params.tagIds.trim());
+    const collected: CommunityCharacter[] = [];
+    const seenIds = new Set<string>();
+    let totalCount = 214500;
+    let exhausted = false;
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
-    let res: Response;
-    try {
-      res = await fetch(`https://datacat.run/api/characters/recent-public?${query.toString()}`, {
-        signal: controller.signal,
-        headers: {
-          'X-Session-Token': sessionToken,
-          ...(Platform.OS !== 'web'
-            ? { Origin: 'https://datacat.run', Referer: 'https://datacat.run/' }
-            : {}),
-        }
+    for (let batch = 0; batch < maxBatches && collected.length < limit; batch++) {
+      const query = new URLSearchParams({
+        limit: String(batchSize),
+        offset: String(cursor),
+        summary: '1',
+        skipCount: '1',
       });
-    } finally {
-      clearTimeout(timeoutId);
-    }
+      if (params.search?.trim()) query.set('search', params.search.trim());
+      if (params.tagIds?.trim()) query.set('tagIds', params.tagIds.trim());
 
-    if (!res.ok) {
-      throw new Error(`Direct Datacat query failed (${res.status})`);
-    }
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      let res: Response;
+      try {
+        res = await fetch(`https://datacat.run/api/characters/recent-public?${query.toString()}`, {
+          signal: controller.signal,
+          headers: {
+            'X-Session-Token': sessionToken,
+            ...(Platform.OS !== 'web'
+              ? { Origin: 'https://datacat.run', Referer: 'https://datacat.run/' }
+              : {}),
+          },
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
-    const data = await res.json();
-    const rawList: any[] = data.characters || data.data || [];
+      if (!res.ok) {
+        throw new Error(`Direct Datacat query failed (${res.status})`);
+      }
 
-    let characters: CommunityCharacter[] = rawList.map(item => {
-      const candidate =
-        item.avatarVariantUrls?.card ||
-        item.avatarVariantUrls?.hero ||
-        item.avatarVariantUrls?.raw ||
-        item.avatarDisplayUrl ||
-        item.avatar ||
-        'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=500';
+      const data = await res.json();
+      if (data.totalCount || data.count) {
+        totalCount = Number(data.totalCount || data.count);
+      }
+      const rawList: any[] = data.characters || data.data || [];
+      cursor += rawList.length;
 
-      const avatarUrl = getHighResImageUrl(candidate);
-      const cleanDesc = String(item.description || item.rawDescription || item.personality || '')
-        .replace(/<[^>]*>/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+      for (const item of rawList) {
+        const charId = item.characterId || item.id;
+        if (!charId || seenIds.has(charId)) continue;
 
-      return {
-        id: item.characterId || item.id,
-        characterId: item.characterId || item.id,
-        name: item.name || 'Unnamed Character',
-        chatName: item.chat_name || item.chatName || item.name || '',
-        creatorName: String(item.creatorName || item.creator_name || 'community').replace(/^@+/, ''),
-        creatorId: item.creator_id || item.creatorId,
-        avatarUrl,
-        shortDescription: cleanDesc.slice(0, 260) || 'JanitorAI companion ready to roleplay.',
-        isNsfw: Boolean(item.isNsfw || item.is_nsfw || item.nsfw || item.rating === 'nsfw'),
-        totalTokens: Number(item.totalTokens || item.tokenCount) || 850,
-        chatCount: item.stats?.chat || 0,
-        messageCount: item.stats?.message || 0,
-        favoritesCount: item.stats?.favoritesCount?.favoritesCount || item.stats?.favorites || 0,
-        tags: Array.isArray(item.tags)
-          ? item.tags.map((t: any, i: number) => ({
-              id: t.id || i,
-              name: t.name || String(t),
-              slug: t.slug || String(t).toLowerCase().replace(/\s+/g, '-')
-            }))
-          : [],
-        firstPublishedAt: item.firstPublishedAt || item.first_published_at,
-        createdAt: item.createdAt || item.created_at,
-        source: 'janitor' as const,
-      };
-    });
+        const isNsfw = Boolean(item.isNsfw || item.is_nsfw || item.nsfw || item.rating === 'nsfw');
+        if (params.sfwOnly && isNsfw) continue;
 
-    if (params.sfwOnly) {
-      characters = characters.filter(c => !c.isNsfw);
+        seenIds.add(charId);
+        const candidate =
+          item.avatarVariantUrls?.card ||
+          item.avatarVariantUrls?.hero ||
+          item.avatarVariantUrls?.raw ||
+          item.avatarDisplayUrl ||
+          item.avatar ||
+          'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=500';
+
+        const avatarUrl = getHighResImageUrl(candidate);
+        const cleanDesc = String(item.description || item.rawDescription || item.personality || '')
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        collected.push({
+          id: charId,
+          characterId: charId,
+          name: item.name || 'Unnamed Character',
+          chatName: item.chat_name || item.chatName || item.name || '',
+          creatorName: String(item.creatorName || item.creator_name || 'community').replace(/^@+/, ''),
+          creatorId: item.creator_id || item.creatorId,
+          avatarUrl,
+          shortDescription: cleanDesc.slice(0, 260) || 'JanitorAI companion ready to roleplay.',
+          isNsfw,
+          totalTokens: Number(item.totalTokens || item.tokenCount) || 850,
+          chatCount: item.stats?.chat || 0,
+          messageCount: item.stats?.message || 0,
+          favoritesCount: item.stats?.favoritesCount?.favoritesCount || item.stats?.favorites || 0,
+          tags: Array.isArray(item.tags)
+            ? item.tags.map((t: any, i: number) => ({
+                id: t.id || i,
+                name: t.name || String(t),
+                slug: t.slug || String(t).toLowerCase().replace(/\s+/g, '-'),
+              }))
+            : [],
+          firstPublishedAt: item.firstPublishedAt || item.first_published_at,
+          createdAt: item.createdAt || item.created_at,
+          source: 'janitor' as const,
+        });
+      }
+
+      if (rawList.length < batchSize) {
+        exhausted = true;
+        break;
+      }
     }
 
     if (params.sort === 'popular') {
-      characters.sort((a, b) => {
+      collected.sort((a, b) => {
         const scoreA = (a.chatCount || 0) * 3 + (a.messageCount || 0) + (a.favoritesCount || 0) * 5;
         const scoreB = (b.chatCount || 0) * 3 + (b.messageCount || 0) + (b.favoritesCount || 0) * 5;
         return scoreB - scoreA;
       });
     } else if (params.sort === 'trending') {
       const now = Date.now();
-      characters.sort((a, b) => {
+      collected.sort((a, b) => {
         const timeA = new Date(a.firstPublishedAt || a.createdAt || now).getTime();
         const timeB = new Date(b.firstPublishedAt || b.createdAt || now).getTime();
         const hoursA = Math.max(1, (now - timeA) / 3600000);
@@ -238,12 +260,11 @@ class CommunityCatalogService {
       });
     }
 
-    const sliced = characters.slice(0, limit);
-
     return {
-      characters: sliced,
-      totalCount: Number(data.totalCount || data.count || 214500),
-      hasMore: rawList.length >= fetchLimit || characters.length > limit
+      characters: collected,
+      totalCount,
+      hasMore: !exhausted,
+      nextOffset: cursor,
     };
   }
 
@@ -385,11 +406,19 @@ class CommunityCatalogService {
     const url = `https://api.chub.ai/search?${q.toString()}`;
 
     try {
-      const res = await fetch(url, {
-        headers: {
-          Accept: 'application/json',
-        },
-      });
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          signal: controller.signal,
+          headers: {
+            Accept: 'application/json',
+          },
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
       if (!res.ok) {
         throw new Error(`Chub.ai API returned status ${res.status}`);
@@ -414,7 +443,8 @@ class CommunityCatalogService {
           .replace(/\s+/g, ' ')
           .trim();
 
-        const avatarCandidate = node?.max_res_url || node?.avatar_url;
+        // Use lightweight .webp `avatar_url` (~5-20KB) for 2-column grid cards instead of multi-MB `max_res_url` PNGs
+        const avatarCandidate = node?.avatar_url || node?.max_res_url;
         const avatarUrl = getHighResImageUrl(avatarCandidate);
 
         return {
@@ -480,6 +510,7 @@ class CommunityCatalogService {
     tagIds?: string;
     tag?: string;
     page?: number;
+    rawOffset?: number;
     limit?: number;
     sort?: 'popular' | 'trending' | 'latest';
     sfwOnly?: boolean;
@@ -487,7 +518,7 @@ class CommunityCatalogService {
   }): Promise<CatalogResponse> {
     const limit = params.limit || 12;
     const page = params.page || 1;
-    const offset = (page - 1) * limit;
+    const offset = params.rawOffset ?? (page - 1) * limit;
 
     const q = new URLSearchParams({
       limit: String(limit),

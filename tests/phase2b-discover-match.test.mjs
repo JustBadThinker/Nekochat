@@ -126,7 +126,8 @@ test('P2.5-P2.7 source regressions: UI & service fixes are wired cleanly', async
   assert.match(drawerSrc, /matchingCount/);
   assert.match(catalogSrc, /Platform\.OS !== 'web'/);
   assert.match(catalogSrc, /filter\(t => t && t !== 'all' && t !== 'any'\)/);
-  assert.match(catalogSrc, /hasMore:\s*rawList\.length >= fetchLimit/);
+  assert.match(catalogSrc, /hasMore:\s*!exhausted/);
+  assert.match(catalogSrc, /rawList\.length < batchSize/);
   assert.match(discoverSrc, /useState<boolean>\(true\)/);
   assert.ok(!discoverSrc.includes('communityCharacters.slice(0, 4)'));
   assert.match(discoverSrc, /librarySubTab,/);

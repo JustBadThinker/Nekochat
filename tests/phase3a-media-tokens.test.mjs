@@ -326,7 +326,8 @@ test('P3.1-P3.3 source regressions in SettingsScreen, ChatRoomScreen, DiscoverSc
   assert.match(settingsSrc, /Auto-Play AI Replies/);
   assert.match(settingsSrc, /imageTestResult\.url/);
 
-  assert.match(chatSrc, /calculateCost\(totalTokens,\s*chatCurrency/);
+  assert.match(chatSrc, /tokenPriceService\.computeCostUsd\(/);
+  assert.match(chatSrc, /tokenPriceService\.formatCost\(chatCostUsd,\s*chatCurrency\)/);
   assert.match(chatSrc, /ttsCfg\.autoPlay/);
 
   assert.match(discoverSrc, /isLiked=\{favoriteIdSet\.has\(item\.id\)\}/);
@@ -337,4 +338,49 @@ test('P3.1-P3.3 source regressions in SettingsScreen, ChatRoomScreen, DiscoverSc
   assert.ok(!optSrc.includes('Math.max(12, pct)'));
   assert.ok(!optSrc.includes('Math.max(30, pct)'));
   assert.ok(!optSrc.includes('Math.max(55, pct)'));
+});
+
+test('TokenPriceService supports custom In/Out unit pricing, 4 currencies (USD/EUR/JPY/IDR), and SQLite-only DevConsole', async () => {
+  const { tokenPriceService } = await import('../src/services/tokenPriceService.ts');
+
+  const usd1M = tokenPriceService.computeCostUsd({
+    inputTokens: 1_000_000,
+    outputTokens: 500_000,
+    modelName: 'gemini-2.5-flash',
+    configOverride: {
+      presetId: 'custom-flash',
+      name: 'Custom Flash',
+      pricePer1MInput: 0.075,
+      pricePer1MOutput: 0.30,
+      priceUnitTokens: 1_000_000,
+      customPricingEnabled: true,
+      contextLimit: 1048576,
+    },
+  });
+  assert.ok(Math.abs(usd1M - 0.225) < 1e-6);
+
+  const usd131k = tokenPriceService.computeCostUsd({
+    inputTokens: 131_072,
+    outputTokens: 131_072,
+    configOverride: {
+      presetId: 'custom-131k',
+      name: 'Custom 131k',
+      pricePer1MInput: 0.10,
+      pricePer1MOutput: 0.20,
+      priceUnitTokens: 131_072,
+      customPricingEnabled: true,
+      contextLimit: 131072,
+    },
+  });
+  assert.ok(Math.abs(usd131k - 0.30) < 1e-6);
+
+  assert.equal(tokenPriceService.formatCost(1, 'USD'), '$1.00');
+  assert.match(tokenPriceService.formatCost(1, 'EUR'), /^€0\.9/);
+  assert.match(tokenPriceService.formatCost(1, 'JPY'), /^¥152$/);
+  assert.match(tokenPriceService.formatCost(1, 'IDR'), /^Rp 16/);
+
+  const devSrc = await fs.readFile(path.join(ROOT, 'src/components/DeveloperInspectorModal.tsx'), 'utf8');
+  assert.ok(!devSrc.includes('MYSQL & PROXY PROBES'));
+  assert.ok(!devSrc.includes('Ping Server'));
+  assert.match(devSrc, />SQLite<\/Text>/);
 });

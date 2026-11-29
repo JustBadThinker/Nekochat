@@ -12,11 +12,14 @@ All notable changes to NekoChat are documented in this file.
 - **Aurora Prism Glass Theme Pack:** Added `aurora-prism-glass` showcasing real-time frosted glass chrome, `poster` cards, specular `glass_rim` borders, and `split_pills` dock with inner active capsules.
 
 ### Changed & Hardened
+- **Discover Performance & Pagination Fixes:** Switched Chub AI 2-column grid cards to lightweight `.webp` `avatar_url` thumbnails (~135× lighter) while keeping full HD `max_res_url` exclusively in the clean no-title **Gallery** tab & Lightbox; fixed Datacat non-overlapping multi-batch SFW pagination (`nextOffset` cursor) and sticky `isLoadingMore` state.
+- **4-Currency & Real In/Out Custom Token Pricing:** Added `USD ($)`, `EUR (€)`, `JPY (¥)`, and `IDR (Rp)` currency support, currency-native Custom Token Pricing (`Per 1M`, `Per 1K`, `Per 131K`, or custom token unit), and real Input/Output token cost calculation in Chat Room (`tokenPriceService`).
+- **SQLite-Only Dev Console:** Replaced leftover `MySQL` / `Ping Server` probes in `DeveloperInspectorModal` with direct `SQLite` (`FTS5` / `OK`) diagnostics.
 - **Security, Storage & Vault Encryption:** Upgraded Warden Vault crypto (`vaultCrypto.ts`), tightened `expo-secure-store` key storage, passcode hashing, onboarding init, and external URL sanitization.
 - **Streaming, Memory & Context Engines:** Hardened OpenAI SSE streaming (`openAiStream.ts`), prompt budget & lorebook matching, dynamic cast tracking, memory recall, token optimization, and SQLite persistence.
 - **Unified Discover Likes & My Library Sync:** Liking a card in Discover Grid, Detail Modal, or Creator Modal now syncs across all views and `My Library → Liked`.
 - **Pollinations Image Generation & Error Diagnostics:** Set reliable `model=flux` default with fallbacks, verified base64 image decoding, and surfaced exact HTTP error reasons (e.g. `HTTP 403 Missing Turnstile token`).
-- **Automated Regression Suite:** Expanded verification to 148 automated unit & regression tests across Phases 1–4.
+- **Automated Regression Suite:** Expanded verification to 151 automated unit & regression tests across Phases 1–4.
 
 ## [0.2.4] - 2026-11-27
 

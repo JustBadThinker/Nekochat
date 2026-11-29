@@ -133,18 +133,17 @@ jobs:
             - **`universal`:** Larger fallback build if `arm64-v8a` doesn't install (older 32-bit devices or emulators).
 
             ### ✨ What's New in v0.2.5
-            - **2-Tab Theme Store (`Full Pack` & `Color Scheme`)**:
-              - Switch between installing complete UI packs or applying standalone color palettes onto your active skin.
-              - Added `.json` / `.jsonc` file picker import directly inside Theme Store, with locally imported packs displayed in the catalog.
-            - **Custom Dock Shapes, Card Layouts & Aurora Prism Glass**:
-              - Added `dock.shape` (`standard`, `top_rounded`, `split_pills` with inner active capsules, `notched`), `dock.cornerRadii`, and `dock.itemGap`.
-              - Added Discover `layout.cardLayout` presets (`default`, `poster` full-bleed artwork overlay, `compact`).
-              - Shipped **Aurora Prism Glass** (`aurora-prism-glass`) showcasing real-time frosted glass, `poster` cards, and `split_pills` dock.
-            - **Unified Likes & Pollinations Diagnostics**:
-              - Synced Discover card grid, Detail Modal, Creator Modal, and `My Library → Liked` favorite state.
-              - Fixed Pollinations image generation defaults (`flux` + fallbacks) and surfaced clear HTTP error reasons (such as `HTTP 403`).
-            - **Phases 1–4 Security, Engine & Stability Hardening**:
-              - Hardened Warden Vault crypto, `expo-secure-store` API key storage, OpenAI SSE streaming, prompt budget/lorebook matching, dynamic cast memory, and 148 automated regression tests.
+            - **Discover Speed, Pagination & Clean HD Gallery**:
+              - Chub AI grid cards now load lightweight `.webp` avatars (~135× smaller) for fast scrolling, while the **Gallery** tab & Lightbox load full HD `max_res_url` artwork without cluttering title bars.
+              - Fixed Datacat SFW pagination with non-overlapping multi-batch scanning (`nextOffset` cursor) and resolved sticky `isLoadingMore` states.
+            - **4-Currency & Real In/Out Custom Token Pricing**:
+              - Added `USD ($)`, `EUR (€)`, `JPY (¥)`, and `IDR (Rp)` currency support across Settings and Chat Room.
+              - Added Custom Token Pricing with selectable billing units (`Per 1M`, `Per 1K`, `Per 131K`, or custom) and native currency Input/Output rates wired to real Input/Output token counts.
+            - **2-Tab Theme Store (`Full Pack` & `Color Scheme`) & Custom Shapes**:
+              - Switch between installing complete UI packs or applying standalone color palettes onto your active skin, plus `.json` / `.jsonc` file import.
+              - Added `dock.shape` (`standard`, `top_rounded`, `split_pills` with inner active capsules, `notched`), `dock.cornerRadii`, `layout.cardLayout` (`default`, `poster`, `compact`), and **Aurora Prism Glass**.
+            - **SQLite-Only Dev Console, Unified Likes & Hardening**:
+              - Replaced legacy MySQL probes in Dev Console with `SQLite` (`FTS5`) status, synced Discover/Modal/Library likes, improved Pollinations `flux` image fallback + HTTP 403 error reporting, and expanded to 151 automated tests.
           generate_release_notes: true
           files: ${{ steps.apk.outputs.files }}
           draft: ${{ steps.apk.outputs.is_draft == 'true' }}

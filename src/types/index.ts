@@ -284,6 +284,8 @@ export interface ChatMessage {
   isError?: boolean;
   timestamp: number | string;
   tokenCount?: number;
+  inputTokenCount?: number;
+  outputTokenCount?: number;
 }
 
 export interface Conversation {
@@ -322,18 +324,22 @@ export interface CumulativeTokenUsage {
 }
 
 export type TokenOptimizerLevel = 'off' | 'easy' | 'medium' | 'aggressive';
-export type TokenCurrency = 'USD' | 'IDR';
+export type TokenCurrency = 'USD' | 'EUR' | 'JPY' | 'IDR';
 
 export interface TokenPriceConfig {
   presetId: string;
   name: string;
-  pricePer1MInput: number; // USD per 1M input tokens
-  pricePer1MOutput: number; // USD per 1M output tokens
+  pricePer1MInput: number; // USD per unit (default 1M tokens)
+  pricePer1MOutput: number; // USD per unit (default 1M tokens)
+  priceUnitTokens?: number; // Token divisor for custom pricing (default 1_000_000)
+  customPricingEnabled?: boolean;
   pricePer1MInputIdr?: number; // Direct IDR for Indonesian routers
   pricePer1MOutputIdr?: number; // Direct IDR for Indonesian routers
   contextLimit: number;
   currency?: TokenCurrency;
   usdToIdrRate?: number;
+  usdToEurRate?: number;
+  usdToJpyRate?: number;
 }
 
 export interface ContextBreakdownItem {
@@ -445,7 +451,7 @@ export interface AppSettings {
   activeThemePackId?: string | null;
   chatStyle: ChatStyleMode;
   syntaxColors: SyntaxColorConfig;
-  currency: 'IDR' | 'USD';
+  currency: TokenCurrency;
   language: string;
   uiLanguage?: 'en' | 'ja' | 'fr' | 'id';
   autoLanguagePrompt?: boolean;

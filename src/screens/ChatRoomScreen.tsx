@@ -96,6 +96,7 @@ import {
   SceneContinuityState,
   CastPresenceStatus,
   TokenOptimizerLevel,
+  TokenCurrency,
 } from '../types';
 import { colors, ThemePalette } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
@@ -127,7 +128,7 @@ import {
   getConfirmedCharacteristicsSummary,
   isWorldOrRpgCard,
 } from '../services/dynamicCastService';
-import { calculateCost, estimateTokens } from '../services/tokenOptimizerService';
+import { estimateTokens } from '../services/tokenOptimizerService';
 import { getTokenStripperPreview } from '../services/tokenStripper';
 import { tokenPriceService } from '../services/tokenPriceService';
 import { NekoPulseLoader } from '../components/NekoPulseLoader';
@@ -313,7 +314,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const [helpLorebookVisible, setHelpLorebookVisible] = useState(false);
   const [responseLength, setResponseLength] = useState<'standard' | 'shorter'>('standard');
   const [tokenOptimizerLevel, setTokenOptimizerLevel] = useState<TokenOptimizerLevel>('off');
-  const [chatCurrency, setChatCurrency] = useState<'IDR' | 'USD'>('IDR');
+  const [chatCurrency, setChatCurrency] = useState<TokenCurrency>('IDR');
   const [prefillEnabled, setPrefillEnabled] = useState(false);
   const [prefillText, setPrefillText] = useState('');
   const [forbiddenWords, setForbiddenWords] = useState<string[]>([]);
@@ -1794,6 +1795,14 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
             backendPrompt: capturedBackendPrompt || undefined,
             finishReason: finishSummary,
             tokenCount,
+            inputTokenCount:
+              typeof meta?.usage?.promptTokens === 'number'
+                ? meta.usage.promptTokens
+                : estimateTokens(capturedBackendPrompt || ''),
+            outputTokenCount:
+              typeof meta?.usage?.outputTokens === 'number'
+                ? meta.usage.outputTokens
+                : tokenCount,
             timestamp: Date.now(),
           };
           const trimmedHistory = historyWithUser.map(m =>
@@ -3069,6 +3078,28 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   };
 
   const totalTokens = messages.reduce((acc, m) => acc + (m.tokenCount || estimateTokens(m.content)), 0);
+  const { totalInputTokens, totalOutputTokens } = useMemo(() => {
+    let inTok = 0;
+    let outTok = 0;
+    for (const m of messages) {
+      const tok = m.tokenCount || estimateTokens(m.content);
+      if (typeof m.inputTokenCount === 'number' || typeof m.outputTokenCount === 'number') {
+        inTok += m.inputTokenCount || 0;
+        outTok += m.outputTokenCount || 0;
+      } else if (m.role === 'user') {
+        inTok += tok;
+      } else if (m.role === 'assistant') {
+        outTok += tok;
+      }
+    }
+    return { totalInputTokens: inTok, totalOutputTokens: outTok };
+  }, [messages]);
+  const chatCostUsd = tokenPriceService.computeCostUsd({
+    inputTokens: totalInputTokens,
+    outputTokens: totalOutputTokens,
+    modelName: chatModel || config?.model,
+  });
+  const formattedChatCost = tokenPriceService.formatCost(chatCostUsd, chatCurrency);
   const isIosGlass = skin.id === 'ios';
   const isM3 = skin.id === 'material';
   const isNekoBento = skin.id === 'bento';
@@ -3235,7 +3266,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     {chatCharName}
                   </Text>
                   <Text style={styles.costBadge}>
-                    {tokenPriceService.formatTokenCount(totalTokens)} tokens • {calculateCost(totalTokens, chatCurrency, chatModel || config?.model)}
+                    {tokenPriceService.formatTokenCount(totalTokens)} tokens • {formattedChatCost}
                   </Text>
                 </View>
               </TouchableOpacity>

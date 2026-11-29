@@ -294,6 +294,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
   const [communitySort, setCommunitySort] = useState<CatalogSort>('trending');
   const [librarySubTab, setLibrarySubTab] = useState<'latest' | 'liked' | 'creators'>('latest');
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const datacatOffsetRef = useRef<number>(0);
   const catalogRequestSeqRef = useRef(0);
   const activePersonaRef = useRef(activePersona);
   activePersonaRef.current = activePersona;
@@ -532,7 +533,11 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
   const fetchCharactersInitial = async (page = 1) => {
     const reqSeq = ++catalogRequestSeqRef.current;
     setCommunityLoading(true);
+    setIsLoadingMore(false);
     setCommunityError(null);
+    if (page === 1) {
+      datacatOffsetRef.current = 0;
+    }
     const smartQuery = buildSmartCatalogQuery();
     try {
       if (catalogSource === 'janitor') {
@@ -540,11 +545,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
           search: smartQuery.datacatSearch,
           tagIds: smartQuery.tagIds,
           page,
+          rawOffset: page === 1 ? 0 : datacatOffsetRef.current,
           limit: 12,
           sort: communitySort,
           sfwOnly,
         });
         if (reqSeq !== catalogRequestSeqRef.current) return;
+        datacatOffsetRef.current = res.nextOffset ?? res.characters.length;
         setCommunityCharacters(res.characters);
         setCommunityTotalCount(res.totalCount);
         setHasMore(res.hasMore);
@@ -600,10 +607,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
           search: smartQuery.datacatSearch,
           tagIds: smartQuery.tagIds,
           page: nextPage,
+          rawOffset: datacatOffsetRef.current,
           limit: 12,
           sort: communitySort,
           sfwOnly,
         });
+        if (reqSeq !== catalogRequestSeqRef.current) return;
+        datacatOffsetRef.current = res.nextOffset ?? (datacatOffsetRef.current + 12);
         newChars = res.characters;
         nextHasMore = res.hasMore;
       } else {
@@ -615,19 +625,19 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
           sort: communitySort,
           sfwOnly,
         });
+        if (reqSeq !== catalogRequestSeqRef.current) return;
         newChars = res.characters;
         nextHasMore = res.hasMore;
       }
-      if (reqSeq !== catalogRequestSeqRef.current) return;
 
       setHasMore(nextHasMore);
+      setCurrentPage(nextPage);
       if (newChars.length > 0) {
         setCommunityCharacters(prev => {
           const existingIds = new Set(prev.map(c => c.id));
           const uniqueNew = newChars.filter(c => !existingIds.has(c.id));
-          return [...prev, ...uniqueNew];
+          return uniqueNew.length > 0 ? [...prev, ...uniqueNew] : prev;
         });
-        setCurrentPage(nextPage);
       }
     } catch { } finally {
       if (reqSeq === catalogRequestSeqRef.current) {

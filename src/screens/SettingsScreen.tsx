@@ -49,7 +49,7 @@ import {
   Trash2,
   Terminal,
 } from 'lucide-react-native';
-import { ProviderConfig, AppSettings } from '../types';
+import { ProviderConfig, AppSettings, TokenCurrency } from '../types';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
@@ -60,7 +60,7 @@ import { storageService } from '../services/storageService';
 import { hasPasscodeConfigured, verifyPasscode } from '../services/passcodeService';
 import { GLASS } from '../theme/glassTheme';
 import { aiProviderService } from '../services/aiProviderService';
-import { tokenPriceService } from '../services/tokenPriceService';
+import { tokenPriceService, getCurrencyMeta } from '../services/tokenPriceService';
 import { wardenVaultService } from '../services/wardenVaultService';
 import { ttsService, VOICE_PROFILES, TtsConfig, DEFAULT_TTS_CONFIG } from '../services/ttsService';
 import { imageGenService, IMAGE_STYLE_OPTIONS, ImageGenConfig, DEFAULT_IMAGE_GEN_CONFIG } from '../services/imageGenService';
@@ -260,7 +260,35 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   // Token Limits & Advanced Sampling State
   const [contextLimit, setContextLimit] = useState(String(config.contextLimit || 8192));
-  const [currency, setCurrency] = useState<'IDR' | 'USD'>(settings?.currency || 'IDR');
+  const initCurrency: TokenCurrency = settings?.currency || 'IDR';
+  const initRate = getCurrencyMeta(initCurrency).perUsdRate;
+  const [currency, setCurrency] = useState<TokenCurrency>(initCurrency);
+  const [customPricingEnabled, setCustomPricingEnabled] = useState<boolean>(
+    Boolean(tokenPriceService.getActiveConfig().customPricingEnabled)
+  );
+  const [priceUnitTokens, setPriceUnitTokens] = useState<string>(
+    String(tokenPriceService.getActiveConfig().priceUnitTokens || 1000000)
+  );
+  const [customPriceIn, setCustomPriceIn] = useState<string>(() => {
+    const cfg = tokenPriceService.getActiveConfig();
+    if (initCurrency === 'IDR' && typeof cfg.pricePer1MInputIdr === 'number') {
+      return String(cfg.pricePer1MInputIdr);
+    }
+    const raw = (cfg.pricePer1MInput ?? 0.075) * initRate;
+    return initCurrency === 'JPY' || initCurrency === 'IDR'
+      ? String(Math.round(raw))
+      : String(Number(raw.toFixed(4)));
+  });
+  const [customPriceOut, setCustomPriceOut] = useState<string>(() => {
+    const cfg = tokenPriceService.getActiveConfig();
+    if (initCurrency === 'IDR' && typeof cfg.pricePer1MOutputIdr === 'number') {
+      return String(cfg.pricePer1MOutputIdr);
+    }
+    const raw = (cfg.pricePer1MOutput ?? 0.30) * initRate;
+    return initCurrency === 'JPY' || initCurrency === 'IDR'
+      ? String(Math.round(raw))
+      : String(Number(raw.toFixed(4)));
+  });
   const [showAdvancedSampling, setShowAdvancedSampling] = useState(false);
   const [truncationStrategy, setTruncationStrategy] = useState<'rolling' | 'smart' | 'lorebook'>(
     config.truncationStrategy || 'smart'
@@ -1597,7 +1625,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </View>
               </View>
               <Text style={[styles.tileSubtitle, { marginBottom: 0, marginTop: 2 }]} numberOfLines={2}>
-                DB diagnostics, prompt tokens, MySQL probes & 120-msg recall tester
+                SQLite diagnostics, prompt tokens, context budget & 120-msg recall tester
               </Text>
             </View>
             <NekoSwitch
@@ -3107,23 +3135,136 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
             <Text style={[styles.inputLabel, { marginTop: 14 }]}>Cost Estimation Currency</Text>
             <View style={styles.tokenPillRow}>
-              {(['IDR', 'USD'] as const).map(c => (
+              {([
+                { id: 'USD', label: 'USD ($)' },
+                { id: 'EUR', label: 'EUR (€)' },
+                { id: 'JPY', label: 'JPY (¥)' },
+                { id: 'IDR', label: 'IDR (Rp)' },
+              ] as const).map(c => (
                 <TouchableOpacity
-                  key={c}
-                  style={[styles.tokenPill, currency === c && styles.tokenPillActive]}
-                  onPress={() => setCurrency(c)}
+                  key={c.id}
+                  style={[styles.tokenPill, currency === c.id && styles.tokenPillActive]}
+                  onPress={() => {
+                    if (c.id === currency) return;
+                    const oldRate = getCurrencyMeta(currency).perUsdRate;
+                    const newRate = getCurrencyMeta(c.id).perUsdRate;
+                    const inUsd = (parseFloat(customPriceIn) || 0) / oldRate;
+                    const outUsd = (parseFloat(customPriceOut) || 0) / oldRate;
+                    const formatConverted = (usd: number) => {
+                      const val = usd * newRate;
+                      return c.id === 'IDR' || c.id === 'JPY'
+                        ? String(Math.round(val))
+                        : String(Number(val.toFixed(4)));
+                    };
+                    setCustomPriceIn(formatConverted(inUsd));
+                    setCustomPriceOut(formatConverted(outUsd));
+                    setCurrency(c.id);
+                  }}
                   activeOpacity={0.8}
                 >
                   <Text
                     style={[
                       styles.tokenPillText,
-                      currency === c && styles.tokenPillTextActive,
+                      currency === c.id && styles.tokenPillTextActive,
                     ]}
                   >
-                    {c === 'IDR' ? 'Rupiah (IDR)' : 'US Dollar (USD)'}
+                    {c.label}
                   </Text>
                 </TouchableOpacity>
               ))}
+            </View>
+
+            {/* Custom Model Pricing (In / Out per Token Unit) */}
+            <View
+              style={{
+                backgroundColor: getSubtleSurfaceBg(palette, skin),
+                padding: 12,
+                borderRadius: skin.cardRadius,
+                marginTop: 14,
+                borderWidth: 1,
+                borderColor: 'rgba(255, 255, 255, 0.08)',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: customPricingEnabled ? 10 : 0 }}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>
+                    Custom Token Pricing
+                  </Text>
+                  <Text style={{ color: '#94A3B8', fontSize: 11, marginTop: 1 }}>
+                    Override auto model rates with exact In/Out price per token unit
+                  </Text>
+                </View>
+                <NekoSwitch
+                  value={customPricingEnabled}
+                  onValueChange={setCustomPricingEnabled}
+                />
+              </View>
+
+              {customPricingEnabled && (
+                <>
+                  <Text style={[styles.inputLabel, { marginTop: 4 }]}>Billing Unit (Tokens)</Text>
+                  <View style={styles.tokenPillRow}>
+                    {[
+                      { val: '1000000', label: 'Per 1M' },
+                      { val: '1000', label: 'Per 1K' },
+                      { val: '131072', label: 'Per 131K' },
+                    ].map(u => (
+                      <TouchableOpacity
+                        key={u.val}
+                        style={[styles.tokenPill, priceUnitTokens === u.val && styles.tokenPillActive]}
+                        onPress={() => setPriceUnitTokens(u.val)}
+                        activeOpacity={0.8}
+                      >
+                        <Text
+                          style={[
+                            styles.tokenPillText,
+                            priceUnitTokens === u.val && styles.tokenPillTextActive,
+                          ]}
+                        >
+                          {u.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <TextInput
+                    style={[styles.inputBox, { marginTop: 6, marginBottom: 10 }]}
+                    value={priceUnitTokens}
+                    onChangeText={setPriceUnitTokens}
+                    keyboardType="numeric"
+                    placeholder="Token unit (e.g. 1000000)"
+                    placeholderTextColor="#64748b"
+                  />
+
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.inputLabel}>
+                        Input ({getCurrencyMeta(currency).symbol} / unit)
+                      </Text>
+                      <TextInput
+                        style={styles.inputBox}
+                        value={customPriceIn}
+                        onChangeText={setCustomPriceIn}
+                        keyboardType="decimal-pad"
+                        placeholder={currency === 'IDR' ? '1215' : currency === 'JPY' ? '11' : '0.075'}
+                        placeholderTextColor="#64748b"
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.inputLabel}>
+                        Output ({getCurrencyMeta(currency).symbol} / unit)
+                      </Text>
+                      <TextInput
+                        style={styles.inputBox}
+                        value={customPriceOut}
+                        onChangeText={setCustomPriceOut}
+                        keyboardType="decimal-pad"
+                        placeholder={currency === 'IDR' ? '4860' : currency === 'JPY' ? '46' : '0.30'}
+                        placeholderTextColor="#64748b"
+                      />
+                    </View>
+                  </View>
+                </>
+              )}
             </View>
 
             {/* Advanced Sampling Controls Dropdown */}
@@ -3347,7 +3488,28 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   const savedSettings = await storageService.saveSettings(nextSettings);
                   onUpdateSettings(savedSettings);
                 }
-                tokenPriceService.setCurrency(currency);
+                const parsedUnit = Math.max(1, parseInt(priceUnitTokens, 10) || 1_000_000);
+                const rateForCurrency = getCurrencyMeta(currency).perUsdRate;
+                const parsedInLocal = Math.max(0, parseFloat(customPriceIn) || 0);
+                const parsedOutLocal = Math.max(0, parseFloat(customPriceOut) || 0);
+                const parsedInUsd = parsedInLocal / rateForCurrency;
+                const parsedOutUsd = parsedOutLocal / rateForCurrency;
+                const curCfg = tokenPriceService.getActiveConfig();
+                tokenPriceService.setActiveConfig({
+                  ...curCfg,
+                  currency,
+                  customPricingEnabled,
+                  priceUnitTokens: parsedUnit,
+                  pricePer1MInput: parsedInUsd,
+                  pricePer1MOutput: parsedOutUsd,
+                  ...(currency === 'IDR'
+                    ? {
+                        pricePer1MInputIdr: Math.round(parsedInLocal),
+                        pricePer1MOutputIdr: Math.round(parsedOutLocal),
+                      }
+                    : {}),
+                  contextLimit: nextContextLimit,
+                });
 
                 setActiveModal(null);
               }}

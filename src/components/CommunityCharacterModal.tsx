@@ -747,26 +747,26 @@ export const CommunityCharacterModal: React.FC<CommunityCharacterModalProps> = (
               })()}
 
               {activeTab === 'gallery' && (() => {
-                const galleryItems: { url: string; label: string }[] = [];
+                const galleryItems: { url: string }[] = [];
                 const seen = new Set<string>();
-                const addGalleryUrl = (rawUrl?: string, label?: string) => {
+                const addGalleryUrl = (rawUrl?: string) => {
                   const cleaned = (rawUrl || '').trim().replace(/&amp;/g, '&');
                   if (!cleaned || !/^https?:\/\//i.test(cleaned) || seen.has(cleaned)) return;
                   seen.add(cleaned);
-                  galleryItems.push({ url: cleaned, label: label || `Description Media ${galleryItems.length}` });
+                  galleryItems.push({ url: cleaned });
                 };
 
-                addGalleryUrl(avatarUrl, 'Original Avatar HD');
+                addGalleryUrl(detail?.avatarUrl || avatarUrl);
 
                 const descHtml = detail?.descriptionHtml || '';
                 const htmlImgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
                 let m: RegExpExecArray | null;
                 while ((m = htmlImgRegex.exec(descHtml)) !== null) {
-                  addGalleryUrl(m[1], `Artwork #${galleryItems.length}`);
+                  addGalleryUrl(m[1]);
                 }
                 const mdImgRegex = /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/gi;
                 while ((m = mdImgRegex.exec(descHtml)) !== null) {
-                  addGalleryUrl(m[2], m[1]?.trim() || `Artwork #${galleryItems.length}`);
+                  addGalleryUrl(m[2]);
                 }
 
                 return (
@@ -780,13 +780,20 @@ export const CommunityCharacterModal: React.FC<CommunityCharacterModalProps> = (
                           key={`${item.url}-${idx}`}
                           style={styles.galleryCard}
                           onPress={() => setGalleryLightboxUrl(item.url)}
-                          activeOpacity={0.8}
+                          activeOpacity={0.85}
                         >
                           <Image source={{ uri: item.url }} style={styles.galleryImage} />
-                          <View style={styles.galleryOverlay}>
-                            <Text style={styles.galleryLabel} numberOfLines={1}>{item.label}</Text>
+                          <TouchableOpacity
+                            style={styles.galleryDownloadBtn}
+                            onPress={e => {
+                              e.stopPropagation();
+                              void openSafeExternalUrl(item.url);
+                            }}
+                            activeOpacity={0.8}
+                            accessibilityLabel="Open HD image"
+                          >
                             <Download size={13} color={palette.accent} />
-                          </View>
+                          </TouchableOpacity>
                         </TouchableOpacity>
                       ))}
                     </View>
@@ -1272,21 +1279,18 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     height: '100%',
     resizeMode: 'cover',
   },
-  galleryOverlay: {
+  galleryDownloadBtn: {
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    flexDirection: 'row',
+    bottom: 8,
+    right: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(10, 13, 20, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  galleryLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    justifyContent: 'center',
   },
   footerBar: {
     flexDirection: 'row',

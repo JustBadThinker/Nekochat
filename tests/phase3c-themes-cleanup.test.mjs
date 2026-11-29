@@ -234,3 +234,16 @@ test('CI safety: tracked src/ files never import .gitignored local-only modules'
     }
   }
 });
+
+test('Discover performance & pagination regressions: Chub lightweight avatars, Datacat non-overlapping cursor, and sticky isLoadingMore fix', async () => {
+  const [catalogSrc, discoverSrc] = await Promise.all([
+    fs.readFile(path.join(ROOT, 'src/services/communityCatalogService.ts'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/screens/DiscoverScreen.tsx'), 'utf8'),
+  ]);
+
+  assert.match(catalogSrc, /const avatarCandidate = node\?\.avatar_url \|\| node\?\.max_res_url;/);
+  assert.match(catalogSrc, /cursor \+= rawList\.length;/);
+  assert.match(catalogSrc, /nextOffset: cursor/);
+  assert.match(discoverSrc, /datacatOffsetRef/);
+  assert.match(discoverSrc, /setIsLoadingMore\(false\)/);
+});
