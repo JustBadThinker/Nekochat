@@ -45,7 +45,7 @@ export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
     bgSurface: '#12151e',
     bgSurfaceSubtle: '#161a24',
     webFrameBg: '#050608',
-    dockBg: 'rgba(18, 20, 26, 0.92)',
+    dockBg: '#12151E',
   },
   sakura: {
     id: 'sakura',
@@ -58,7 +58,7 @@ export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
     bgSurface: '#1a121e',
     bgSurfaceSubtle: '#221728',
     webFrameBg: '#09060b',
-    dockBg: 'rgba(26, 18, 30, 0.92)',
+    dockBg: '#1A121E',
   },
   slate: {
     id: 'slate',
@@ -71,7 +71,7 @@ export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
     bgSurface: '#181c29',
     bgSurfaceSubtle: '#1f2435',
     webFrameBg: '#0b0d13',
-    dockBg: 'rgba(24, 28, 41, 0.92)',
+    dockBg: '#181C29',
   },
   cyan: {
     id: 'cyan',
@@ -84,7 +84,7 @@ export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
     bgSurface: '#0d1520',
     bgSurfaceSubtle: '#121e2d',
     webFrameBg: '#04070a',
-    dockBg: 'rgba(13, 21, 32, 0.92)',
+    dockBg: '#0D1520',
   },
   crimson: {
     id: 'crimson',
@@ -97,7 +97,7 @@ export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
     bgSurface: '#1a0e13',
     bgSurfaceSubtle: '#24131a',
     webFrameBg: '#080406',
-    dockBg: 'rgba(26, 14, 19, 0.92)',
+    dockBg: '#1A0E13',
   },
   amethyst: {
     id: 'amethyst',
@@ -110,7 +110,7 @@ export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
     bgSurface: '#161122',
     bgSurfaceSubtle: '#1e172f',
     webFrameBg: '#07050b',
-    dockBg: 'rgba(22, 17, 34, 0.92)',
+    dockBg: '#161122',
   },
   emerald: {
     id: 'emerald',
@@ -123,7 +123,7 @@ export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
     bgSurface: '#0e1b15',
     bgSurfaceSubtle: '#14261e',
     webFrameBg: '#040906',
-    dockBg: 'rgba(14, 27, 21, 0.92)',
+    dockBg: '#0E1B15',
   },
   sunset: {
     id: 'sunset',
@@ -136,7 +136,7 @@ export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
     bgSurface: '#1e150f',
     bgSurfaceSubtle: '#291c14',
     webFrameBg: '#0a0705',
-    dockBg: 'rgba(30, 21, 15, 0.92)',
+    dockBg: '#1E150F',
   },
 };
 
@@ -173,7 +173,7 @@ export const colors = {
   },
 
   // Floating Dock & Blurs
-  dockBg: 'rgba(18, 20, 26, 0.92)',
+  dockBg: '#12151E',
   dockActive: '#D4FF00',
   dockActiveText: '#000000',
 };

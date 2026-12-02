@@ -279,7 +279,7 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
   fullScreen = false,
 }) => {
   const insets = useSafeAreaInsets();
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
   const { height: windowHeight } = useWindowDimensions();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [internalVisible, setInternalVisible] = useState(visible);
@@ -364,8 +364,8 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
   const isFloatingIosSheet = skin.id === 'ios' && !fullScreen;
   const rawSheetBg =
     skin.id === 'ios'
-      ? skin.packId && skin.surfaceBg
-        ? skin.surfaceBg
+      ? skin.packId || contrast.isLight
+        ? skin.surfaceBg || palette.bgSurface
         : Platform.OS === 'android'
           ? 'rgba(20, 22, 32, 0.78)'
           : 'rgba(20, 22, 32, 0.56)'
@@ -429,13 +429,20 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
                   borderTopLeftRadius: skin.sheetRadius,
                   borderTopRightRadius: skin.sheetRadius,
                   backgroundColor: rawSheetBg,
-                  borderWidth: skin.id === 'material' ? 0 : 1,
+                  borderWidth:
+                    skin.surfaceOverrides?.cardFrameStyle === 'neo_brutal'
+                      ? Math.max(2, skin.cardBorderWidth || 2.5)
+                      : skin.id === 'material'
+                        ? 0
+                        : 1,
                   borderColor:
-                    skin.id === 'janitor'
-                      ? `rgba(${palette.accentRgb}, 0.35)`
-                      : skin.id === 'ios'
-                        ? 'rgba(255, 255, 255, 0.24)'
-                        : 'rgba(255, 255, 255, 0.12)',
+                    skin.surfaceOverrides?.cardBorderColor
+                      ? skin.surfaceOverrides.cardBorderColor
+                      : skin.id === 'janitor'
+                        ? `rgba(${palette.accentRgb}, 0.35)`
+                        : skin.id === 'ios'
+                          ? 'rgba(255, 255, 255, 0.24)'
+                          : 'rgba(255, 255, 255, 0.12)',
                   ...(skin.id === 'ios'
                     ? {
                         borderTopColor: `rgba(255, 255, 255, ${skin.surfaceOverrides?.specularRimOpacity ?? 0.56})`,

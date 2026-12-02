@@ -47,7 +47,16 @@ import { RichHtmlRenderer } from './RichHtmlRenderer';
 import { CommunityCharacterCard } from './CommunityCharacterCard';
 import { GLASS } from '../theme/glassTheme';
 import { useTheme } from '../theme/ThemeContext';
-import { getM3TonalContainer } from '../theme/skins';
+import {
+  getButtonSurfaceStyle,
+  getCardSurfaceStyle,
+  getFrameShadowStyle,
+  getInputSurfaceStyle,
+  getM3TonalContainer,
+  getScreenBg,
+  getSubtleSurfaceBg,
+  getSurfaceBg,
+} from '../theme/skins';
 import { runSheetCloseAnimation, runSheetOpenAnimation } from '../theme/animations';
 import { openSafeExternalUrl } from '../utils/safeExternalUrl';
 
@@ -106,15 +115,18 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
   const colors = useMemo(
     () => ({
       ...NEKO_THEME,
-      bg: palette.bgDark,
-      cardBg: palette.bgSurface,
-      border: contrast.borderSubtle,
+      bg: getScreenBg(palette, skin),
+      surface: getSurfaceBg(palette, skin),
+      surfaceElevated: getSubtleSurfaceBg(palette, skin),
+      cardBg: getSurfaceBg(palette, skin),
+      border: skin.surfaceOverrides?.cardBorderColor || contrast.borderSubtle,
       text: contrast.textPrimary,
       textSecondary: contrast.textSecondary,
-      textMuted: contrast.textSecondary,
+      textMuted: contrast.textMuted,
       accent: palette.accent,
+      onAccent: contrast.onAccent,
     }),
-    [palette, contrast]
+    [palette, skin, contrast]
   );
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -327,24 +339,29 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
             style={[
               styles.container,
               {
-                width: skin.id === 'ios' ? '96%' : '100%',
+                width: skin.id === 'ios' && !skin.packId ? '96%' : '100%',
                 maxWidth: 620,
                 height: Math.min(windowHeight - insets.top - 12, Math.round(windowHeight * 0.92)),
                 borderTopLeftRadius: skin.sheetRadius,
                 borderTopRightRadius: skin.sheetRadius,
-                borderBottomLeftRadius: skin.id === 'ios' ? 32 : 0,
-                borderBottomRightRadius: skin.id === 'ios' ? 32 : 0,
+                borderBottomLeftRadius: skin.id === 'ios' && !skin.packId ? 32 : 0,
+                borderBottomRightRadius: skin.id === 'ios' && !skin.packId ? 32 : 0,
                 overflow: 'hidden',
                 backgroundColor:
                   skin.id === 'material' ? getM3TonalContainer(palette, 'canvas') : colors.bg,
-                ...(skin.id === 'ios'
+                ...(skin.surfaceOverrides?.cardFrameStyle === 'neo_brutal'
                   ? {
-                    marginBottom: Math.max(8, insets.bottom),
-                    borderWidth: 1,
-                    borderColor: 'rgba(255, 255, 255, 0.24)',
-                    borderTopColor: 'rgba(255, 255, 255, 0.50)',
-                  }
-                  : null),
+                      borderWidth: Math.max(2, skin.cardBorderWidth || 2.5),
+                      borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
+                    }
+                  : skin.id === 'ios' && !contrast.isLight && !skin.packId
+                    ? {
+                        marginBottom: Math.max(8, insets.bottom),
+                        borderWidth: 1,
+                        borderColor: 'rgba(255, 255, 255, 0.24)',
+                        borderTopColor: 'rgba(255, 255, 255, 0.50)',
+                      }
+                    : null),
                 transform: [{ translateY: sheetTranslateY }],
               },
             ]}
@@ -377,7 +394,7 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
             >
               <TouchableOpacity
                 onPress={animateClose}
-                style={[styles.iconBtn, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+                style={[styles.iconBtn, getButtonSurfaceStyle(palette, skin), { borderRadius: skin.buttonRadius }]}
                 activeOpacity={0.75}
               >
                 <ArrowLeft size={18} color={colors.text} />
@@ -401,7 +418,9 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
                 onPress={handleToggleFollow}
                 style={[
                   styles.followBtn,
+                  getButtonSurfaceStyle(palette, skin, isFollowing),
                   {
+                    borderRadius: skin.pillRadius,
                     backgroundColor: isFollowing ? colors.accent : colors.surfaceElevated,
                     borderColor: isFollowing ? colors.accent : colors.border,
                   },
@@ -409,14 +428,14 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
                 activeOpacity={0.8}
               >
                 {isFollowing ? (
-                  <UserCheck size={14} color={colors.bg} />
+                  <UserCheck size={14} color={colors.onAccent} />
                 ) : (
                   <UserPlus size={14} color={colors.text} />
                 )}
                 <Text
                   style={[
                     styles.followBtnText,
-                    { color: isFollowing ? colors.bg : colors.text },
+                    { color: isFollowing ? colors.onAccent : colors.text },
                   ]}
                 >
                   {isFollowing ? 'Following' : 'Follow'}
@@ -425,7 +444,7 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
 
               <TouchableOpacity
                 onPress={animateClose}
-                style={[styles.iconBtn, { backgroundColor: colors.surfaceElevated, borderColor: colors.border, marginLeft: 8 }]}
+                style={[styles.iconBtn, getButtonSurfaceStyle(palette, skin), { borderRadius: skin.buttonRadius, marginLeft: 8 }]}
                 activeOpacity={0.75}
               >
                 <X size={18} color={colors.textSecondary} />
@@ -453,7 +472,7 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
             <View
               style={[
                 styles.profileCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
+                getCardSurfaceStyle(palette, skin),
               ]}
             >
               <View style={styles.profileHeaderRow}>
@@ -496,14 +515,14 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
                   ) : null}
 
                   <View style={styles.statsRow}>
-                    <View style={[styles.statPill, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+                    <View style={[styles.statPill, { backgroundColor: colors.surfaceElevated, borderColor: colors.border, borderRadius: skin.pillRadius }]}>
                       <Users size={12} color={colors.accent} style={{ marginRight: 4 }} />
                       <Text style={[styles.statText, { color: colors.text }]}>
                         {formatCompactNumber(profile?.followersCount)} followers
                       </Text>
                     </View>
 
-                    <View style={[styles.statPill, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+                    <View style={[styles.statPill, { backgroundColor: colors.surfaceElevated, borderColor: colors.border, borderRadius: skin.pillRadius }]}>
                       <Sparkles size={12} color={colors.accent} style={{ marginRight: 4 }} />
                       <Text style={[styles.statText, { color: colors.text }]}>
                         {botCountDisplay} bots
@@ -511,7 +530,7 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
                     </View>
 
                     {Number(profile?.totalChats || 0) > 0 && (
-                      <View style={[styles.statPill, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+                      <View style={[styles.statPill, { backgroundColor: colors.surfaceElevated, borderColor: colors.border, borderRadius: skin.pillRadius }]}>
                         <MessageSquare size={12} color={colors.accent} style={{ marginRight: 4 }} />
                         <Text style={[styles.statText, { color: colors.text }]}>
                           {formatCompactNumber(profile?.totalChats)} chats
@@ -534,7 +553,7 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
                         key={`${label}-${idx}`}
                         style={[
                           styles.tagBadge,
-                          { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+                          { backgroundColor: colors.surfaceElevated, borderColor: colors.border, borderRadius: skin.pillRadius },
                         ]}
                       >
                         <Text style={[styles.tagText, { color: colors.textSecondary }]}>
@@ -567,7 +586,8 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
               <View
                 style={[
                   styles.bioCard,
-                  { backgroundColor: colors.surface, borderColor: colors.border, alignItems: 'center', paddingVertical: 18 },
+                  getCardSurfaceStyle(palette, skin),
+                  { alignItems: 'center', paddingVertical: 18 },
                 ]}
               >
                 <ActivityIndicator size="small" color={colors.accent} />
@@ -579,7 +599,7 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
               <View
                 style={[
                   styles.bioCard,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  getCardSurfaceStyle(palette, skin),
                 ]}
               >
                 <Text style={[styles.sectionLabel, { color: colors.accent }]}>
@@ -641,7 +661,9 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
                       onPress={() => setSortMode(s)}
                       style={[
                         styles.sortChip,
+                        getButtonSurfaceStyle(palette, skin, active),
                         {
+                          borderRadius: skin.pillRadius,
                           backgroundColor: active ? colors.accent : colors.surface,
                           borderColor: active ? colors.accent : colors.border,
                         },
@@ -666,7 +688,8 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
             <View
               style={[
                 styles.searchBox,
-                { backgroundColor: colors.surface, borderColor: colors.border },
+                getInputSurfaceStyle(palette, skin),
+                getFrameShadowStyle(skin, 0.65),
               ]}
             >
               <Search size={15} color={colors.textMuted} style={{ marginRight: 8 }} />
@@ -695,7 +718,7 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
               <View
                 style={[
                   styles.emptyCard,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  getCardSurfaceStyle(palette, skin),
                 ]}
               >
                 <Sparkles size={24} color={colors.textMuted} style={{ marginBottom: 8 }} />

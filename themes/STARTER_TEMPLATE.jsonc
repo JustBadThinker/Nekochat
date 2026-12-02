@@ -2,10 +2,18 @@
   // ============================================================================
   // NEKOCHAT COMMUNITY THEME PACK STARTER TEMPLATE (schemaVersion: 1)
   // ============================================================================
+  // WHAT CAN BE CHANGED IN NEKOCHAT:
+  //   - Colors, alpha opacity (`rgba(...)`), dock/card blur, card frames & shadows
+  //   - Dock placement/shape/radii/height/gaps/indicators/labels/alpha/blurIntensity
+  //   - Corner geometry, bubble shapes, animation timings/springs, safe `.nc-*` customCss
+  // WHAT CANNOT BE CHANGED:
+  //   - Arbitrary HTML/DOM layout, custom fonts (`@font-face`), keyframes (`@keyframes`),
+  //     background images via CSS `url(...)`, or JavaScript execution.
+  //
   // HOW TO USE THIS TEMPLATE:
   // 1. Copy this file to `themes/packs/<your-theme-id>.json`.
   // 2. Delete all `//` comment lines (JSON does not allow comments).
-  // 3. Customize colors, palettes, custom dock/navbar, card frames, asymmetric corners & animations below.
+  // 3. Customize colors, palettes, dock, card frames, asymmetric corners & customCss below.
   // 4. Add your entry to `themes/index.json` and run:
   //    node --test tests/theme-pack-schema.test.mjs
   // ============================================================================
@@ -127,8 +135,10 @@
     "marginHorizontal": 18,             // 0..48 px side inset when "floating"
     "marginBottom": 0,                  // 0..28 px extra lift above safe area when "floating"
     "height": 58,                       // 52..78 px bar height
+    "bgAlpha": 0.92,                    // 0..1: dock background alpha transparency (works solid or blurred!)
     "blur": true,                       // true/false: frosted live blur behind the dock
-    "borderWidth": 1.25,                // 0..4 px border thickness
+    "blurIntensity": 65,                // 0..100: live blur strength when `blur` is true
+    "borderWidth": 1.25,                // 0..6 px border thickness
     "borderPosition": "all",            // "all" | "top_only" | "none"
     "borderAccentMix": 0.40,            // 0..1: accent tint strength on the dock border
     "glowOpacity": 0.16,                // 0..1: subtle neon glow around/above the dock
@@ -233,5 +243,15 @@
     "tabFadeDuration": 170,             // 40..700 ms
     "composerDuration": 210,            // 40..700 ms
     "collapsibleDuration": 160          // 40..700 ms
-  }
+  },
+
+  // ============================================================================
+  // 7. SAFE CUSTOM CSS OVERRIDES (`customCss`) — Optional!
+  // Supported selectors: `.nc-dock`, `.nc-card`, `.nc-bubble`, `.nc-button`, `.nc-input`
+  // Whitelisted properties: `background` / `background-color` (supports rgba alpha!),
+  // `border-color`, `border-width`, `border-radius`, `opacity`, `box-shadow`,
+  // `backdrop-filter: blur(Npx)`, and `height` (dock only).
+  // Unsafe rules (`url(...)`, `@import`, `@font-face`, `@keyframes`, JS) are stripped.
+  // ============================================================================
+  "customCss": ".nc-dock { background: rgba(22, 20, 34, 0.72); backdrop-filter: blur(22px); border-color: rgba(167, 139, 250, 0.35); }\n.nc-card { box-shadow: 0px 8px 20px rgba(0, 0, 0, 0.35); }"
 }

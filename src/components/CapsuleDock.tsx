@@ -11,12 +11,51 @@ import { SafeBlurView } from './SafeBlurView';
 import { MessageSquare, Compass, User, Settings } from 'lucide-react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { isLightColor } from '../theme/colors';
-import { getM3TonalContainer } from '../theme/skins';
+import { getFrameShadowStyle, getM3TonalContainer } from '../theme/skins';
 import { runDockIconScale, runDockSlideAnimation } from '../theme/animations';
 import { useTranslation } from '../i18n/LanguageContext';
 import { TranslationKey } from '../i18n/translations';
 
 export type TabScreen = 'chats' | 'discover' | 'studio' | 'settings';
+
+function toOpaqueColor(color: string | undefined, fallback: string): string {
+  const raw = (color || '').trim();
+  if (!raw) return fallback;
+  const rgbaMatch = raw.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*[\d.]+)?\s*\)$/i);
+  if (rgbaMatch) {
+    return `rgb(${Math.round(Number(rgbaMatch[1]))}, ${Math.round(Number(rgbaMatch[2]))}, ${Math.round(Number(rgbaMatch[3]))})`;
+  }
+  if (/^#[0-9a-fA-F]{8}$/.test(raw)) {
+    return raw.slice(0, 7);
+  }
+  if (/^#[0-9a-fA-F]{4}$/.test(raw)) {
+    return raw.slice(0, 4);
+  }
+  return raw;
+}
+
+function applyColorAlpha(color: string | undefined, alpha: number, fallback: string): string {
+  const clamped = Math.max(0, Math.min(1, alpha));
+  const raw = (color || '').trim() || fallback;
+  const rgbaMatch = raw.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*[\d.]+)?\s*\)$/i);
+  if (rgbaMatch) {
+    return `rgba(${Math.round(Number(rgbaMatch[1]))}, ${Math.round(Number(rgbaMatch[2]))}, ${Math.round(Number(rgbaMatch[3]))}, ${clamped})`;
+  }
+  const cleanHex = raw.replace(/^#/, '');
+  if (/^[0-9a-fA-F]{3,4}$/.test(cleanHex)) {
+    const r = parseInt(cleanHex[0] + cleanHex[0], 16);
+    const g = parseInt(cleanHex[1] + cleanHex[1], 16);
+    const b = parseInt(cleanHex[2] + cleanHex[2], 16);
+    return `rgba(${r}, ${g}, ${b}, ${clamped})`;
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(cleanHex) || /^[0-9a-fA-F]{8}$/.test(cleanHex)) {
+    const r = parseInt(cleanHex.slice(0, 2), 16);
+    const g = parseInt(cleanHex.slice(2, 4), 16);
+    const b = parseInt(cleanHex.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${clamped})`;
+  }
+  return raw;
+}
 
 const TAB_ITEMS: { key: TabScreen; labelKey: TranslationKey; Icon: React.ComponentType<any> }[] = [
   { key: 'chats', labelKey: 'nav.chats', Icon: MessageSquare },
@@ -44,6 +83,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
 }) => {
   const { palette, skin, contrast } = useTheme();
   const dockIsLight = isLightColor(palette.dockBg) || contrast.isLight;
+  const solidDockBg = toOpaqueColor(palette.dockBg, palette.bgSurface);
   const dockInactiveColor = dockIsLight ? 'rgba(15, 23, 42, 0.58)' : 'rgba(255, 255, 255, 0.56)';
   const dockActiveTextColor = dockIsLight ? '#0F172A' : '#FFFFFF';
   const dockActiveAccent = dockIsLight ? contrast.accentText : palette.accent;
@@ -95,50 +135,85 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
 
   if (skin.dockConfig) {
     const dock = skin.dockConfig;
+    const dockCss = skin.parsedCustomCss?.dock;
     const dockShape = dock.shape ?? 'standard';
     const defaultPlacement =
       dockShape === 'top_rounded' ? 'docked' : (skin.dockRadius > 0 ? 'floating' : 'docked');
     const placement = dock.placement ?? defaultPlacement;
     const isFloating = placement === 'floating' || dockShape === 'split_pills';
-    const dockRadius = dock.radius ?? (isFloating ? skin.dockRadius : 0);
-    const dockHeight = dock.height ?? (isFloating ? 58 : 62);
+    const dockRadius = dockCss?.borderRadius ?? dock.radius ?? (isFloating ? skin.dockRadius : 0);
+    const dockHeight = dockCss?.height ?? dock.height ?? (isFloating ? 58 : 62);
     const marginH = isFloating ? (dock.marginHorizontal ?? 18) : 0;
     const itemGap = dock.itemGap ?? 8;
+    const isNeoBrutal = skin.surfaceOverrides?.cardFrameStyle === 'neo_brutal';
     const borderPos = dock.borderPosition ?? (isFloating ? 'all' : 'top_only');
-    const borderW = borderPos === 'none' ? 0 : (dock.borderWidth ?? 1.25);
+    const borderW =
+      dockCss?.borderWidth !== undefined
+        ? dockCss.borderWidth
+        : borderPos === 'none'
+          ? 0
+          : (dock.borderWidth ?? (isNeoBrutal ? Math.max(2, skin.cardBorderWidth || 2) : 1.25));
     const accentMix = dock.borderAccentMix ?? 0.32;
-    const borderCol = `rgba(${palette.accentRgb}, ${accentMix})`;
+    const borderCol =
+      dockCss?.borderColor || skin.surfaceOverrides?.cardBorderColor || `rgba(${palette.accentRgb}, ${accentMix})`;
     const indicatorStyle = dock.indicatorStyle ?? 'pill';
     const indicatorRadius = dock.indicatorRadius ?? Math.min(20, Math.max(4, dockRadius));
     const labelMode = dock.labelMode ?? 'always';
     const uppercase = dock.uppercaseLabels === true;
-    const useBlur = dock.blur === true;
+    const useBlur = dockCss?.blurPx !== undefined ? dockCss.blurPx > 0 : dock.blur === true;
+    const blurPx =
+      dockCss?.blurPx ?? (dock.blurIntensity !== undefined ? Math.round((dock.blurIntensity / 100) * 32) : 22);
+    const nativeBlurIntensity =
+      dock.blurIntensity ??
+      (dockCss?.blurPx !== undefined ? Math.min(100, Math.round(dockCss.blurPx * 3)) : Platform.OS === 'android' ? 75 : 55);
     const glowOpacity = dock.glowOpacity ?? 0;
+    const resolvedDockBg = dockCss?.backgroundColor
+      ? dockCss.backgroundColor
+      : dock.bgAlpha !== undefined
+        ? applyColorAlpha(palette.dockBg, dock.bgAlpha, palette.bgSurface)
+        : useBlur
+          ? palette.dockBg
+          : solidDockBg;
+    const customDockShadow = getFrameShadowStyle(skin, 1);
+    const dockFrameShadow: ViewStyle | null =
+      dockCss?.boxShadow !== undefined
+        ? ({ boxShadow: dockCss.boxShadow } as ViewStyle)
+        : Object.keys(customDockShadow).length > 0
+          ? customDockShadow
+          : glowOpacity > 0
+            ? {
+              shadowColor: palette.accent,
+              shadowOffset: { width: 0, height: isFloating ? 8 : -3 },
+              shadowOpacity: glowOpacity,
+              shadowRadius: 14,
+              elevation: 10,
+            }
+            : null;
 
     const dockCornerStyle: ViewStyle = dock.cornerRadii
       ? {
-          borderTopLeftRadius: dock.cornerRadii[0],
-          borderTopRightRadius: dock.cornerRadii[1],
-          borderBottomRightRadius: dock.cornerRadii[2],
-          borderBottomLeftRadius: dock.cornerRadii[3],
-        }
+        borderTopLeftRadius: dock.cornerRadii[0],
+        borderTopRightRadius: dock.cornerRadii[1],
+        borderBottomRightRadius: dock.cornerRadii[2],
+        borderBottomLeftRadius: dock.cornerRadii[3],
+      }
       : dockShape === 'top_rounded'
         ? {
-            borderTopLeftRadius: Math.max(16, dockRadius || 24),
-            borderTopRightRadius: Math.max(16, dockRadius || 24),
-            borderBottomRightRadius: 0,
-            borderBottomLeftRadius: 0,
-          }
+          borderTopLeftRadius: Math.max(16, dockRadius || 24),
+          borderTopRightRadius: Math.max(16, dockRadius || 24),
+          borderBottomRightRadius: 0,
+          borderBottomLeftRadius: 0,
+        }
         : { borderRadius: dockRadius };
 
     const containerStyle = isFloating
       ? [
-          styles.dockContainer,
-          {
-            bottom: 12 + (dock.marginBottom ?? 0),
-            paddingHorizontal: marginH,
-          },
-        ]
+        styles.dockContainer,
+        {
+          bottom: 12 + (dock.marginBottom ?? 0),
+          paddingHorizontal: marginH,
+        },
+      ]
       : styles.dockedBarContainer;
 
     const borderStyle: ViewStyle =
@@ -189,34 +264,37 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                         paddingVertical: 6,
                         overflow: 'hidden',
                         position: 'relative',
-                        backgroundColor: isFilledBlock ? palette.accent : palette.dockBg,
+                        backgroundColor: isFilledBlock ? palette.accent : resolvedDockBg,
+                        ...(dockCss?.opacity !== undefined ? { opacity: dockCss.opacity } : null),
                         ...dockCornerStyle,
                         ...borderStyle,
                         ...(isActive && !isFilledBlock
                           ? {
-                              borderColor: `rgba(${palette.accentRgb}, ${Math.max(0.55, accentMix)})`,
-                            }
+                            borderColor: `rgba(${palette.accentRgb}, ${Math.max(0.55, accentMix)})`,
+                          }
                           : null),
-                        ...(glowOpacity > 0 && isActive
-                          ? {
+                        ...(Object.keys(customDockShadow).length > 0
+                          ? getFrameShadowStyle(skin, 0.75)
+                          : glowOpacity > 0 && isActive
+                            ? {
                               shadowColor: palette.accent,
                               shadowOffset: { width: 0, height: 6 },
                               shadowOpacity: glowOpacity,
                               shadowRadius: 12,
                               elevation: 8,
                             }
-                          : null),
+                            : null),
                         ...(useBlur && Platform.OS === 'web'
-                          ? ({ backdropFilter: 'blur(22px) saturate(170%)' } as any)
+                          ? ({ backdropFilter: `blur(${blurPx}px) saturate(170%)` } as any)
                           : null),
                       },
                     ]}
                   >
                     {useBlur && Platform.OS !== 'web' && !isFilledBlock && (
                       <SafeBlurView
-                        intensity={Platform.OS === 'android' ? 75 : 55}
+                        intensity={nativeBlurIntensity}
                         blurReductionFactor={3}
-                        tint="systemUltraThinMaterialDark"
+                        tint={dockIsLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
                         blurMethod="dimezisBlurViewSdk31Plus"
                         blurTarget={blurTargetRef}
                         style={[StyleSheet.absoluteFill, dockCornerStyle]}
@@ -240,13 +318,13 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                       style={
                         isActive && indicatorStyle === 'pill'
                           ? {
-                              paddingHorizontal: 12,
-                              paddingVertical: 3,
-                              borderRadius: indicatorRadius,
-                              backgroundColor: `rgba(${palette.accentRgb}, 0.2)`,
-                              borderWidth: 1,
-                              borderColor: `rgba(${palette.accentRgb}, 0.5)`,
-                            }
+                            paddingHorizontal: 12,
+                            paddingVertical: 3,
+                            borderRadius: indicatorRadius,
+                            backgroundColor: `rgba(${palette.accentRgb}, 0.2)`,
+                            borderWidth: 1,
+                            borderColor: `rgba(${palette.accentRgb}, 0.5)`,
+                          }
                           : undefined
                       }
                     >
@@ -330,15 +408,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
             position: 'relative',
             overflow: isNotched ? 'visible' : 'hidden',
             ...dockCornerStyle,
-            ...(glowOpacity > 0
-              ? {
-                  shadowColor: palette.accent,
-                  shadowOffset: { width: 0, height: isFloating ? 8 : -3 },
-                  shadowOpacity: glowOpacity,
-                  shadowRadius: 14,
-                  elevation: 10,
-                }
-              : null),
+            ...dockFrameShadow,
           }}
         >
           {/* Dock surface background layer (stays clipped even when `notched` lets active tab rise) */}
@@ -347,21 +417,22 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
             style={[
               StyleSheet.absoluteFill,
               {
-                backgroundColor: palette.dockBg,
+                backgroundColor: resolvedDockBg,
+                ...(dockCss?.opacity !== undefined ? { opacity: dockCss.opacity } : null),
                 overflow: 'hidden',
                 ...dockCornerStyle,
                 ...borderStyle,
                 ...(useBlur && Platform.OS === 'web'
-                  ? ({ backdropFilter: 'blur(22px) saturate(170%)' } as any)
+                  ? ({ backdropFilter: `blur(${blurPx}px) saturate(170%)` } as any)
                   : null),
               },
             ]}
           >
             {useBlur && Platform.OS !== 'web' && (
               <SafeBlurView
-                intensity={Platform.OS === 'android' ? 75 : 55}
+                intensity={nativeBlurIntensity}
                 blurReductionFactor={3}
-                tint="systemUltraThinMaterialDark"
+                tint={dockIsLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
                 blurMethod="dimezisBlurViewSdk31Plus"
                 blurTarget={blurTargetRef}
                 style={[StyleSheet.absoluteFill, dockCornerStyle]}
@@ -442,12 +513,12 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           : 'transparent',
                       ...(isNotchedActive
                         ? {
-                            shadowColor: palette.accent,
-                            shadowOffset: { width: 0, height: 4 },
-                            shadowOpacity: 0.35,
-                            shadowRadius: 8,
-                            elevation: 6,
-                          }
+                          shadowColor: palette.accent,
+                          shadowOffset: { width: 0, height: 4 },
+                          shadowOpacity: 0.35,
+                          shadowRadius: 8,
+                          elevation: 6,
+                        }
                         : null),
                     }}
                   >
@@ -606,9 +677,9 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
           styles.dockedBarContainer,
           dockAnimatedStyle,
           {
-            backgroundColor: palette.dockBg,
+            backgroundColor: solidDockBg,
             borderTopWidth: 1,
-            borderTopColor: 'rgba(255, 255, 255, 0.08)',
+            borderTopColor: dockIsLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.08)',
             paddingBottom: 8,
             paddingTop: 8,
           },
@@ -657,6 +728,9 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
   if (skin.navBarStyle === 'ios_tab_bar') {
     const iosDockRadius = skin.packId ? skin.dockRadius : 34;
     const iosBorderWidth = skin.packId ? skin.dockBorderWidth : 1;
+    const defaultDockFrameShadow = getFrameShadowStyle(skin, 1);
+    const hasCustomDefaultDockShadow = Object.keys(defaultDockFrameShadow).length > 0;
+
     return (
       <Animated.View
         style={[
@@ -670,12 +744,16 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
           style={{
             padding: 1,
             borderRadius: iosDockRadius + 1,
-            backgroundColor: skin.packId ? palette.dockBg : 'rgba(0, 0, 0, 0.44)',
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 14 },
-            shadowOpacity: 0.65,
-            shadowRadius: 26,
-            elevation: 18,
+            backgroundColor: skin.packId || dockIsLight ? solidDockBg : 'rgba(0, 0, 0, 0.44)',
+            ...(hasCustomDefaultDockShadow
+              ? defaultDockFrameShadow
+              : {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 14 },
+                shadowOpacity: dockIsLight ? 0.18 : 0.65,
+                shadowRadius: 26,
+                elevation: 18,
+              }),
           }}
         >
           <View
@@ -684,15 +762,15 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               {
                 borderRadius: iosDockRadius,
                 backgroundColor:
-                  skin.packId
-                    ? palette.dockBg
+                  skin.packId || dockIsLight
+                    ? solidDockBg
                     : Platform.OS === 'web'
                       ? 'rgba(18, 20, 30, 0.38)'
                       : 'rgba(18, 20, 30, 0.14)',
                 borderWidth: iosBorderWidth,
-                borderColor: 'rgba(255, 255, 255, 0.28)',
-                borderTopColor: 'rgba(255, 255, 255, 0.62)',
-                borderBottomColor: 'rgba(255, 255, 255, 0.14)',
+                borderColor: dockIsLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.28)',
+                borderTopColor: dockIsLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.62)',
+                borderBottomColor: dockIsLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.14)',
                 elevation: 0,
                 shadowOpacity: 0,
                 ...(Platform.OS === 'web'
@@ -701,7 +779,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               },
             ]}
           >
-            {Platform.OS !== 'web' && (
+            {Platform.OS !== 'web' && !dockIsLight && (
               <SafeBlurView
                 intensity={Platform.OS === 'android' ? 75 : 60}
                 blurReductionFactor={3}
@@ -797,20 +875,23 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
           styles.dockCapsule,
           {
             backgroundColor: skin.packId
-              ? palette.dockBg
+              ? solidDockBg
               : skin.surfaceMode === 'tonal'
                 ? palette.bgSurfaceSubtle
-                : 'rgba(14, 17, 26, 0.88)',
-            borderColor: `rgba(${palette.accentRgb}, 0.25)`,
+                : dockIsLight
+                  ? solidDockBg
+                  : 'rgba(14, 17, 26, 0.88)',
+            borderColor: skin.surfaceOverrides?.cardBorderColor || `rgba(${palette.accentRgb}, 0.25)`,
             borderRadius: skin.dockRadius,
             borderWidth: skin.dockBorderWidth,
           },
           skin.id === 'bento' && {
-            backgroundColor: skin.packId
-              ? palette.dockBg
-              : Platform.OS === 'web'
-                ? 'rgba(18, 22, 34, 0.56)'
-                : 'rgba(18, 22, 34, 0.22)',
+            backgroundColor:
+              skin.packId || dockIsLight
+                ? solidDockBg
+                : Platform.OS === 'web'
+                  ? 'rgba(18, 22, 34, 0.56)'
+                  : 'rgba(18, 22, 34, 0.22)',
             borderWidth: skin.packId ? skin.dockBorderWidth : 1.25,
             borderColor: `rgba(${palette.accentRgb}, 0.30)`,
             borderBottomWidth: 3.5,
@@ -938,8 +1019,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.28)',
     ...(Platform.OS === 'web'
       ? ({
-          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
-        } as any)
+        boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+      } as any)
       : {}),
   },
   dockItem: {

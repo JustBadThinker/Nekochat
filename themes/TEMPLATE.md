@@ -9,7 +9,8 @@ NekoChat supports **Decoupled Full Theme Packs** hosted in this repository (`the
 2. **Create your clean `.json` pack:**
    Save your finished theme (without `//` comments) to `themes/packs/<your-theme-id>.json`, or test locally right away using **Settings → Theme Store → Import (.json / .jsonc)**.
    - Include `palettes: [...]` with optional per-palette `userBubbleBg` / `aiBubbleBg` to add 1–12 color schemes into **Settings → Appearance → Color Scheme**.
-   - Configure `dock` (`shape: "standard" | "top_rounded" | "split_pills" | "notched"`, `cornerRadii: [tl, tr, br, bl]`, `itemGap`, `placement: "floating" | "docked"`, `radius`, `indicatorStyle`, `labelMode`, `blur`, `borderPosition`, `glowOpacity`) to craft your own navbar or floating dock.
+   - Configure `dock` (`shape: "standard" | "top_rounded" | "split_pills" | "notched"`, `cornerRadii: [tl, tr, br, bl]`, `itemGap`, `placement: "floating" | "docked"`, `radius`, `height`, `bgAlpha: 0..1`, `blur`, `blurIntensity: 0..100`, `indicatorStyle`, `labelMode`, `borderPosition`, `glowOpacity`) to craft your own navbar or floating dock.
+   - Add optional `customCss` using safe rules for `.nc-dock`, `.nc-card`, `.nc-bubble`, `.nc-button`, and `.nc-input` (supporting `rgba(...)` alpha, `backdrop-filter: blur(Npx)`, `box-shadow`, `border-*`, and `opacity`).
    - Choose `layout.cardLayout` (`"default" | "poster" | "compact"`) to change Discover character card structure.
    - Or omit `palettes` completely to publish a **Skin-Only Pack** (pure shapes, dock, card frames, and animations that pair with NekoChat's built-in colors).
 3. **Register it in the catalog & validate:**
@@ -20,6 +21,15 @@ NekoChat supports **Decoupled Full Theme Packs** hosted in this repository (`the
    ```bash
    node --test tests/theme-pack-schema.test.mjs
    ```
+
+## What Can vs. Cannot Be Changed in NekoChat
+| Supported (Applies Live in App) | Not Supported (Ignored / Stripped) |
+|---|---|
+| Palette colors, `rgba(...)` alpha, `dock.bgAlpha` (`0..1`), per-palette chat bubble colors | Arbitrary HTML structure or custom React component trees |
+| Live Dock blur (`dock.blur` + `dock.blurIntensity: 0..100`) & `.nc-dock { backdrop-filter: blur(...) }` | Live backdrop blur on Android < 12 (falls back to translucent tint) |
+| Dock shape (`standard`, `top_rounded`, `split_pills`, `notched`), corner radii, gaps, height, indicators, labels | Custom font loading (`@font-face`), external `url(...)`, or `@import` |
+| Safe `customCss` on `.nc-dock`, `.nc-card`, `.nc-bubble`, `.nc-button`, `.nc-input` (`background`, `border-*`, `border-radius`, `opacity`, `box-shadow`, `backdrop-filter: blur(...)`) | `@keyframes`, CSS `grid-template` / `display` / `position`, or JavaScript expressions |
+| Card frames (`neo_brutal`, `glass_rim`, `keycap`, `hud_dual_edge`, etc.), hard/soft shadows, and animations | Custom icons or SVGs outside the built-in icon set |
 
 ## Safety Clamps (Applied Automatically)
 - **CSS colors:** Hex `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb(...)`, or `rgba(...)`. (`accentRgb` is auto-derived if you use hex for `accent`.)

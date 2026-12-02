@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
   hexToRgbCsv,
   isValidCssColor,
+  parseSafeCustomCss,
   stripJsonComments,
   validateThemeCatalog,
   validateThemePack,
@@ -224,6 +225,45 @@ test('validateThemePack validates custom dock, cardFrameStyle, asymmetric cardCo
   assert.equal(hud.surfaces?.cardFrameStyle, 'hud_dual_edge');
   assert.deepEqual(hud.geometry?.cardCornerRadii, [2, 64, 0, 14]);
   assert.equal(hud.palettes[0].userBubbleBg, 'rgba(0, 240, 255, 0.14)');
+});
+
+test('validateThemePack validates dock bgAlpha/blurIntensity and parseSafeCustomCss strips unsafe rules', () => {
+  const styled = validateThemePack({
+    schemaVersion: 1,
+    id: 'css-glass-dock',
+    name: 'CSS Glass Dock',
+    baseSkin: 'ios',
+    dock: {
+      placement: 'floating',
+      bgAlpha: 0.45,
+      blur: true,
+      blurIntensity: 150,
+    },
+    customCss:
+      '.nc-dock { background: rgba(12, 14, 20, 0.55); backdrop-filter: blur(24px); border-radius: 28px; height: 64px; opacity: 0.95; }\n.nc-card { box-shadow: 4px 4px 0px #000000; border-color: #000000; }',
+  });
+  assert.ok(styled);
+  assert.equal(styled.dock?.bgAlpha, 0.45);
+  assert.equal(styled.dock?.blurIntensity, 100);
+  const parsed = parseSafeCustomCss(styled.customCss);
+  assert.equal(parsed.dock?.backgroundColor, 'rgba(12, 14, 20, 0.55)');
+  assert.equal(parsed.dock?.blurPx, 24);
+  assert.equal(parsed.dock?.borderRadius, 28);
+  assert.equal(parsed.dock?.height, 64);
+  assert.equal(parsed.dock?.opacity, 0.95);
+  assert.equal(parsed.card?.boxShadow, '4px 4px 0px #000000');
+  assert.equal(parsed.card?.borderColor, '#000000');
+
+  const malicious = validateThemePack({
+    schemaVersion: 1,
+    id: 'unsafe-css-pack',
+    name: 'Unsafe CSS Pack',
+    baseSkin: 'bento',
+    customCss: '.nc-dock { background: url(https://evil.test/x.png); } @import "evil.css";',
+  });
+  assert.ok(malicious);
+  assert.equal(malicious.customCss, undefined);
+  assert.deepEqual(parseSafeCustomCss('<script>alert(1)</script>'), {});
 });
 
 test('themes/index.json and every themes/packs/*.json pass strict validation', () => {

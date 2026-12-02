@@ -44,7 +44,15 @@ import type { CastCandidateSuggestion } from '../services/dynamicCastService';
 import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { useTranslation } from '../i18n/LanguageContext';
-import { getCardSurfaceStyle, getM3TonalContainer, getSurfaceBg, UiSkinTokens } from '../theme/skins';
+import {
+  getButtonSurfaceStyle,
+  getCardSurfaceStyle,
+  getFrameShadowStyle,
+  getInputSurfaceStyle,
+  getM3TonalContainer,
+  getSurfaceBg,
+  UiSkinTokens,
+} from '../theme/skins';
 import { GLASS } from '../theme/glassTheme';
 import { runComposerAnimation, runToggleAnimation } from '../theme/animations';
 import { DeskNekoWalker } from './DeskNekoWalker';
@@ -290,11 +298,14 @@ export const ChatComposerBar = React.memo(
               isIosGlass && {
                 overflow: 'hidden',
                 borderRadius: 24,
-                backgroundColor:
-                  Platform.OS === 'web' ? 'rgba(18, 20, 30, 0.48)' : 'rgba(18, 20, 30, 0.42)',
-                borderColor: 'rgba(255, 255, 255, 0.26)',
-                borderTopColor: 'rgba(255, 255, 255, 0.56)',
-                borderBottomColor: 'rgba(0, 0, 0, 0.35)',
+                backgroundColor: contrast.isLight
+                  ? palette.bgSurface
+                  : Platform.OS === 'web'
+                    ? 'rgba(18, 20, 30, 0.48)'
+                    : 'rgba(18, 20, 30, 0.42)',
+                borderColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.26)',
+                borderTopColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.56)',
+                borderBottomColor: contrast.isLight ? contrast.borderSubtle : 'rgba(0, 0, 0, 0.35)',
                 elevation: 16,
                 ...(Platform.OS === 'web'
                   ? ({ backdropFilter: 'blur(26px) saturate(190%)' } as any)
@@ -316,10 +327,13 @@ export const ChatComposerBar = React.memo(
               isJanitor && {
                 overflow: 'hidden',
                 borderRadius: 22,
-                backgroundColor:
-                  Platform.OS === 'web' ? 'rgba(24, 24, 28, 0.56)' : 'rgba(24, 24, 28, 0.48)',
+                backgroundColor: contrast.isLight
+                  ? palette.bgSurface
+                  : Platform.OS === 'web'
+                    ? 'rgba(24, 24, 28, 0.56)'
+                    : 'rgba(24, 24, 28, 0.48)',
                 borderWidth: 1,
-                borderColor: 'rgba(255, 255, 255, 0.16)',
+                borderColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.16)',
                 ...(Platform.OS === 'web'
                   ? ({ backdropFilter: 'blur(24px) saturate(160%)' } as any)
                   : null),
@@ -1181,25 +1195,33 @@ export const ChatComposerBar = React.memo(
         <Animated.View
           style={[
             styles.unifiedComposerCard,
+            getInputSurfaceStyle(palette, skin),
             {
-              borderRadius: skin.inputRadius,
-              borderWidth: isM3 ? 0 : Math.max(0.75, skin.cardBorderWidth),
-              borderColor:
-                isJanitor
-                  ? 'rgba(255, 255, 255, 0.1)'
-                  : isIosGlass
-                    ? 'rgba(255, 255, 255, 0.28)'
-                    : 'rgba(255, 255, 255, 0.14)',
-              backgroundColor: isIosGlass
-                ? Platform.OS === 'web'
-                  ? 'rgba(18, 20, 30, 0.38)'
-                  : 'rgba(18, 20, 30, 0.28)'
-                : isM3
-                  ? getM3TonalContainer(palette, 'high')
-                  : getSurfaceBg(palette, skin),
-              shadowColor: skin.cardGlowOpacity > 0 ? palette.accent : '#000',
-              shadowOpacity: skin.cardGlowOpacity > 0 ? 0.2 : isIosGlass ? 0.45 : 0.15,
+              backgroundColor:
+                isIosGlass && !contrast.isLight
+                  ? Platform.OS === 'web'
+                    ? 'rgba(18, 20, 30, 0.38)'
+                    : 'rgba(18, 20, 30, 0.28)'
+                  : isM3
+                    ? getM3TonalContainer(palette, 'high')
+                    : getSurfaceBg(palette, skin),
+              ...(!skin.surfaceOverrides?.cardBorderColor
+                ? {
+                    borderColor: isJanitor
+                      ? contrast.borderSubtle
+                      : isIosGlass && !contrast.isLight
+                        ? 'rgba(255, 255, 255, 0.28)'
+                        : contrast.borderSubtle,
+                  }
+                : null),
+              ...(skin.cardGlowOpacity > 0
+                ? {
+                    shadowColor: palette.accent,
+                    shadowOpacity: 0.2,
+                  }
+                : null),
             },
+            getFrameShadowStyle(skin, 0.85),
             isM3 && {
               borderRadius: 28,
               marginHorizontal: 12,
@@ -1209,19 +1231,20 @@ export const ChatComposerBar = React.memo(
               shadowOffset: { width: 0, height: 4 },
               elevation: 6,
             },
-            isIosGlass && {
-              overflow: 'hidden',
-              borderTopColor: 'rgba(255, 255, 255, 0.60)',
-              borderBottomColor: 'rgba(255, 255, 255, 0.12)',
-              elevation: 14,
-              ...(Platform.OS === 'web'
-                ? ({ backdropFilter: 'blur(26px) saturate(190%)' } as any)
-                : null),
-            },
+            isIosGlass &&
+              !contrast.isLight && {
+                overflow: 'hidden',
+                borderTopColor: 'rgba(255, 255, 255, 0.60)',
+                borderBottomColor: 'rgba(255, 255, 255, 0.12)',
+                elevation: 14,
+                ...(Platform.OS === 'web'
+                  ? ({ backdropFilter: 'blur(26px) saturate(190%)' } as any)
+                  : null),
+              },
             isInputExpanded && { borderColor: palette.accent },
           ]}
         >
-          {isIosGlass && Platform.OS !== 'web' && (
+          {isIosGlass && !contrast.isLight && Platform.OS !== 'web' && (
             <SafeBlurView
               intensity={Platform.OS === 'android' ? 75 : 55}
               blurReductionFactor={3}
@@ -1447,7 +1470,8 @@ export const ChatComposerBar = React.memo(
                 <TouchableOpacity
                   style={[
                     styles.stopBtn,
-                    { borderRadius: isIosGlass ? 999 : skin.buttonRadius },
+                    getButtonSurfaceStyle(palette, skin, false),
+                    { backgroundColor: '#EF4444' },
                     isM3 && { minWidth: 42, height: 36 },
                   ]}
                   onPress={onStopStreaming}
@@ -1460,7 +1484,7 @@ export const ChatComposerBar = React.memo(
                 <TouchableOpacity
                   style={[
                     styles.sendBtnLime,
-                    { backgroundColor: palette.accent, borderRadius: isIosGlass ? 999 : skin.buttonRadius },
+                    getButtonSurfaceStyle(palette, skin, true),
                     isM3 && { minWidth: 42, height: 36 },
                     !inputText.trim() && styles.sendBtnDisabled,
                   ]}
@@ -1469,7 +1493,7 @@ export const ChatComposerBar = React.memo(
                   activeOpacity={0.8}
                   accessibilityLabel="Send message"
                 >
-                  <Send size={16} color={palette.bgDark} />
+                  <Send size={16} color={contrast.onAccent} />
                 </TouchableOpacity>
               )}
             </View>

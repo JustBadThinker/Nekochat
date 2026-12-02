@@ -1,5 +1,6 @@
 import type { EasingFunction } from 'react-native';
 import type {
+  ParsedCustomCss,
   ThemeEasingSpec,
   ThemePackCardFrameStyle,
   ThemePackCardLayout,
@@ -97,4 +98,6 @@ export interface UiSkinTokens {
   dockBorderWidth: number;
   pressScale: number;
   animation: SkinAnimationConfig;
+  customCss?: string;
+  parsedCustomCss?: ParsedCustomCss;
 }

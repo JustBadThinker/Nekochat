@@ -17,6 +17,7 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
+  LayoutAnimation,
   Platform,
   Image,
 } from 'react-native';
@@ -70,7 +71,9 @@ import {
   UiSkinId,
   UiSkinTokens,
   getButtonSurfaceStyle,
+  getCardCornerRadiiStyle,
   getCardSurfaceStyle,
+  getFrameShadowStyle,
   getM3TonalContainer,
   getPillSurfaceStyle,
   getScreenBg,
@@ -98,7 +101,7 @@ import { CapabilityMatrixModal } from '../components/CapabilityMatrixModal';
 import { ThemeStoreModal } from '../components/ThemeStoreModal';
 import { DeveloperInspectorModal, InspectorTab } from '../components/DeveloperInspectorModal';
 import { NekoSwitch } from '../components/NekoSwitch';
-import { AnimatedChevron, AnimatedCollapsible, AnimatedTabTransition } from '../components/SmoothTransition';
+import { AnimatedChevron, AnimatedCollapsible } from '../components/SmoothTransition';
 import {
   checkFollowedCreatorDropsNow,
   requestNotificationPermissionsAsync,
@@ -251,7 +254,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [selectedSkin, setSelectedSkin] = useState<UiSkinId>(
     (settings?.uiSkin as UiSkinId) || 'bento'
   );
-  const [themingTab, setThemingTab] = useState<'skins' | 'colors'>('skins');
+  const [expandedThemeAccordionKey, setExpandedThemeAccordionKey] = useState<string | null>(null);
 
   // Vault State
   const [vaultJson, setVaultJson] = useState('');
@@ -662,18 +665,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
   };
 
-  const handleSelectThemeInstant = async (themeId: string) => {
-    setSelectedTheme(themeId);
-    const nextPalette = resolvePaletteWithPack(themeId, activePack, getAllInstalledPalettesSync());
-    applyThemePalette(nextPalette.id, nextPalette);
-    const updated: AppSettings = { ...settings, theme: themeId };
-    await storageService.saveSettings(updated);
-    onUpdateSettings(updated);
-  };
+  const handleSelectSkinAndTheme = async (skinId: UiSkinId, themeId?: string) => {
+    const installedPalettes = getAllInstalledPalettesSync();
+    const installedPacks = getInstalledThemePacksSync();
+    const compatibleColorIds = new Set<string>(Object.keys(THEME_PALETTES));
+    installedPacks.forEach(pk => {
+      if (pk.supportsBuiltInPalettes !== false && !pk.surfaces?.cardFrameStyle) {
+        pk.palettes.forEach(p => compatibleColorIds.add(p.id));
+      }
+    });
+    const nextThemeId =
+      themeId && compatibleColorIds.has(themeId)
+        ? themeId
+        : compatibleColorIds.has(selectedTheme)
+          ? selectedTheme
+          : 'midnight';
 
-  const handleSelectSkinInstant = async (skinId: UiSkinId) => {
     setSelectedSkin(skinId);
-    const updated: AppSettings = { ...settings, uiSkin: skinId, activeThemePackId: null };
+    setSelectedTheme(nextThemeId);
+    const nextPalette = resolvePaletteWithPack(nextThemeId, null, installedPalettes);
+    applyThemePalette(nextPalette.id, nextPalette);
+
+    const updated: AppSettings = {
+      ...settings,
+      uiSkin: skinId,
+      theme: nextThemeId,
+      activeThemePackId: null,
+    };
     await storageService.saveSettings(updated);
     onUpdateSettings(updated);
   };
@@ -689,13 +707,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const handleApplyThemePack = async (
     pack: NekoThemePack,
-    options?: { keepCurrentColors?: boolean }
+    options?: { keepCurrentColors?: boolean; paletteId?: string }
   ) => {
-    const keepColors = options?.keepCurrentColors === true;
     const nextThemeId =
-      keepColors
-        ? selectedTheme
-        : pack.defaultPaletteId || pack.palettes[0]?.id || selectedTheme || 'midnight';
+      options?.paletteId
+        ? options.paletteId
+        : options?.keepCurrentColors === true
+          ? selectedTheme
+          : pack.defaultPaletteId || pack.palettes[0]?.id || selectedTheme || 'midnight';
 
     setSelectedSkin(pack.baseSkin);
     setSelectedTheme(nextThemeId);
@@ -714,20 +733,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const handleApplyStoreColorScheme = async (pack: NekoThemePack, paletteId: string) => {
     const installedPalettes = getAllInstalledPalettesSync();
-    const keepActivePack = Boolean(
-      activePack &&
-      (activePack.supportsBuiltInPalettes !== false || activePack.palettes.some(p => p.id === paletteId))
-    );
-    const nextPackId = keepActivePack ? settings.activeThemePackId : null;
-    const targetPackForResolution = keepActivePack ? activePack : pack;
-    const nextPalette = resolvePaletteWithPack(paletteId, targetPackForResolution, installedPalettes);
+    const nextPalette = resolvePaletteWithPack(paletteId, pack, installedPalettes);
+    setSelectedSkin(pack.baseSkin);
     setSelectedTheme(nextPalette.id);
     applyThemePalette(nextPalette.id, nextPalette);
 
     const updated: AppSettings = {
       ...settings,
+      uiSkin: pack.baseSkin,
       theme: nextPalette.id,
-      activeThemePackId: nextPackId,
+      activeThemePackId: pack.id,
     };
     await storageService.saveSettings(updated);
     onUpdateSettings(updated);
@@ -911,40 +926,40 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <View
           style={[
             styles.healthCardBig,
-            {
-              backgroundColor: isIosGlass
-                ? 'rgba(20, 22, 32, 0.60)'
-                : isM3
-                  ? getM3TonalContainer(palette, 'container')
-                  : palette.bgSurface,
-            },
-            isM3 && {
-              borderRadius: 28,
-              borderWidth: 0,
-            },
-            isNekoBento && {
-              borderRadius: 24,
-              borderWidth: 1.25,
-              borderColor: 'rgba(255, 255, 255, 0.12)',
-              borderBottomWidth: 3.5,
-              borderBottomColor: 'rgba(0, 0, 0, 0.55)',
-            },
-            isIosGlass && {
-              borderRadius: 24,
-              borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.22)',
-              borderTopColor: 'rgba(255, 255, 255, 0.50)',
-              borderBottomColor: 'rgba(0, 0, 0, 0.48)',
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 10 },
-              shadowOpacity: 0.46,
-              shadowRadius: 20,
-              elevation: 8,
-              overflow: 'hidden',
-            },
+            getCardSurfaceStyle(palette, skin),
+            isM3 &&
+              !skin.packId && {
+                backgroundColor: getM3TonalContainer(palette, 'container'),
+                borderRadius: 28,
+                borderWidth: 0,
+              },
+            isNekoBento &&
+              !skin.packId && {
+                borderRadius: 24,
+                borderWidth: 1.25,
+                borderColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.12)',
+                borderBottomWidth: 3.5,
+                borderBottomColor: 'rgba(0, 0, 0, 0.55)',
+              },
+            isIosGlass &&
+              !contrast.isLight &&
+              !skin.packId && {
+                backgroundColor: 'rgba(20, 22, 32, 0.60)',
+                borderRadius: 24,
+                borderWidth: 1,
+                borderColor: 'rgba(255, 255, 255, 0.22)',
+                borderTopColor: 'rgba(255, 255, 255, 0.50)',
+                borderBottomColor: 'rgba(0, 0, 0, 0.48)',
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 10 },
+                shadowOpacity: 0.46,
+                shadowRadius: 20,
+                elevation: 8,
+                overflow: 'hidden',
+              },
           ]}
         >
-          {isIosGlass && (
+          {isIosGlass && !contrast.isLight && !skin.packId && (
             <>
               <LinearGradient
                 pointerEvents="none"
@@ -1312,46 +1327,57 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           ];
 
           if (skin.settingsLayout === 'ios_inset_grouped') {
+            const useDarkIosGlass = !contrast.isLight && !skin.packId;
             return (
               <View
-                style={{
-                  borderRadius: 24,
-                  backgroundColor: 'rgba(20, 22, 32, 0.60)',
-                  borderWidth: 1,
-                  borderColor: 'rgba(255, 255, 255, 0.22)',
-                  borderTopColor: 'rgba(255, 255, 255, 0.50)',
-                  borderBottomColor: 'rgba(0, 0, 0, 0.48)',
-                  shadowColor: '#000',
-                  shadowOffset: { width: 0, height: 10 },
-                  shadowOpacity: 0.46,
-                  shadowRadius: 20,
-                  elevation: 8,
-                  overflow: 'hidden',
-                  marginBottom: 16,
-                }}
+                style={[
+                  useDarkIosGlass
+                    ? {
+                        borderRadius: 24,
+                        backgroundColor: 'rgba(20, 22, 32, 0.60)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(255, 255, 255, 0.22)',
+                        borderTopColor: 'rgba(255, 255, 255, 0.50)',
+                        borderBottomColor: 'rgba(0, 0, 0, 0.48)',
+                        shadowColor: '#000',
+                        shadowOffset: { width: 0, height: 10 },
+                        shadowOpacity: 0.46,
+                        shadowRadius: 20,
+                        elevation: 8,
+                      }
+                    : getCardSurfaceStyle(palette, skin),
+                  {
+                    overflow: 'hidden',
+                    marginBottom: 16,
+                  },
+                ]}
               >
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={[
-                    'rgba(255, 255, 255, 0.18)',
-                    'rgba(255, 255, 255, 0.02)',
-                    'rgba(255, 255, 255, 0.08)',
-                  ]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 22,
-                    right: 22,
-                    height: 1,
-                    backgroundColor: 'rgba(255, 255, 255, 0.45)',
-                  }}
-                />
+                {useDarkIosGlass && (
+                  <>
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={[
+                        'rgba(255, 255, 255, 0.18)',
+                        'rgba(255, 255, 255, 0.02)',
+                        'rgba(255, 255, 255, 0.08)',
+                      ]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <View
+                      pointerEvents="none"
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 22,
+                        right: 22,
+                        height: 1,
+                        backgroundColor: 'rgba(255, 255, 255, 0.45)',
+                      }}
+                    />
+                  </>
+                )}
                 {controlItems.map((item, idx) => {
                   const IconComp = item.Icon;
                   return (
@@ -1568,7 +1594,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 backgroundColor: getM3TonalContainer(palette, 'container'),
                 padding: 16,
               }
-              : skin.settingsLayout === 'ios_inset_grouped'
+              : skin.settingsLayout === 'ios_inset_grouped' && !contrast.isLight && !skin.packId
                 ? {
                   borderRadius: 22,
                   backgroundColor: 'rgba(20, 22, 32, 0.60)',
@@ -1576,7 +1602,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   borderColor: 'rgba(255, 255, 255, 0.22)',
                   padding: 14,
                 }
-                : [getCardSurfaceStyle(palette, skin), { padding: 14, borderRadius: skin.cardRadius }],
+                : [getCardSurfaceStyle(palette, skin), { padding: 14 }],
             {
               marginTop: 6,
               marginBottom: 18,
@@ -2354,16 +2380,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </View>
         </BottomSheetModal>
 
-        {/* MODAL 2: Theming & Visuals */}
+        {/* MODAL 2: Theming & Visuals (Unified Theme Accordion) */}
         <BottomSheetModal visible={activeModal === 'theming'} onClose={() => setActiveModal(null)} sheetStyle={styles.modalSheet}>
           {(() => {
             const installedPacks = getInstalledThemePacksSync();
             const installedPalettes = getAllInstalledPalettesSync();
             const builtInSkins = Object.values(UI_SKINS);
-            const builtInPalettes = Object.values(THEME_PALETTES);
-            const totalSkinsCount = builtInSkins.length + installedPacks.length;
-            const totalColorsCount = builtInPalettes.length + installedPalettes.length;
+            const CURATED_BUILTIN_IDS = ['midnight', 'sakura', 'cyan', 'amethyst', 'emerald', 'sunset'] as const;
+            const curatedBuiltInPalettes = CURATED_BUILTIN_IDS
+              .map(id => THEME_PALETTES[id])
+              .filter(Boolean);
             const activeSkinLabel = activePack ? activePack.name : skin.name;
+            const activeAccordionKey =
+              expandedThemeAccordionKey ?? (activePack ? `pack:${activePack.id}` : `skin:${selectedSkin}`);
 
             const renderThemingSectionDivider = (label: string, count: number) => (
               <View style={styles.themingSectionDividerRow}>
@@ -2373,68 +2402,65 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </View>
             );
 
-            const renderColorSchemeGrid = (list: ThemePalette[]) => (
-              <View style={styles.colorSchemeGrid}>
+            const renderColorCirclePicker = (
+              list: ThemePalette[],
+              onPick: (th: ThemePalette) => void,
+              isThemeActive: boolean
+            ) => (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 10, marginBottom: 4 }}>
                 {list.map(th => {
-                  const isSelected = palette.id === th.id;
-                  const hasDistinctPackName = Boolean(
-                    th.packName && th.packName.trim().toLowerCase() !== th.name.trim().toLowerCase()
-                  );
+                  const isSelected = isThemeActive && palette.id === th.id;
+                  const cardContrast = getThemeContrastColors(th, th.bgSurface);
                   return (
                     <TouchableOpacity
                       key={th.id}
-                      style={[
-                        styles.colorSchemeCard,
-                        { backgroundColor: th.bgSurface },
-                        isSelected && [
-                          styles.colorSchemeCardSelected,
-                          { borderColor: th.accent, shadowColor: th.accent },
-                        ],
-                      ]}
-                      onPress={() => handleSelectThemeInstant(th.id)}
+                      onPress={() => onPick(th)}
                       activeOpacity={0.82}
+                      accessibilityLabel={th.name}
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: 21,
+                        padding: 2.5,
+                        borderWidth: isSelected ? 2 : 1.5,
+                        borderColor: isSelected ? th.accent : cardContrast.borderSubtle,
+                        backgroundColor: 'transparent',
+                        position: 'relative',
+                      }}
                     >
-                      <View style={styles.colorSchemeTopRow}>
-                        <View style={styles.colorSchemeOrbGroup}>
-                          <View
-                            style={[
-                              styles.colorSchemeOrb,
-                              { backgroundColor: th.bgDark, borderColor: th.bgSurface },
-                            ]}
-                          />
-                          <View
-                            style={[
-                              styles.colorSchemeOrb,
-                              styles.colorSchemeOrbOverlap,
-                              { backgroundColor: th.bgSurfaceSubtle, borderColor: th.bgSurface },
-                            ]}
-                          />
-                          <View
-                            style={[
-                              styles.colorSchemeOrb,
-                              styles.colorSchemeOrbOverlap,
-                              { backgroundColor: th.accent, borderColor: th.bgSurface },
-                            ]}
-                          />
+                      <View
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          borderRadius: 18,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <View style={{ height: '52%', width: '100%', backgroundColor: th.bgSurface }} />
+                        <View style={{ flex: 1, flexDirection: 'row' }}>
+                          <View style={{ flex: 1, backgroundColor: th.bgDark }} />
+                          <View style={{ flex: 1, backgroundColor: th.accent }} />
                         </View>
-                        {isSelected && (
-                          <View style={[styles.colorSchemeCheckBadge, { backgroundColor: th.accent }]}>
-                            <Check size={11} color="#080A0F" strokeWidth={3} />
-                          </View>
-                        )}
                       </View>
-                      <Text
-                        style={[styles.colorSchemeName, isSelected && { color: th.accent }]}
-                        numberOfLines={1}
-                      >
-                        {th.name}
-                      </Text>
-                      <Text
-                        style={[styles.colorSchemeMeta, !hasDistinctPackName && styles.colorSchemeHex]}
-                        numberOfLines={1}
-                      >
-                        {hasDistinctPackName ? th.packName : th.accent.toUpperCase()}
-                      </Text>
+                      {isSelected && (
+                        <View
+                          style={{
+                            position: 'absolute',
+                            bottom: -2,
+                            right: -2,
+                            width: 16,
+                            height: 16,
+                            borderRadius: 8,
+                            backgroundColor: th.accent,
+                            borderWidth: 1.5,
+                            borderColor: palette.bgSurface,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Check size={9} color={cardContrast.onAccent} strokeWidth={3} />
+                        </View>
+                      )}
                     </TouchableOpacity>
                   );
                 })}
@@ -2455,45 +2481,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     </Text>
                   </View>
                   <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.modalCloseBtn}>
-                    <X size={16} color="#9ca3af" />
-                  </TouchableOpacity>
-                </View>
-
-                {/* 2-Segment Tab Switcher */}
-                <View style={styles.themingTabBar}>
-                  <TouchableOpacity
-                    onPress={() => setThemingTab('skins')}
-                    activeOpacity={0.8}
-                    style={[
-                      styles.themingTabBtn,
-                      themingTab === 'skins' && styles.themingTabBtnActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.themingTabBtnText,
-                        themingTab === 'skins' && { color: palette.accent, fontWeight: '700' },
-                      ]}
-                    >
-                      UI Skins ({totalSkinsCount})
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setThemingTab('colors')}
-                    activeOpacity={0.8}
-                    style={[
-                      styles.themingTabBtn,
-                      themingTab === 'colors' && styles.themingTabBtnActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.themingTabBtnText,
-                        themingTab === 'colors' && { color: palette.accent, fontWeight: '700' },
-                      ]}
-                    >
-                      Color Schemes ({totalColorsCount})
-                    </Text>
+                    <X size={16} color={contrast.textSecondary} />
                   </TouchableOpacity>
                 </View>
 
@@ -2502,170 +2490,244 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   contentContainerStyle={{ paddingBottom: 20 }}
                   showsVerticalScrollIndicator={false}
                 >
-                  <AnimatedTabTransition transitionKey={themingTab} slideOffset={6}>
-                    {themingTab === 'skins' ? (
-                      <>
-                        {/* Compact Theme Store Launcher */}
-                        <TouchableOpacity
-                          onPress={() => setActiveModal('themeStore')}
-                          activeOpacity={0.85}
-                          style={[
-                            styles.themeOptionCard,
-                            {
-                              borderRadius: skin.cardRadius,
-                              borderWidth: skin.id === 'material' && !activePack ? 0 : 1,
-                              borderColor: activePack ? palette.accent : `rgba(${palette.accentRgb}, 0.35)`,
-                              backgroundColor: `rgba(${palette.accentRgb}, 0.09)`,
-                              marginBottom: 14,
-                            },
-                          ]}
-                        >
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                            <View
-                              style={{
-                                width: 40,
-                                height: 40,
-                                borderRadius: 12,
-                                backgroundColor: palette.bgDark,
-                                borderWidth: 1.25,
-                                borderColor: `rgba(${palette.accentRgb}, 0.65)`,
-                                justifyContent: 'center',
-                                alignItems: 'center',
-                              }}
-                            >
-                              <Sparkles size={18} color={palette.accent} />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                              <Text style={[styles.themeOptionName, { color: palette.accent }]}>
-                                Theme Store
-                              </Text>
-                              <Text style={styles.themeOptionDesc} numberOfLines={1}>
-                                {installedPacks.length > 0
-                                  ? `${installedPacks.length} installed • Download & preview packs`
-                                  : 'Download optional skins, docks & animations'}
-                              </Text>
-                            </View>
-                          </View>
-                          <View style={styles.storeBrowseBadge}>
-                            <Text style={styles.storeBrowseBadgeText}>Browse</Text>
-                            <ChevronRight size={14} color={palette.accent} />
-                          </View>
-                        </TouchableOpacity>
+                  {/* Compact Theme Store Launcher */}
+                  <TouchableOpacity
+                    onPress={() => setActiveModal('themeStore')}
+                    activeOpacity={0.85}
+                    style={[
+                      styles.themeOptionCard,
+                      {
+                        borderRadius: skin.cardRadius,
+                        borderWidth: skin.id === 'material' && !activePack ? 0 : 1,
+                        borderColor: activePack ? palette.accent : `rgba(${palette.accentRgb}, 0.35)`,
+                        backgroundColor: `rgba(${palette.accentRgb}, 0.09)`,
+                        marginBottom: 14,
+                      },
+                    ]}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                      <View
+                        style={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: 12,
+                          backgroundColor: palette.bgDark,
+                          borderWidth: 1.25,
+                          borderColor: `rgba(${palette.accentRgb}, 0.65)`,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Sparkles size={18} color={palette.accent} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.themeOptionName, { color: palette.accent }]}>
+                          Theme Store
+                        </Text>
+                        <Text style={styles.themeOptionDesc} numberOfLines={1}>
+                          {installedPacks.length > 0
+                            ? `${installedPacks.length} installed • Download & preview packs`
+                            : 'Download optional skins, docks & animations'}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.storeBrowseBadge}>
+                      <Text style={styles.storeBrowseBadgeText}>Browse</Text>
+                      <ChevronRight size={14} color={palette.accent} />
+                    </View>
+                  </TouchableOpacity>
 
-                        {installedPacks.length > 0 && (
-                          <>
-                            {renderThemingSectionDivider('INSTALLED PACKS', installedPacks.length)}
-                            {installedPacks.map(pk => {
-                              const isSelected = activePack?.id === pk.id;
-                              const cardR = pk.geometry?.cardRadius ?? 20;
-                              return (
-                                <TouchableOpacity
-                                  key={`pack-skin-${pk.id}`}
-                                  style={[
-                                    styles.themeOptionCard,
-                                    { borderRadius: cardR },
-                                    skin.id === 'material' && !isSelected && styles.themingCardMaterialUnselected,
-                                    isSelected && [styles.themeOptionActive, { borderColor: palette.accent }],
-                                  ]}
-                                  onPress={() => handleApplyThemePack(pk, { keepCurrentColors: true })}
-                                  activeOpacity={0.8}
-                                >
-                                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                                    <View
-                                      style={{
-                                        width: 44,
-                                        height: 44,
-                                        borderRadius: cardR > 20 ? 16 : Math.max(6, cardR * 0.65),
-                                        backgroundColor: pk.palette?.bgDark || palette.bgDark,
-                                        borderWidth: 1.25,
-                                        borderColor: isSelected ? palette.accent : `rgba(${palette.accentRgb}, 0.45)`,
-                                        justifyContent: 'center',
-                                        alignItems: 'center',
-                                      }}
-                                    >
-                                      <Text style={{ color: pk.palette?.accent || palette.accent, fontSize: 10.5, fontWeight: '800' }}>
-                                        {pk.badge}
-                                      </Text>
-                                    </View>
-                                    <View style={{ flex: 1 }}>
-                                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                        <Text style={[styles.themeOptionName, isSelected && { color: palette.accent }]} numberOfLines={1}>
-                                          {pk.name}
-                                        </Text>
-                                        <View style={styles.packTagPill}>
-                                          <Text style={styles.packTagText}>PACK</Text>
-                                        </View>
-                                      </View>
-                                      <Text style={styles.themeOptionDesc} numberOfLines={2}>
-                                        {pk.description}
-                                      </Text>
-                                    </View>
-                                  </View>
-                                  {isSelected && <Check size={16} color={palette.accent} />}
-                                </TouchableOpacity>
-                              );
-                            })}
-                          </>
-                        )}
+                  {installedPacks.length > 0 && (
+                    <>
+                      {renderThemingSectionDivider('INSTALLED PACKS', installedPacks.length)}
+                      {installedPacks.map(pk => {
+                        const accKey = `pack:${pk.id}`;
+                        const isSelected = activePack?.id === pk.id;
+                        const isExpanded = activeAccordionKey === accKey;
+                        const cardR = pk.geometry?.cardRadius ?? 20;
+                        const ownPalettes = installedPalettes.filter(p => p.packId === pk.id);
+                        const supportedPalettes =
+                          ownPalettes.length > 0
+                            ? ownPalettes.slice(0, 6)
+                            : curatedBuiltInPalettes.slice(0, 6);
 
-                        {renderThemingSectionDivider('BUILT-IN SKINS', builtInSkins.length)}
-                        {builtInSkins.map(sk => {
-                          const isSelected = !activePack && selectedSkin === sk.id;
-                          return (
+                        return (
+                          <View
+                            key={`pack-skin-${pk.id}`}
+                            style={[
+                              styles.themeOptionCard,
+                              {
+                                flexDirection: 'column',
+                                alignItems: 'stretch',
+                                borderRadius: cardR,
+                              },
+                              skin.id === 'material' && !isSelected && styles.themingCardMaterialUnselected,
+                              isSelected && [styles.themeOptionActive, { borderColor: palette.accent }],
+                            ]}
+                          >
                             <TouchableOpacity
-                              key={sk.id}
-                              style={[
-                                styles.themeOptionCard,
-                                { borderRadius: sk.cardRadius },
-                                skin.id === 'material' && !isSelected && styles.themingCardMaterialUnselected,
-                                isSelected && [styles.themeOptionActive, { borderColor: palette.accent }],
-                              ]}
-                              onPress={() => handleSelectSkinInstant(sk.id)}
+                              onPress={() => {
+                                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                                setExpandedThemeAccordionKey(isExpanded ? '' : accKey);
+                              }}
                               activeOpacity={0.8}
+                              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
                             >
                               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
                                 <View
                                   style={{
                                     width: 44,
                                     height: 44,
-                                    borderRadius: sk.cardRadius > 20 ? 16 : sk.cardRadius * 0.65,
-                                    backgroundColor: palette.bgDark,
-                                    borderWidth: Math.max(1, sk.cardBorderWidth),
-                                    borderColor: isSelected ? palette.accent : `rgba(${palette.accentRgb}, 0.4)`,
+                                    borderRadius: cardR > 20 ? 16 : Math.max(6, cardR * 0.65),
+                                    backgroundColor: pk.palette?.bgDark || pk.palettes[0]?.bgDark || palette.bgDark,
+                                    borderWidth: 1.25,
+                                    borderColor: isSelected ? palette.accent : `rgba(${palette.accentRgb}, 0.45)`,
                                     justifyContent: 'center',
                                     alignItems: 'center',
                                   }}
                                 >
-                                  <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '800' }}>
-                                    {sk.badge}
+                                  <Text
+                                    style={{
+                                      color: pk.palette?.accent || pk.palettes[0]?.accent || palette.accent,
+                                      fontSize: 10.5,
+                                      fontWeight: '800',
+                                    }}
+                                  >
+                                    {pk.badge}
                                   </Text>
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                  <Text style={[styles.themeOptionName, isSelected && { color: palette.accent }]}>
-                                    {sk.name}
+                                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                    <Text style={[styles.themeOptionName, isSelected && { color: palette.accent }]} numberOfLines={1}>
+                                      {pk.name}
+                                    </Text>
+                                    <View style={styles.packTagPill}>
+                                      <Text style={styles.packTagText}>PACK</Text>
+                                    </View>
+                                    <Text style={{ color: contrast.textMuted, fontSize: 10.5, fontWeight: '600' }}>
+                                      {supportedPalettes.length} {supportedPalettes.length === 1 ? 'color' : 'colors'}
+                                    </Text>
+                                  </View>
+                                  <Text style={styles.themeOptionDesc} numberOfLines={2}>
+                                    {pk.description}
                                   </Text>
-                                  <Text style={styles.themeOptionDesc}>{sk.desc}</Text>
                                 </View>
                               </View>
-                              {isSelected && <Check size={16} color={palette.accent} />}
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 8 }}>
+                                {isSelected && <Check size={15} color={palette.accent} />}
+                                <AnimatedChevron expanded={isExpanded} size={16} color={contrast.textSecondary} />
+                              </View>
                             </TouchableOpacity>
-                          );
-                        })}
-                      </>
-                    ) : (
-                      <>
-                        {installedPalettes.length > 0 && (
-                          <>
-                            {renderThemingSectionDivider('PACK COLOR SCHEMES', installedPalettes.length)}
-                            {renderColorSchemeGrid(installedPalettes)}
-                          </>
-                        )}
 
-                        {renderThemingSectionDivider('BUILT-IN COLOR SCHEMES', builtInPalettes.length)}
-                        {renderColorSchemeGrid(builtInPalettes)}
-                      </>
-                    )}
-                  </AnimatedTabTransition>
+                            <AnimatedCollapsible expanded={isExpanded}>
+                              <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: contrast.borderSubtle }}>
+                                <Text style={{ color: contrast.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.4 }}>
+                                  {isSelected
+                                    ? `COLORS · ${palette.name.toUpperCase()}`
+                                    : `SUPPORTED COLORS (${supportedPalettes.length})`}
+                                </Text>
+                                {renderColorCirclePicker(
+                                  supportedPalettes,
+                                  th => {
+                                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                                    setExpandedThemeAccordionKey(accKey);
+                                    void handleApplyThemePack(pk, { paletteId: th.id });
+                                  },
+                                  isSelected
+                                )}
+                              </View>
+                            </AnimatedCollapsible>
+                          </View>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  {renderThemingSectionDivider('BUILT-IN SKINS', builtInSkins.length)}
+                  {builtInSkins.map(sk => {
+                    const accKey = `skin:${sk.id}`;
+                    const isSelected = !activePack && selectedSkin === sk.id;
+                    const isExpanded = activeAccordionKey === accKey;
+                    const compatiblePalettes = curatedBuiltInPalettes;
+
+                    return (
+                      <View
+                        key={sk.id}
+                        style={[
+                          styles.themeOptionCard,
+                          {
+                            flexDirection: 'column',
+                            alignItems: 'stretch',
+                            borderRadius: sk.cardRadius,
+                          },
+                          skin.id === 'material' && !isSelected && styles.themingCardMaterialUnselected,
+                          isSelected && [styles.themeOptionActive, { borderColor: palette.accent }],
+                        ]}
+                      >
+                        <TouchableOpacity
+                          onPress={() => {
+                            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                            setExpandedThemeAccordionKey(isExpanded ? '' : accKey);
+                          }}
+                          activeOpacity={0.8}
+                          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                            <View
+                              style={{
+                                width: 44,
+                                height: 44,
+                                borderRadius: sk.cardRadius > 20 ? 16 : sk.cardRadius * 0.65,
+                                backgroundColor: palette.bgDark,
+                                borderWidth: Math.max(1, sk.cardBorderWidth),
+                                borderColor: isSelected ? palette.accent : `rgba(${palette.accentRgb}, 0.4)`,
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '800' }}>
+                                {sk.badge}
+                              </Text>
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                <Text style={[styles.themeOptionName, isSelected && { color: palette.accent }]} numberOfLines={1}>
+                                  {sk.name}
+                                </Text>
+                                <Text style={{ color: contrast.textMuted, fontSize: 10.5, fontWeight: '600' }}>
+                                  {compatiblePalettes.length} colors
+                                </Text>
+                              </View>
+                              <Text style={styles.themeOptionDesc} numberOfLines={2}>{sk.desc}</Text>
+                            </View>
+                          </View>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 8 }}>
+                            {isSelected && <Check size={15} color={palette.accent} />}
+                            <AnimatedChevron expanded={isExpanded} size={16} color={contrast.textSecondary} />
+                          </View>
+                        </TouchableOpacity>
+
+                        <AnimatedCollapsible expanded={isExpanded}>
+                          <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: contrast.borderSubtle }}>
+                            <Text style={{ color: contrast.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.4 }}>
+                              {isSelected
+                                ? `COLORS · ${palette.name.toUpperCase()}`
+                                : `SUPPORTED COLORS (${compatiblePalettes.length})`}
+                            </Text>
+                            {renderColorCirclePicker(
+                              compatiblePalettes,
+                              th => {
+                                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                                setExpandedThemeAccordionKey(accKey);
+                                void handleSelectSkinAndTheme(sk.id, th.id);
+                              },
+                              isSelected
+                            )}
+                          </View>
+                        </AnimatedCollapsible>
+                      </View>
+                    );
+                  })}
                 </BottomSheetScrollView>
 
                 <View style={styles.modalFooter}>
@@ -4369,7 +4431,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor: palette.accent,
       paddingHorizontal: 9,
       paddingVertical: 4.5,
-      borderRadius: 8,
+      borderRadius: skin.buttonRadius,
     },
     healthPingBtnText: {
       fontSize: 10.5,
@@ -4381,10 +4443,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     },
     healthItemBox: {
       backgroundColor: skin.id === 'ios' ? c.surfaceSubtle : subtleSurfaceBg,
-      borderRadius: skin.id === 'ios' ? 14 : 12,
-      borderWidth: 1,
-      borderColor: c.borderSubtle,
-      ...(skin.id === 'ios' && !c.isLight ? { borderTopColor: 'rgba(255, 255, 255, 0.24)' } : null),
+      ...getCardCornerRadiiStyle(skin, 14),
+      borderWidth: skin.surfaceOverrides?.cardFrameStyle === 'neo_brutal' ? Math.max(1.5, skin.cardBorderWidth || 2) : 1,
+      borderColor: skin.surfaceOverrides?.cardBorderColor || c.borderSubtle,
+      ...(skin.id === 'ios' && !c.isLight && !skin.packId ? { borderTopColor: 'rgba(255, 255, 255, 0.24)' } : null),
       padding: 10,
     },
     healthItemTop: {
@@ -5008,10 +5070,11 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     },
     colorSchemeCard: {
       width: '48.2%',
-      borderRadius: Math.min(18, skin.cardRadius),
-      borderWidth: skin.id === 'material' ? 0 : 1,
-      borderColor: 'rgba(255, 255, 255, 0.08)',
+      ...getCardCornerRadiiStyle(skin, 18),
+      borderWidth: skin.surfaceOverrides?.cardFrameStyle === 'neo_brutal' ? Math.max(2, skin.cardBorderWidth || 2) : skin.id === 'material' ? 0 : 1,
+      borderColor: skin.surfaceOverrides?.cardBorderColor || 'rgba(255, 255, 255, 0.08)',
       padding: 12,
+      ...getFrameShadowStyle(skin, 0.65),
     },
     colorSchemeCardSelected: {
       borderWidth: 1.75,

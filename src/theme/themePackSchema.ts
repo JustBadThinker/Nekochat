@@ -47,7 +47,9 @@ export interface ThemePackDockConfig {
   marginHorizontal?: number;
   marginBottom?: number;
   height?: number;
+  bgAlpha?: number;
   blur?: boolean;
+  blurIntensity?: number;
   borderWidth?: number;
   borderPosition?: 'all' | 'top_only' | 'none';
   borderAccentMix?: number;
@@ -154,6 +156,25 @@ export interface ThemePackAnimation {
   collapsibleDuration?: number;
 }
 
+export interface ParsedCssBlock {
+  backgroundColor?: string;
+  borderColor?: string;
+  borderWidth?: number;
+  borderRadius?: number;
+  opacity?: number;
+  boxShadow?: string;
+  blurPx?: number;
+  height?: number;
+}
+
+export interface ParsedCustomCss {
+  dock?: ParsedCssBlock;
+  card?: ParsedCssBlock;
+  bubble?: ParsedCssBlock;
+  button?: ParsedCssBlock;
+  input?: ParsedCssBlock;
+}
+
 export interface NekoThemePack {
   schemaVersion: 1;
   id: string;
@@ -174,6 +195,7 @@ export interface NekoThemePack {
   surfaces?: ThemePackSurfaces;
   geometry?: ThemePackGeometry;
   animation?: ThemePackAnimation;
+  customCss?: string;
 }
 
 export interface ThemePackManifestItem {
@@ -465,6 +487,97 @@ function pickDefined<T extends Record<string, any>>(obj: T): Partial<T> {
   return res as Partial<T>;
 }
 
+const DANGEROUS_CSS_RE = /(?:url\s*\(|@import|@font-face|@keyframes|<script|expression\s*\(|javascript:)/i;
+const CSS_PX_RE = /^(-?\d+(?:\.\d+)?)\s*(?:px)?$/i;
+const SAFE_BOX_SHADOW_RE =
+  /^(?:inset\s+)?-?\d+(?:\.\d+)?px\s+-?\d+(?:\.\d+)?px(?:\s+\d+(?:\.\d+)?px)?(?:\s+-?\d+(?:\.\d+)?px)?\s+(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0(?:\.\d+)?|1(?:\.0+)?|\.\d+))?\s*\))$/i;
+
+export function sanitizeCustomCss(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().slice(0, 4000);
+  if (!trimmed || DANGEROUS_CSS_RE.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+/**
+ * Parses strictly whitelisted custom CSS rules for `.nc-dock`, `.nc-card`,
+ * `.nc-bubble`, `.nc-button`, and `.nc-input` without executing arbitrary CSS/JS.
+ */
+export function parseSafeCustomCss(css?: string): ParsedCustomCss {
+  const safeCss = sanitizeCustomCss(css);
+  if (!safeCss) return {};
+
+  const stripped = safeCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const out: ParsedCustomCss = {};
+  const selectorMap: Record<string, keyof ParsedCustomCss> = {
+    '.nc-dock': 'dock',
+    '.nc-card': 'card',
+    '.nc-bubble': 'bubble',
+    '.nc-button': 'button',
+    '.nc-input': 'input',
+  };
+
+  const ruleRe = /([^{}]+)\{([^}]*)\}/g;
+  let match: RegExpExecArray | null;
+  while ((match = ruleRe.exec(stripped)) !== null) {
+    const selectorsRaw = match[1].trim();
+    const body = match[2].trim();
+    if (!selectorsRaw || !body) continue;
+
+    const targetKeys = selectorsRaw
+      .split(',')
+      .map(s => selectorMap[s.trim().toLowerCase()])
+      .filter((k): k is keyof ParsedCustomCss => Boolean(k));
+    if (targetKeys.length === 0) continue;
+
+    const parsedBlock: ParsedCssBlock = {};
+    for (const decl of body.split(';')) {
+      const colonIdx = decl.indexOf(':');
+      if (colonIdx <= 0) continue;
+      const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+      const val = decl.slice(colonIdx + 1).trim();
+      if (!prop || !val || DANGEROUS_CSS_RE.test(val)) continue;
+
+      if (prop === 'background' || prop === 'background-color') {
+        if (isValidCssColor(val)) parsedBlock.backgroundColor = val;
+      } else if (prop === 'border-color') {
+        if (isValidCssColor(val)) parsedBlock.borderColor = val;
+      } else if (prop === 'border-width') {
+        const pxMatch = val.match(CSS_PX_RE);
+        if (pxMatch) parsedBlock.borderWidth = clampNum(Number(pxMatch[1]), 0, 8);
+      } else if (prop === 'border-radius') {
+        const pxMatch = val.match(CSS_PX_RE);
+        if (pxMatch) parsedBlock.borderRadius = clampNum(Number(pxMatch[1]), 0, 999);
+      } else if (prop === 'opacity') {
+        const num = Number(val);
+        if (Number.isFinite(num)) parsedBlock.opacity = clampNum(num, 0, 1);
+      } else if (prop === 'box-shadow') {
+        if (val.toLowerCase() === 'none' || SAFE_BOX_SHADOW_RE.test(val)) {
+          parsedBlock.boxShadow = val;
+        }
+      } else if (prop === 'backdrop-filter' || prop === '-webkit-backdrop-filter') {
+        const blurMatch = val.match(/blur\(\s*(\d+(?:\.\d+)?)\s*px\s*\)/i);
+        if (blurMatch) {
+          parsedBlock.blurPx = clampNum(Number(blurMatch[1]), 0, 60);
+        } else if (val.toLowerCase() === 'none') {
+          parsedBlock.blurPx = 0;
+        }
+      } else if (prop === 'height') {
+        const pxMatch = val.match(CSS_PX_RE);
+        if (pxMatch) parsedBlock.height = clampNum(Number(pxMatch[1]), 44, 96);
+      }
+    }
+
+    if (Object.keys(parsedBlock).length > 0) {
+      for (const key of targetKeys) {
+        out[key] = { ...(out[key] || {}), ...parsedBlock };
+      }
+    }
+  }
+
+  return out;
+}
+
 /**
  * Validates and clamps an untrusted JSON Theme Pack object.
  */
@@ -574,8 +687,10 @@ export function validateThemePack(raw: unknown): NekoThemePack | null {
       marginHorizontal: clampNum(d.marginHorizontal, 0, 48),
       marginBottom: clampNum(d.marginBottom, 0, 28),
       height: clampNum(d.height, 52, 78),
+      bgAlpha: clampNum(d.bgAlpha, 0, 1),
       blur: typeof d.blur === 'boolean' ? d.blur : undefined,
-      borderWidth: clampNum(d.borderWidth, 0, 4),
+      blurIntensity: clampNum(d.blurIntensity, 0, 100),
+      borderWidth: clampNum(d.borderWidth, 0, 6),
       borderPosition: VALID_DOCK_BORDER_POS.has(d.borderPosition) ? d.borderPosition : undefined,
       borderAccentMix: clampNum(d.borderAccentMix, 0, 1),
       glowOpacity: clampNum(d.glowOpacity, 0, 1),
@@ -679,6 +794,8 @@ export function validateThemePack(raw: unknown): NekoThemePack | null {
     }
   }
 
+  const customCss = sanitizeCustomCss(obj.customCss);
+
   return {
     schemaVersion: 1,
     id,
@@ -699,6 +816,7 @@ export function validateThemePack(raw: unknown): NekoThemePack | null {
     ...(surfaces ? { surfaces } : {}),
     ...(geometry ? { geometry } : {}),
     ...(animation ? { animation } : {}),
+    ...(customCss ? { customCss } : {}),
   };
 }
 

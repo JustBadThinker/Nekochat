@@ -167,8 +167,8 @@ test('P3.6, P3.7 & P3.9 source regressions: App, ThemeContext, ThemeStoreModal, 
   assert.match(storeModalSrc, /handlePickThemeFile/);
   assert.match(storeModalSrc, /packToManifestItem/);
   assert.match(storeModalSrc, /Update to v/);
-  assert.match(storeModalSrc, /Full Pack \(/);
-  assert.match(storeModalSrc, /Color Scheme \(/);
+  assert.match(storeModalSrc, /Supported Colors \(/);
+  assert.match(storeModalSrc, /expandedStorePackId/);
   assert.match(storeModalSrc, /handleInstallOrApplyColorScheme/);
   assert.match(dockSrc, /cornerRadii/);
   assert.match(dockSrc, /split_pills/);

@@ -36,6 +36,7 @@ import {
   UIManager,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurTargetView } from 'expo-blur';
 import { SafeBlurView } from '../components/SafeBlurView';
@@ -107,7 +108,9 @@ import {
   UiSkinTokens,
   getBubbleSurfaceStyle,
   getButtonSurfaceStyle,
+  getCardCornerRadiiStyle,
   getCardSurfaceStyle,
+  getFrameShadowStyle,
   getInputSurfaceStyle,
   getM3TonalContainer,
   getPillSurfaceStyle,
@@ -239,6 +242,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const [isStreaming, setIsStreaming] = useState(false);
   const [fidgetOpen, setFidgetOpen] = useState(false);
   const [isNekoGrabbed, setIsNekoGrabbed] = useState(false);
+  const [isInspectorScrolling, setIsInspectorScrolling] = useState(false);
   const [isContinuingWait, setIsContinuingWait] = useState(false);
   const [fidgetScore, setFidgetScore] = useState(0);
   const [fidgetStreak, setFidgetStreak] = useState(0);
@@ -2971,6 +2975,20 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       Boolean(rawFinishCode) && !/^(stop|end_turn)$/i.test(rawFinishCode);
     if (!hasPrompt && !hasThought && !finishReasonLabel) return null;
     const isExpanded = Boolean(expandedInspectorIds[msg.id]);
+    const pillBg = getSurfaceBg(palette, skin);
+    const pillBorder = isAbnormalFinish ? 'rgba(251, 191, 36, 0.45)' : contrast.borderSubtle;
+    const pillTextColor = isAbnormalFinish
+      ? contrast.isLight
+        ? '#B45309'
+        : '#fde68a'
+      : contrast.accentText;
+    const thoughtHeaderColor =
+      contrast.isLight && isLightColor(syntaxColors.thoughts)
+        ? contrast.accentText
+        : contrast.isLight
+          ? '#0284C7'
+          : syntaxColors.thoughts;
+
     return (
       <View style={{ marginBottom: 8 }}>
         <TouchableOpacity
@@ -2986,43 +3004,47 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
             gap: 6,
             paddingHorizontal: 10,
             paddingVertical: 5,
-            borderRadius: 10,
+            borderRadius: Math.min(14, skin.pillRadius),
             borderWidth: 1,
-            borderColor: isAbnormalFinish ? 'rgba(251, 191, 36, 0.45)' : `rgba(${palette.accentRgb}, 0.24)`,
-            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            borderColor: pillBorder,
+            backgroundColor: pillBg,
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Brain size={12} color={isAbnormalFinish ? '#fbbf24' : `rgba(${palette.accentRgb}, 0.85)`} />
-            <Text style={{ color: isAbnormalFinish ? '#fde68a' : `rgba(${palette.accentRgb}, 0.88)`, fontSize: 11.5, fontWeight: '700' }}>
+            <Brain size={12} color={isAbnormalFinish ? '#fbbf24' : pillTextColor} />
+            <Text style={{ color: pillTextColor, fontSize: 11.5, fontWeight: '700' }}>
               Thinking{isAbnormalFinish ? ` · Cut: ${rawFinishCode}` : ''}
             </Text>
-            <AnimatedChevron
-              expanded={isExpanded}
-              size={12}
-              color={isAbnormalFinish ? '#fde68a' : `rgba(${palette.accentRgb}, 0.88)`}
-            />
+            <AnimatedChevron expanded={isExpanded} size={12} color={pillTextColor} />
           </View>
         </TouchableOpacity>
         <AnimatedCollapsible expanded={isExpanded}>
-          <LinearGradient
-            colors={['rgba(0, 0, 0, 0.56)', 'rgba(0, 0, 0, 0.44)', 'rgba(0, 0, 0, 0.26)']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0, y: 1 }}
-            style={{
-              marginTop: 6,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.08)',
-              overflow: 'hidden',
-            }}
+          <View
+            style={[
+              {
+                marginTop: 6,
+                borderWidth: 1,
+                borderColor: skin.surfaceOverrides?.cardBorderColor || contrast.borderSubtle,
+                backgroundColor: getSurfaceBg(palette, skin),
+                overflow: 'hidden',
+              },
+              getCardCornerRadiiStyle(skin, 16),
+              getFrameShadowStyle(skin, 0.5),
+            ]}
           >
-            <ScrollView
+            <GestureScrollView
               ref={el => {
-                inspectorScrollRefs.current[msg.id] = el;
+                inspectorScrollRefs.current[msg.id] = el as any;
               }}
+              scrollEnabled
               nestedScrollEnabled
+              disallowInterruption
               showsVerticalScrollIndicator
+              onTouchStart={() => setIsInspectorScrolling(true)}
+              onTouchEnd={() => setIsInspectorScrolling(false)}
+              onTouchCancel={() => setIsInspectorScrolling(false)}
+              onScrollEndDrag={() => setIsInspectorScrolling(false)}
+              onMomentumScrollEnd={() => setIsInspectorScrolling(false)}
               onContentSizeChange={() => {
                 if (isStreaming) {
                   inspectorScrollRefs.current[msg.id]?.scrollToEnd({ animated: false });
@@ -3035,7 +3057,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 <View>
                   <Text
                     style={{
-                      color: `rgba(${palette.accentRgb}, 0.78)`,
+                      color: contrast.accentText,
                       fontSize: 11,
                       fontWeight: '800',
                       fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
@@ -3044,7 +3066,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   >
                     {'=====\nNekochat Backend\n====='}
                   </Text>
-                  <Text selectable={Platform.OS !== 'android'} style={{ color: 'rgba(226, 232, 240, 0.72)', fontSize: 11.5, lineHeight: 16 }}>
+                  <Text selectable={Platform.OS !== 'android'} style={{ color: contrast.textPrimary, fontSize: 11.5, lineHeight: 16 }}>
                     {cleanedPrompt}
                   </Text>
                 </View>
@@ -3053,7 +3075,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 <View>
                   <Text
                     style={{
-                      color: isAbnormalFinish ? '#fbbf24' : 'rgba(148, 163, 184, 0.9)',
+                      color: isAbnormalFinish
+                        ? contrast.isLight
+                          ? '#B45309'
+                          : '#fbbf24'
+                        : contrast.textSecondary,
                       fontSize: 11,
                       fontWeight: '800',
                       fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
@@ -3062,7 +3088,17 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   >
                     {'=====\nProvider Finish\n====='}
                   </Text>
-                  <Text style={{ color: isAbnormalFinish ? '#fde68a' : 'rgba(226, 232, 240, 0.78)', fontSize: 11.5, lineHeight: 16 }}>
+                  <Text
+                    style={{
+                      color: isAbnormalFinish
+                        ? contrast.isLight
+                          ? '#B45309'
+                          : '#fde68a'
+                        : contrast.textPrimary,
+                      fontSize: 11.5,
+                      lineHeight: 16,
+                    }}
+                  >
                     Finish Reason: {finishReasonLabel}
                   </Text>
                 </View>
@@ -3070,8 +3106,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               <View>
                 <Text
                   style={{
-                    color: syntaxColors.thoughts,
-                    opacity: 0.78,
+                    color: thoughtHeaderColor,
                     fontSize: 11,
                     fontWeight: '800',
                     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
@@ -3083,7 +3118,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 <Text
                   selectable={Platform.OS !== 'android'}
                   style={{
-                    color: 'rgba(203, 213, 225, 0.68)',
+                    color: contrast.textSecondary,
                     fontSize: 11.5,
                     lineHeight: 16,
                     fontStyle: 'italic',
@@ -3092,8 +3127,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   {hasThought ? liveThought : 'No model reasoning / <think> tokens were emitted for this turn.'}
                 </Text>
               </View>
-            </ScrollView>
-          </LinearGradient>
+            </GestureScrollView>
+          </View>
         </AnimatedCollapsible>
       </View>
     );
@@ -3710,16 +3745,17 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               if (chatStyle === 'novel') {
                 const isSpeakingThis = ttsState.isSpeaking && ttsState.currentMessageId === msg.id;
                 return (
-                  <Animated.View
-                    key={msg.id}
-                    {...(canHorizontalSwipe ? replySwipeResponder.panHandlers : {})}
-                    style={canHorizontalSwipe ? { transform: [{ translateX: swipeSlideAnim }] } : undefined}
-                  >
-                    <TouchableOpacity
-                      style={[styles.novelRow, isSelected && styles.novelRowSelected]}
-                      onPress={() => setSelectedMessageId(isSelected ? null : msg.id)}
-                      activeOpacity={0.9}
+                  <View key={msg.id}>
+                    {isLastAssistant && renderInspectorDrawer(msg, liveThought)}
+                    <Animated.View
+                      {...(canHorizontalSwipe ? replySwipeResponder.panHandlers : {})}
+                      style={canHorizontalSwipe ? { transform: [{ translateX: swipeSlideAnim }] } : undefined}
                     >
+                      <TouchableOpacity
+                        style={[styles.novelRow, isSelected && styles.novelRowSelected]}
+                        onPress={() => setSelectedMessageId(isSelected ? null : msg.id)}
+                        activeOpacity={0.9}
+                      >
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           {(() => {
@@ -3763,7 +3799,6 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         )}
                       </View>
 
-                      {isLastAssistant && renderInspectorDrawer(msg, liveThought)}
                       {isWaitingPlaceholder ? (
                         <Text style={[styles.novelBotText, { color: 'rgba(226, 232, 240, 0.55)', fontStyle: 'italic' }]}>
                           Writing...
@@ -3832,19 +3867,9 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                 >
                                   <ChevronLeft size={14} color={palette.accent} />
                                 </TouchableOpacity>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                  <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: '600' }}>
-                                    {curIdx + 1} / {swipes.length}
-                                  </Text>
-                                  <TouchableOpacity
-                                    style={styles.bubbleActionBtn}
-                                    onPress={handleContinue}
-                                    activeOpacity={0.8}
-                                  >
-                                    <Play size={12} color={palette.accent} style={{ marginRight: 4 }} />
-                                    <Text style={styles.bubbleActionText}>Continue</Text>
-                                  </TouchableOpacity>
-                                </View>
+                                <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: '600' }}>
+                                  {curIdx + 1} / {swipes.length}
+                                </Text>
                                 <TouchableOpacity
                                   style={styles.bubbleActionBtn}
                                   onPress={() => handleSwipeAlternative(1)}
@@ -3929,43 +3954,57 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         </View>
                       )}
                     </TouchableOpacity>
-                  </Animated.View>
+                    </Animated.View>
+                  </View>
                 );
               }
 
               const isSpeakingThis = ttsState.isSpeaking && ttsState.currentMessageId === msg.id;
 
               return (
-                <Animated.View
-                  key={msg.id}
-                  {...(canHorizontalSwipe ? replySwipeResponder.panHandlers : {})}
-                  style={[
-                    styles.bubbleRow,
-                    isUser ? styles.bubbleRowUser : styles.bubbleRowBot,
-                    canHorizontalSwipe ? { transform: [{ translateX: swipeSlideAnim }] } : undefined,
-                  ]}
-                >
-                  {!isUser && (
-                    <TouchableOpacity
-                      onPress={() => character.avatar && setLightboxImageUrl(character.avatar)}
-                      activeOpacity={0.85}
-                      accessibilityLabel="View character photo"
-                    >
-                      <Image source={{ uri: character.avatar }} style={styles.bubbleAvatar} />
-                    </TouchableOpacity>
-                  )}
-                  <View style={{ maxWidth: '82%' }}>
-                    <TouchableOpacity
+                <View key={msg.id}>
+                  {isLastAssistant && (
+                    <View
                       style={[
-                        styles.bubbleContainer,
-                        isUser ? styles.bubbleUser : styles.bubbleBot,
-                        getBubbleSurfaceStyle(palette, skin, isUser),
-                        isSelected && styles.bubbleSelected,
+                        styles.bubbleRow,
+                        isUser ? styles.bubbleRowUser : styles.bubbleRowBot,
+                        { marginBottom: 4 },
                       ]}
+                    >
+                      {!isUser && <View style={{ width: 32, marginRight: 8 }} />}
+                      <View style={{ maxWidth: '82%' }}>
+                        {renderInspectorDrawer(msg, liveThought)}
+                      </View>
+                    </View>
+                  )}
+                  <Animated.View
+                    {...(canHorizontalSwipe ? replySwipeResponder.panHandlers : {})}
+                    style={[
+                      styles.bubbleRow,
+                      isUser ? styles.bubbleRowUser : styles.bubbleRowBot,
+                      canHorizontalSwipe ? { transform: [{ translateX: swipeSlideAnim }] } : undefined,
+                    ]}
+                  >
+                    {!isUser && (
+                      <TouchableOpacity
+                        onPress={() => character.avatar && setLightboxImageUrl(character.avatar)}
+                        activeOpacity={0.85}
+                        accessibilityLabel="View character photo"
+                      >
+                        <Image source={{ uri: character.avatar }} style={styles.bubbleAvatar} />
+                      </TouchableOpacity>
+                    )}
+                    <View style={{ maxWidth: '82%' }}>
+                      <TouchableOpacity
+                        style={[
+                          styles.bubbleContainer,
+                          isUser ? styles.bubbleUser : styles.bubbleBot,
+                          getBubbleSurfaceStyle(palette, skin, isUser),
+                          isSelected && styles.bubbleSelected,
+                        ]}
                       onPress={() => setSelectedMessageId(isSelected ? null : msg.id)}
                       activeOpacity={0.9}
                     >
-                      {isLastAssistant && renderInspectorDrawer(msg, liveThought)}
                       {isWaitingPlaceholder ? (
                         <Text style={[styles.bubbleBotText, { color: 'rgba(226, 232, 240, 0.55)', fontStyle: 'italic' }]}>
                           Writing...
@@ -4050,19 +4089,9 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                               >
                                 <ChevronLeft size={14} color={palette.accent} />
                               </TouchableOpacity>
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: '600' }}>
-                                  {curIdx + 1} / {swipes.length}
-                                </Text>
-                                <TouchableOpacity
-                                  style={styles.bubbleActionBtn}
-                                  onPress={handleContinue}
-                                  activeOpacity={0.8}
-                                >
-                                  <Play size={12} color={palette.accent} style={{ marginRight: 4 }} />
-                                  <Text style={styles.bubbleActionText}>Continue</Text>
-                                </TouchableOpacity>
-                              </View>
+                              <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: '600' }}>
+                                {curIdx + 1} / {swipes.length}
+                              </Text>
                               <TouchableOpacity
                                 style={styles.bubbleActionBtn}
                                 onPress={() => handleSwipeAlternative(1)}
@@ -4147,7 +4176,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       </View>
                     )}
                   </View>
-                </Animated.View>
+                  </Animated.View>
+                </View>
               );
             };
 
@@ -4187,7 +4217,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 data={visibleMessages}
                 keyExtractor={item => item.id}
                 renderItem={renderMessageRowItem}
-                scrollEnabled={!isNekoGrabbed}
+                scrollEnabled={!isNekoGrabbed && !isInspectorScrolling}
                 nestedScrollEnabled
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={[
@@ -4303,16 +4333,18 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   style={[
                     styles.scrollBottomFab,
                     {
-                      backgroundColor: isIosGlass
-                        ? 'rgba(20, 22, 32, 0.56)'
-                        : isM3
-                          ? getM3TonalContainer(palette, 'highest')
-                          : getSurfaceBg(palette, skin),
-                      borderColor: isIosGlass
-                        ? 'rgba(255, 255, 255, 0.28)'
-                        : isM3
-                          ? 'transparent'
-                          : `rgba(${palette.accentRgb}, 0.45)`,
+                      backgroundColor:
+                        isIosGlass && !contrast.isLight
+                          ? 'rgba(20, 22, 32, 0.56)'
+                          : isM3
+                            ? getM3TonalContainer(palette, 'highest')
+                            : getSurfaceBg(palette, skin),
+                      borderColor:
+                        isIosGlass && !contrast.isLight
+                          ? 'rgba(255, 255, 255, 0.28)'
+                          : isM3
+                            ? 'transparent'
+                            : skin.surfaceOverrides?.cardBorderColor || `rgba(${palette.accentRgb}, 0.45)`,
                       ...(isM3
                         ? {
                           width: 44,
@@ -5868,7 +5900,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                               style={{
                                 paddingHorizontal: 8,
                                 paddingVertical: 2,
-                                borderRadius: 8,
+                                borderRadius: Math.min(10, skin.pillRadius),
                                 backgroundColor:
                                   tokenOptimizerLevel === 'off'
                                     ? 'rgba(148, 163, 184, 0.14)'
@@ -5894,14 +5926,16 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
                           {/* Scrollable Color-Coded Sample Preview */}
                           <View
-                            style={{
-                              backgroundColor: 'rgba(2, 6, 23, 0.65)',
-                              borderRadius: 10,
-                              borderWidth: 1,
-                              borderColor: 'rgba(255, 255, 255, 0.08)',
-                              padding: 10,
-                              marginBottom: 10,
-                            }}
+                            style={[
+                              {
+                                backgroundColor: contrast.surfaceSubtle,
+                                borderWidth: 1,
+                                borderColor: skin.surfaceOverrides?.cardBorderColor || contrast.borderSubtle,
+                                padding: 10,
+                                marginBottom: 10,
+                              },
+                              getCardCornerRadiiStyle(skin, 16),
+                            ]}
                           >
                             <BottomSheetGestureLock>
                               <ScrollView
@@ -5916,12 +5950,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                       style={
                                         seg.state === 'stripped'
                                           ? {
-                                            color: 'rgba(248, 113, 113, 0.5)',
+                                            color: contrast.isLight ? '#DC2626' : 'rgba(248, 113, 113, 0.7)',
                                             textDecorationLine: 'line-through',
                                           }
                                           : seg.state === 'compressed'
                                             ? {
-                                              color: 'rgba(251, 191, 36, 0.85)',
+                                              color: contrast.isLight ? '#B45309' : 'rgba(251, 191, 36, 0.85)',
                                               fontStyle: 'italic',
                                             }
                                             : {
@@ -5937,8 +5971,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                             </BottomSheetGestureLock>
                             <View style={{ flexDirection: 'row', gap: 12, marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: contrast.borderSubtle }}>
                               <Text style={{ color: contrast.textSecondary, fontSize: 10 }}>● Kept</Text>
-                              <Text style={{ color: 'rgba(248, 113, 113, 0.78)', fontSize: 10, textDecorationLine: 'line-through' }}>● Stripped</Text>
-                              <Text style={{ color: 'rgba(251, 191, 36, 0.85)', fontSize: 10 }}>● Compressed</Text>
+                              <Text style={{ color: contrast.isLight ? '#DC2626' : 'rgba(248, 113, 113, 0.78)', fontSize: 10, textDecorationLine: 'line-through' }}>● Stripped</Text>
+                              <Text style={{ color: contrast.isLight ? '#B45309' : 'rgba(251, 191, 36, 0.85)', fontSize: 10 }}>● Compressed</Text>
                             </View>
                           </View>
 
@@ -7038,12 +7072,37 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       }}
                     >
                       This is regular text.{' '}
-                      <Text style={{ color: syntaxColors.narration, fontStyle: 'italic' }}>This is italic text.</Text>{' '}
-                      <Text style={{ fontWeight: '800', color: syntaxColors.bold }}>This is bold text.</Text>{' '}
-                      <Text style={{ color: syntaxColors.code, fontFamily: 'JetBrainsMono_400Regular' }}>
+                      <Text
+                        style={{
+                          color: contrast.isLight && isLightColor(syntaxColors.narration) ? '#475569' : syntaxColors.narration,
+                          fontStyle: 'italic',
+                        }}
+                      >
+                        This is italic text.
+                      </Text>{' '}
+                      <Text
+                        style={{
+                          fontWeight: '800',
+                          color: contrast.isLight && isLightColor(syntaxColors.bold) ? '#0F172A' : syntaxColors.bold,
+                        }}
+                      >
+                        This is bold text.
+                      </Text>{' '}
+                      <Text
+                        style={{
+                          color: contrast.isLight && isLightColor(syntaxColors.code) ? '#4338CA' : syntaxColors.code,
+                          fontFamily: 'JetBrainsMono_400Regular',
+                        }}
+                      >
                         code
                       </Text>{' '}
-                      <Text style={{ color: syntaxColors.dialogue }}>{'"dialogue"'}</Text>
+                      <Text
+                        style={{
+                          color: contrast.isLight && isLightColor(syntaxColors.dialogue) ? '#0F172A' : syntaxColors.dialogue,
+                        }}
+                      >
+                        {'"dialogue"'}
+                      </Text>
                     </Text>
                   </View>
 
@@ -7127,10 +7186,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       setChatFontFamily('default');
                       persistCustomizePrefs({ chatFontSize: 15, chatFontFamily: 'default' });
                       handleUpdateSyntaxColors({
-                        dialogue: '#FFFFFF',
-                        narration: '#94A3B8',
+                        dialogue: contrast.isLight ? '#0F172A' : '#FFFFFF',
+                        narration: contrast.isLight ? '#475569' : '#94A3B8',
                         thoughts: '#38BDF8',
-                        bold: '#FFFFFF',
+                        bold: contrast.isLight ? '#0F172A' : '#FFFFFF',
                         code: '#A78BFA',
                       });
                     }}
@@ -7144,13 +7203,13 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     {
                       key: 'dialogue' as const,
                       label: 'Dialogue color',
-                      color: syntaxColors.dialogue,
-                      swatches: ['#FFFFFF', palette.accent, '#38bdf8', '#fb7185', '#facc15', '#c084fc'],
+                      color: contrast.isLight && isLightColor(syntaxColors.dialogue) ? '#0F172A' : syntaxColors.dialogue,
+                      swatches: [contrast.isLight ? '#0F172A' : '#FFFFFF', palette.accent, '#38bdf8', '#fb7185', '#facc15', '#c084fc'],
                     },
                     {
                       key: 'narration' as const,
                       label: 'Italic text color',
-                      color: syntaxColors.narration,
+                      color: contrast.isLight && isLightColor(syntaxColors.narration) ? '#475569' : syntaxColors.narration,
                       swatches: ['#94A3B8', '#cbd5e1', '#a3e635', '#64748b', '#e2e8f0', '#38bdf8'],
                     },
                     {
@@ -7162,8 +7221,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     {
                       key: 'bold' as const,
                       label: 'Bold text color',
-                      color: syntaxColors.bold,
-                      swatches: ['#FFFFFF', palette.accent, '#38bdf8', '#facc15', '#fb7185', '#cbd5e1'],
+                      color: contrast.isLight && isLightColor(syntaxColors.bold) ? '#0F172A' : syntaxColors.bold,
+                      swatches: [contrast.isLight ? '#0F172A' : '#FFFFFF', palette.accent, '#38bdf8', '#facc15', '#fb7185', '#cbd5e1'],
                     },
                     {
                       key: 'code' as const,
@@ -7477,17 +7536,23 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       maxWidth: '100%',
       backgroundColor: surfaceBg,
       padding: 4,
-      borderRadius: skin.id === 'ios' ? 20 : 12,
+      ...getCardCornerRadiiStyle(skin, 20),
       marginTop: 6,
       gap: 4,
-      borderWidth: 1,
-      borderColor: skin.id === 'ios' ? 'rgba(255, 255, 255, 0.20)' : c.borderSubtle,
-      ...(skin.id === 'ios'
+      borderWidth: skin.surfaceOverrides?.cardFrameStyle === 'neo_brutal' ? Math.max(2, skin.cardBorderWidth || 2) : 1,
+      borderColor:
+        skin.surfaceOverrides?.cardBorderColor
+          ? skin.surfaceOverrides.cardBorderColor
+          : skin.id === 'ios'
+            ? 'rgba(255, 255, 255, 0.20)'
+            : c.borderSubtle,
+      ...(skin.id === 'ios' && !c.isLight
         ? {
           backgroundColor: 'rgba(24, 26, 36, 0.72)',
           borderTopColor: 'rgba(255, 255, 255, 0.36)',
         }
         : null),
+      ...getFrameShadowStyle(skin, 0.6),
     },
     bubbleActionBtn: {
       flexDirection: 'row',
@@ -7497,7 +7562,16 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingVertical: 8,
       minHeight: 36,
       minWidth: 36,
-      borderRadius: skin.id === 'ios' ? 999 : 10,
+      borderRadius: skin.buttonRadius,
+      ...(skin.surfaceOverrides?.cardFrameStyle === 'neo_brutal' ||
+      skin.surfaceOverrides?.cardFrameStyle === 'mac_classic'
+        ? {
+            backgroundColor: c.surfaceSubtle,
+            borderWidth: 1.5,
+            borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
+            ...getFrameShadowStyle(skin, 0.35),
+          }
+        : null),
     },
     bubbleActionText: {
       color: c.textPrimary,
@@ -7642,10 +7716,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       fontWeight: '700',
     },
     refineCard: {
-      backgroundColor: skin.id === 'ios' ? 'rgba(24, 26, 36, 0.80)' : surfaceBg,
+      backgroundColor: skin.id === 'ios' && !c.isLight ? 'rgba(24, 26, 36, 0.80)' : surfaceBg,
       borderTopWidth: 1,
       borderTopColor:
-        skin.id === 'ios' ? 'rgba(255, 255, 255, 0.28)' : `rgba(${palette.accentRgb}, 0.3)`,
+        skin.id === 'ios' && !c.isLight ? 'rgba(255, 255, 255, 0.28)' : `rgba(${palette.accentRgb}, 0.3)`,
       padding: 14,
     },
     refineHeader: {

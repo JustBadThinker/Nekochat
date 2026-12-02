@@ -1,7 +1,12 @@
 import { Platform, type ViewStyle } from 'react-native';
 import { THEME_PALETTES, getThemePalette, isLightColor, type ThemeId, type ThemePalette } from '../colors';
 import { resolveEasing } from '../animations';
-import type { NekoThemePack, ThemePackNamedPalette } from '../themePackSchema';
+import {
+  parseSafeCustomCss,
+  type NekoThemePack,
+  type ParsedCssBlock,
+  type ThemePackNamedPalette,
+} from '../themePackSchema';
 import type { UiSkinId, UiSkinTokens } from './types';
 import { nekoTheme } from './neko';
 import { classicJanitorTheme } from './classic';
@@ -144,43 +149,43 @@ export function resolveSkinWithPack(
     ...(s?.surfaceMode ? { surfaceMode: s.surfaceMode } : {}),
     ...(applyFixedColors
       ? {
-          screenBg: s?.screenBg ?? (pack.palettes.find(p => p.id === activePaletteId)?.bgDark || pack.palette?.bgDark),
-          surfaceBg: s?.surfaceBg ?? (pack.palettes.find(p => p.id === activePaletteId)?.bgSurface || pack.palette?.bgSurface),
-          surfaceSubtleBg: s?.surfaceSubtleBg ?? (pack.palettes.find(p => p.id === activePaletteId)?.bgSurfaceSubtle || pack.palette?.bgSurfaceSubtle),
-        }
+        screenBg: s?.screenBg ?? (pack.palettes.find(p => p.id === activePaletteId)?.bgDark || pack.palette?.bgDark),
+        surfaceBg: s?.surfaceBg ?? (pack.palettes.find(p => p.id === activePaletteId)?.bgSurface || pack.palette?.bgSurface),
+        surfaceSubtleBg: s?.surfaceSubtleBg ?? (pack.palettes.find(p => p.id === activePaletteId)?.bgSurfaceSubtle || pack.palette?.bgSurfaceSubtle),
+      }
       : {
-          screenBg: undefined,
-          surfaceBg: undefined,
-          surfaceSubtleBg: undefined,
-        }),
+        screenBg: undefined,
+        surfaceBg: undefined,
+        surfaceSubtleBg: undefined,
+      }),
     ...(s &&
-    (s.cardFrameStyle !== undefined ||
-      s.keycapLipWidth !== undefined ||
-      s.specularRimOpacity !== undefined ||
-      s.cardBorderColor !== undefined ||
-      s.cardShadowColor !== undefined ||
-      s.cardShadowOffsetX !== undefined ||
-      s.cardShadowOffsetY !== undefined ||
-      s.cardShadowOpacity !== undefined ||
-      s.cardShadowRadius !== undefined ||
-      s.cardElevation !== undefined ||
-      (applyBubbleColors && (s.userBubbleBg || s.aiBubbleBg)))
+      (s.cardFrameStyle !== undefined ||
+        s.keycapLipWidth !== undefined ||
+        s.specularRimOpacity !== undefined ||
+        s.cardBorderColor !== undefined ||
+        s.cardShadowColor !== undefined ||
+        s.cardShadowOffsetX !== undefined ||
+        s.cardShadowOffsetY !== undefined ||
+        s.cardShadowOpacity !== undefined ||
+        s.cardShadowRadius !== undefined ||
+        s.cardElevation !== undefined ||
+        (applyBubbleColors && (s.userBubbleBg || s.aiBubbleBg)))
       ? {
-          surfaceOverrides: {
-            ...(s.cardFrameStyle !== undefined ? { cardFrameStyle: s.cardFrameStyle } : {}),
-            ...(s.keycapLipWidth !== undefined ? { keycapLipWidth: s.keycapLipWidth } : {}),
-            ...(s.specularRimOpacity !== undefined ? { specularRimOpacity: s.specularRimOpacity } : {}),
-            ...(s.cardBorderColor !== undefined ? { cardBorderColor: s.cardBorderColor } : {}),
-            ...(s.cardShadowColor !== undefined ? { cardShadowColor: s.cardShadowColor } : {}),
-            ...(s.cardShadowOffsetX !== undefined ? { cardShadowOffsetX: s.cardShadowOffsetX } : {}),
-            ...(s.cardShadowOffsetY !== undefined ? { cardShadowOffsetY: s.cardShadowOffsetY } : {}),
-            ...(s.cardShadowOpacity !== undefined ? { cardShadowOpacity: s.cardShadowOpacity } : {}),
-            ...(s.cardShadowRadius !== undefined ? { cardShadowRadius: s.cardShadowRadius } : {}),
-            ...(s.cardElevation !== undefined ? { cardElevation: s.cardElevation } : {}),
-            ...(applyBubbleColors && s.userBubbleBg ? { userBubbleBg: s.userBubbleBg } : {}),
-            ...(applyBubbleColors && s.aiBubbleBg ? { aiBubbleBg: s.aiBubbleBg } : {}),
-          },
-        }
+        surfaceOverrides: {
+          ...(s.cardFrameStyle !== undefined ? { cardFrameStyle: s.cardFrameStyle } : {}),
+          ...(s.keycapLipWidth !== undefined ? { keycapLipWidth: s.keycapLipWidth } : {}),
+          ...(s.specularRimOpacity !== undefined ? { specularRimOpacity: s.specularRimOpacity } : {}),
+          ...(s.cardBorderColor !== undefined ? { cardBorderColor: s.cardBorderColor } : {}),
+          ...(s.cardShadowColor !== undefined ? { cardShadowColor: s.cardShadowColor } : {}),
+          ...(s.cardShadowOffsetX !== undefined ? { cardShadowOffsetX: s.cardShadowOffsetX } : {}),
+          ...(s.cardShadowOffsetY !== undefined ? { cardShadowOffsetY: s.cardShadowOffsetY } : {}),
+          ...(s.cardShadowOpacity !== undefined ? { cardShadowOpacity: s.cardShadowOpacity } : {}),
+          ...(s.cardShadowRadius !== undefined ? { cardShadowRadius: s.cardShadowRadius } : {}),
+          ...(s.cardElevation !== undefined ? { cardElevation: s.cardElevation } : {}),
+          ...(applyBubbleColors && s.userBubbleBg ? { userBubbleBg: s.userBubbleBg } : {}),
+          ...(applyBubbleColors && s.aiBubbleBg ? { aiBubbleBg: s.aiBubbleBg } : {}),
+        },
+      }
       : {}),
     ...(s?.cardBorderAccentMix !== undefined ? { cardBorderAccentMix: s.cardBorderAccentMix } : {}),
     ...(s?.cardGlowOpacity !== undefined ? { cardGlowOpacity: s.cardGlowOpacity } : {}),
@@ -200,6 +205,7 @@ export function resolveSkinWithPack(
     ...(g?.dockRadius !== undefined ? { dockRadius: g.dockRadius } : {}),
     ...(g?.dockBorderWidth !== undefined ? { dockBorderWidth: g.dockBorderWidth } : {}),
     ...(g?.pressScale !== undefined ? { pressScale: g.pressScale } : {}),
+    ...(pack.customCss ? { customCss: pack.customCss, parsedCustomCss: parseSafeCustomCss(pack.customCss) } : {}),
     animation: mergedAnimation,
   };
 }
@@ -266,6 +272,100 @@ export function getSubtleSurfaceBg(palette: ThemePalette, skin: UiSkinTokens): s
   return palette.bgSurfaceSubtle;
 }
 
+function applyCustomCssBlock(block?: ParsedCssBlock): ViewStyle {
+  if (!block) return {};
+  return {
+    ...(block.backgroundColor !== undefined ? { backgroundColor: block.backgroundColor } : {}),
+    ...(block.borderColor !== undefined ? { borderColor: block.borderColor } : {}),
+    ...(block.borderWidth !== undefined ? { borderWidth: block.borderWidth } : {}),
+    ...(block.borderRadius !== undefined ? { borderRadius: block.borderRadius } : {}),
+    ...(block.opacity !== undefined ? { opacity: block.opacity } : {}),
+    ...(block.boxShadow !== undefined ? ({ boxShadow: block.boxShadow } as ViewStyle) : {}),
+  };
+}
+
+/**
+ * Resolves symmetric or asymmetric card corner radii from `skin.cardCornerRadii` or `skin.cardRadius`.
+ */
+export function getCardCornerRadiiStyle(skin: UiSkinTokens, maxRadius?: number): ViewStyle {
+  const clamp = (r: number) => (maxRadius !== undefined ? Math.min(maxRadius, r) : r);
+  if (skin.cardCornerRadii) {
+    return {
+      borderTopLeftRadius: clamp(skin.cardCornerRadii[0]),
+      borderTopRightRadius: clamp(skin.cardCornerRadii[1]),
+      borderBottomRightRadius: clamp(skin.cardCornerRadii[2]),
+      borderBottomLeftRadius: clamp(skin.cardCornerRadii[3]),
+    };
+  }
+  return { borderRadius: clamp(skin.cardRadius) };
+}
+
+/**
+ * Cross-platform frame shadow helper (uses `boxShadow` on RN 0.76+ / Android + iOS shadow props)
+ * so hard-offset styles like `neo_brutal` and custom `cardShadow*` overrides render identically on Android.
+ */
+export function getFrameShadowStyle(skin: UiSkinTokens, scale = 1): ViewStyle {
+  const so = skin.surfaceOverrides;
+  const frameStyle = so?.cardFrameStyle;
+  const hasExplicitShadow =
+    so?.cardShadowColor !== undefined ||
+    so?.cardShadowOffsetX !== undefined ||
+    so?.cardShadowOffsetY !== undefined ||
+    so?.cardShadowOpacity !== undefined ||
+    so?.cardShadowRadius !== undefined ||
+    so?.cardElevation !== undefined;
+
+  let defaultOx = 0;
+  let defaultOy = 4;
+  let defaultOpacity = 0.45;
+  let defaultRadius = 10;
+  let defaultElevation = 6;
+  let hasPresetShadow = false;
+
+  if (frameStyle === 'neo_brutal') {
+    defaultOx = Math.max(2, Math.round(4 * scale));
+    defaultOy = Math.max(2, Math.round(4 * scale));
+    defaultOpacity = 1;
+    defaultRadius = 0;
+    defaultElevation = 0;
+    hasPresetShadow = true;
+  } else if (frameStyle === 'mac_classic' || frameStyle === 'win95_bevel') {
+    defaultOx = Math.max(1, Math.round(2 * scale));
+    defaultOy = Math.max(1, Math.round(2 * scale));
+    defaultOpacity = frameStyle === 'mac_classic' ? 0.85 : 0.45;
+    defaultRadius = 0;
+    defaultElevation = 0;
+    hasPresetShadow = true;
+  } else if (frameStyle === 'neumorphic') {
+    defaultOx = Math.max(2, Math.round(6 * scale));
+    defaultOy = Math.max(2, Math.round(6 * scale));
+    defaultOpacity = 0.48;
+    defaultRadius = Math.max(4, Math.round(14 * scale));
+    defaultElevation = Math.max(2, Math.round(8 * scale));
+    hasPresetShadow = true;
+  }
+
+  if (!hasPresetShadow && !hasExplicitShadow) return {};
+
+  const color = so?.cardShadowColor ?? '#000000';
+  const ox = so?.cardShadowOffsetX !== undefined ? Math.round(so.cardShadowOffsetX * scale) : defaultOx;
+  const oy = so?.cardShadowOffsetY !== undefined ? Math.round(so.cardShadowOffsetY * scale) : defaultOy;
+  const opacity = so?.cardShadowOpacity ?? defaultOpacity;
+  const radius = so?.cardShadowRadius !== undefined ? Math.round(so.cardShadowRadius * scale) : defaultRadius;
+  const elevation = so?.cardElevation !== undefined ? so.cardElevation : defaultElevation;
+
+  return {
+    shadowColor: color,
+    shadowOffset: { width: ox, height: oy },
+    shadowOpacity: opacity,
+    shadowRadius: radius,
+    elevation,
+    ...(radius === 0 || hasExplicitShadow
+      ? ({ boxShadow: `${ox}px ${oy}px ${radius}px ${color}` } as ViewStyle)
+      : null),
+  };
+}
+
 export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): ViewStyle {
   const backgroundColor = getSurfaceBg(palette, skin);
   const surfaceIsLight = isLightColor(backgroundColor);
@@ -277,14 +377,7 @@ export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): 
         : skin.id === 'ios'
           ? 'rgba(255, 255, 255, 0.22)'
           : 'rgba(255, 255, 255, 0.08)';
-  const radiiStyle: ViewStyle = skin.cardCornerRadii
-    ? {
-        borderTopLeftRadius: skin.cardCornerRadii[0],
-        borderTopRightRadius: skin.cardCornerRadii[1],
-        borderBottomRightRadius: skin.cardCornerRadii[2],
-        borderBottomLeftRadius: skin.cardCornerRadii[3],
-      }
-    : { borderRadius: skin.cardRadius };
+  const radiiStyle: ViewStyle = getCardCornerRadiiStyle(skin);
 
   const frameStyle = skin.surfaceOverrides?.cardFrameStyle;
   let frameOverrides: ViewStyle;
@@ -403,35 +496,28 @@ export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): 
       borderColor: skin.cardBorderWidth > 0 ? borderColor : 'transparent',
       ...(skin.id === 'bento'
         ? {
-            borderWidth: skin.cardBorderWidth || 1.25,
-            borderColor: skin.cardBorderAccentMix > 0 ? borderColor : 'rgba(255, 255, 255, 0.11)',
-            borderTopColor: 'rgba(255, 255, 255, 0.17)',
-            borderBottomWidth: skin.surfaceOverrides?.keycapLipWidth ?? 3.5,
-            borderBottomColor: 'rgba(0, 0, 0, 0.52)',
-          }
+          borderWidth: skin.cardBorderWidth || 1.25,
+          borderColor: skin.cardBorderAccentMix > 0 ? borderColor : 'rgba(255, 255, 255, 0.11)',
+          borderTopColor: 'rgba(255, 255, 255, 0.17)',
+          borderBottomWidth: skin.surfaceOverrides?.keycapLipWidth ?? 3.5,
+          borderBottomColor: 'rgba(0, 0, 0, 0.52)',
+        }
         : {}),
       ...(skin.id === 'ios'
         ? {
-            borderTopColor: `rgba(255, 255, 255, ${skin.surfaceOverrides?.specularRimOpacity ?? 0.46})`,
-            borderBottomColor: 'rgba(0, 0, 0, 0.42)',
-            shadowColor: '#000000',
-            shadowOffset: { width: 0, height: 10 },
-            shadowOpacity: 0.48,
-            shadowRadius: 20,
-            elevation: 8,
-          }
+          borderTopColor: `rgba(255, 255, 255, ${skin.surfaceOverrides?.specularRimOpacity ?? 0.46})`,
+          borderBottomColor: 'rgba(0, 0, 0, 0.42)',
+          shadowColor: '#000000',
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.48,
+          shadowRadius: 20,
+          elevation: 8,
+        }
         : {}),
     };
   }
 
   const so = skin.surfaceOverrides;
-  const hasExplicitShadow =
-    so?.cardShadowColor !== undefined ||
-    so?.cardShadowOffsetX !== undefined ||
-    so?.cardShadowOffsetY !== undefined ||
-    so?.cardShadowOpacity !== undefined ||
-    so?.cardShadowRadius !== undefined ||
-    so?.cardElevation !== undefined;
 
   return {
     ...radiiStyle,
@@ -440,25 +526,15 @@ export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): 
     backgroundColor,
     ...(skin.cardGlowOpacity > 0
       ? {
-          shadowColor: palette.accent,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: skin.cardGlowOpacity,
-          shadowRadius: skin.cardGlowRadius,
-          elevation: 6,
-        }
+        shadowColor: palette.accent,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: skin.cardGlowOpacity,
+        shadowRadius: skin.cardGlowRadius,
+        elevation: 6,
+      }
       : {}),
-    ...(hasExplicitShadow
-      ? {
-          shadowColor: so?.cardShadowColor ?? (frameOverrides as ViewStyle).shadowColor ?? '#000000',
-          shadowOffset: {
-            width: so?.cardShadowOffsetX ?? ((frameOverrides as ViewStyle).shadowOffset?.width ?? 0),
-            height: so?.cardShadowOffsetY ?? ((frameOverrides as ViewStyle).shadowOffset?.height ?? 4),
-          },
-          shadowOpacity: so?.cardShadowOpacity ?? (frameOverrides as ViewStyle).shadowOpacity ?? 0.45,
-          shadowRadius: so?.cardShadowRadius ?? (frameOverrides as ViewStyle).shadowRadius ?? 10,
-          elevation: so?.cardElevation ?? (frameOverrides as ViewStyle).elevation ?? 6,
-        }
-      : {}),
+    ...getFrameShadowStyle(skin, 1),
+    ...applyCustomCssBlock(skin.parsedCustomCss?.card),
   };
 }
 
@@ -474,23 +550,18 @@ export function getButtonSurfaceStyle(
   const isLight = isLightColor(getSurfaceBg(palette, skin));
   const subtleBorder = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.12)';
   const frameStyle = skin.surfaceOverrides?.cardFrameStyle;
+  let baseStyle: ViewStyle;
 
   if (frameStyle === 'neo_brutal') {
-    return {
+    baseStyle = {
       borderRadius: skin.buttonRadius,
       backgroundColor: bg,
       borderWidth: Math.max(1.5, skin.cardBorderWidth ? skin.cardBorderWidth - 0.5 : 2),
       borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
-      shadowColor: skin.surfaceOverrides?.cardShadowColor || '#000000',
-      shadowOffset: { width: 2, height: 2 },
-      shadowOpacity: 1,
-      shadowRadius: 0,
-      elevation: 3,
+      ...getFrameShadowStyle(skin, 0.5),
     };
-  }
-
-  if (frameStyle === 'win95_bevel') {
-    return {
+  } else if (frameStyle === 'win95_bevel') {
+    baseStyle = {
       borderRadius: skin.buttonRadius,
       backgroundColor: bg,
       borderWidth: 1.5,
@@ -499,27 +570,27 @@ export function getButtonSurfaceStyle(
       borderRightColor: 'rgba(0, 0, 0, 0.72)',
       borderBottomColor: 'rgba(0, 0, 0, 0.72)',
     };
-  }
-
-  if (frameStyle === 'mac_classic') {
-    return {
+  } else if (frameStyle === 'mac_classic') {
+    baseStyle = {
       borderRadius: skin.buttonRadius,
       backgroundColor: bg,
       borderWidth: 1.25,
       borderColor: skin.surfaceOverrides?.cardBorderColor || subtleBorder,
-      shadowColor: '#000000',
-      shadowOffset: { width: 1, height: 1 },
-      shadowOpacity: 0.7,
-      shadowRadius: 0,
-      elevation: 2,
+      ...getFrameShadowStyle(skin, 0.5),
+    };
+  } else {
+    baseStyle = {
+      borderRadius: skin.buttonRadius,
+      backgroundColor: bg,
+      borderWidth: skin.id === 'material' ? 0 : 1,
+      borderColor: active ? palette.accent : subtleBorder,
+      ...getFrameShadowStyle(skin, 0.5),
     };
   }
 
   return {
-    borderRadius: skin.buttonRadius,
-    backgroundColor: bg,
-    borderWidth: skin.id === 'material' ? 0 : 1,
-    borderColor: active ? palette.accent : subtleBorder,
+    ...baseStyle,
+    ...applyCustomCssBlock(skin.parsedCustomCss?.button),
   };
 }
 
@@ -574,12 +645,16 @@ export function getInputSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens):
   const subtleBorder = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.12)';
   const frameStyle = skin.surfaceOverrides?.cardFrameStyle;
 
+  const customInputCss = applyCustomCssBlock(skin.parsedCustomCss?.input);
+
   if (frameStyle === 'neo_brutal') {
     return {
       borderRadius: skin.inputRadius,
       backgroundColor: bg,
-      borderWidth: 2,
+      borderWidth: Math.max(2, skin.cardBorderWidth || 2),
       borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
+      ...getFrameShadowStyle(skin, 0.75),
+      ...customInputCss,
     };
   }
 
@@ -592,6 +667,7 @@ export function getInputSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens):
       borderLeftColor: 'rgba(0, 0, 0, 0.72)',
       borderRightColor: 'rgba(255, 255, 255, 0.85)',
       borderBottomColor: 'rgba(255, 255, 255, 0.85)',
+      ...customInputCss,
     };
   }
 
@@ -599,7 +675,9 @@ export function getInputSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens):
     borderRadius: skin.inputRadius,
     backgroundColor: bg,
     borderWidth: skin.id === 'material' ? 0 : 1,
-    borderColor: subtleBorder,
+    borderColor: skin.surfaceOverrides?.cardBorderColor || subtleBorder,
+    ...getFrameShadowStyle(skin, 0.75),
+    ...customInputCss,
   };
 }
 
@@ -613,17 +691,17 @@ export function getBubbleSurfaceStyle(
 
   const cornerRadii: ViewStyle = isUser
     ? {
-        borderTopLeftRadius: baseRadius,
-        borderTopRightRadius: baseRadius,
-        borderBottomLeftRadius: baseRadius,
-        borderBottomRightRadius: tailRadius,
-      }
+      borderTopLeftRadius: baseRadius,
+      borderTopRightRadius: baseRadius,
+      borderBottomLeftRadius: baseRadius,
+      borderBottomRightRadius: tailRadius,
+    }
     : {
-        borderTopLeftRadius: baseRadius,
-        borderTopRightRadius: baseRadius,
-        borderBottomRightRadius: baseRadius,
-        borderBottomLeftRadius: tailRadius,
-      };
+      borderTopLeftRadius: baseRadius,
+      borderTopRightRadius: baseRadius,
+      borderBottomRightRadius: baseRadius,
+      borderBottomLeftRadius: tailRadius,
+    };
 
   const borderColor =
     skin.id === 'ios'
@@ -639,43 +717,43 @@ export function getBubbleSurfaceStyle(
   const backgroundOverride: ViewStyle =
     skin.id === 'janitor'
       ? {
-          backgroundColor: isUser ? 'rgba(38, 34, 52, 0.56)' : 'rgba(22, 22, 26, 0.58)',
-          borderTopColor: 'rgba(255, 255, 255, 0.22)',
-          ...(Platform.OS === 'web'
-            ? ({ backdropFilter: 'blur(16px) saturate(150%)' } as any)
-            : null),
-        }
+        backgroundColor: isUser ? 'rgba(38, 34, 52, 0.56)' : 'rgba(22, 22, 26, 0.58)',
+        borderTopColor: 'rgba(255, 255, 255, 0.22)',
+        ...(Platform.OS === 'web'
+          ? ({ backdropFilter: 'blur(16px) saturate(150%)' } as any)
+          : null),
+      }
       : skin.id === 'material'
         ? {
-            backgroundColor: isUser
-              ? getM3TonalContainer(palette, 'primaryContainer')
-              : getM3TonalContainer(palette, 'high'),
-          }
+          backgroundColor: isUser
+            ? getM3TonalContainer(palette, 'primaryContainer')
+            : getM3TonalContainer(palette, 'high'),
+        }
         : skin.id === 'ios'
           ? {
-              backgroundColor: isUser ? `rgba(${palette.accentRgb}, 0.26)` : 'rgba(20, 22, 32, 0.52)',
-              borderTopColor: 'rgba(255, 255, 255, 0.48)',
-              borderBottomColor: isUser ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.36)',
-              shadowColor: '#000000',
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: isUser ? 0.32 : 0.34,
-              shadowRadius: 12,
-              elevation: 4,
-            }
+            backgroundColor: isUser ? `rgba(${palette.accentRgb}, 0.26)` : 'rgba(20, 22, 32, 0.52)',
+            borderTopColor: 'rgba(255, 255, 255, 0.48)',
+            borderBottomColor: isUser ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 0, 0, 0.36)',
+            shadowColor: '#000000',
+            shadowOffset: { width: 0, height: 6 },
+            shadowOpacity: isUser ? 0.32 : 0.34,
+            shadowRadius: 12,
+            elevation: 4,
+          }
           : skin.id === 'bento'
             ? {
-                backgroundColor: isUser
-                  ? mixM3TonalColor(16, 18, 26, palette.accentRgb, 0.26)
-                  : palette.bgSurface,
-                borderWidth: 1.25,
-                borderColor: isUser
-                  ? `rgba(${palette.accentRgb}, 0.55)`
-                  : 'rgba(255, 255, 255, 0.11)',
-                borderBottomWidth: 3,
-                borderBottomColor: isUser
-                  ? `rgba(${palette.accentRgb}, 0.72)`
-                  : 'rgba(0, 0, 0, 0.55)',
-              }
+              backgroundColor: isUser
+                ? mixM3TonalColor(16, 18, 26, palette.accentRgb, 0.26)
+                : palette.bgSurface,
+              borderWidth: 1.25,
+              borderColor: isUser
+                ? `rgba(${palette.accentRgb}, 0.55)`
+                : 'rgba(255, 255, 255, 0.11)',
+              borderBottomWidth: 3,
+              borderBottomColor: isUser
+                ? `rgba(${palette.accentRgb}, 0.72)`
+                : 'rgba(0, 0, 0, 0.55)',
+            }
             : {};
 
   const paletteBubbleBg = isUser ? palette.userBubbleBg : palette.aiBubbleBg;
@@ -688,43 +766,32 @@ export function getBubbleSurfaceStyle(
   const frameBubbleStyle: ViewStyle =
     frameStyle === 'neo_brutal'
       ? {
-          borderWidth: 2,
-          borderColor: so?.cardBorderColor || '#000000',
-          shadowColor: so?.cardShadowColor || '#000000',
-          shadowOffset: { width: so?.cardShadowOffsetX ?? 3, height: so?.cardShadowOffsetY ?? 3 },
-          shadowOpacity: so?.cardShadowOpacity ?? 1,
-          shadowRadius: so?.cardShadowRadius ?? 0,
-          elevation: so?.cardElevation ?? 4,
-        }
+        borderWidth: Math.max(2, skin.bubbleBorderWidth || 2),
+        borderColor: so?.cardBorderColor || '#000000',
+        ...getFrameShadowStyle(skin, 0.75),
+      }
       : frameStyle === 'win95_bevel'
         ? {
-            borderWidth: 2,
-            borderTopColor: 'rgba(255, 255, 255, 0.85)',
-            borderLeftColor: 'rgba(255, 255, 255, 0.85)',
-            borderRightColor: 'rgba(0, 0, 0, 0.72)',
-            borderBottomColor: 'rgba(0, 0, 0, 0.72)',
-          }
+          borderWidth: 2,
+          borderTopColor: 'rgba(255, 255, 255, 0.85)',
+          borderLeftColor: 'rgba(255, 255, 255, 0.85)',
+          borderRightColor: 'rgba(0, 0, 0, 0.72)',
+          borderBottomColor: 'rgba(0, 0, 0, 0.72)',
+        }
         : frameStyle === 'mac_classic'
           ? {
-              borderWidth: 1.5,
-              borderColor: so?.cardBorderColor || 'rgba(255, 255, 255, 0.25)',
-              shadowColor: so?.cardShadowColor || '#000000',
-              shadowOffset: { width: 2, height: 2 },
-              shadowOpacity: 0.8,
-              shadowRadius: 0,
-            }
+            borderWidth: 1.5,
+            borderColor: so?.cardBorderColor || 'rgba(255, 255, 255, 0.25)',
+            ...getFrameShadowStyle(skin, 0.5),
+          }
           : frameStyle === 'neumorphic'
             ? {
-                borderWidth: 1,
-                borderTopColor: 'rgba(255, 255, 255, 0.14)',
-                borderLeftColor: 'rgba(255, 255, 255, 0.10)',
-                shadowColor: so?.cardShadowColor || '#000000',
-                shadowOffset: { width: 4, height: 4 },
-                shadowOpacity: 0.42,
-                shadowRadius: 10,
-                elevation: 5,
-              }
-            : {};
+              borderWidth: 1,
+              borderTopColor: 'rgba(255, 255, 255, 0.14)',
+              borderLeftColor: 'rgba(255, 255, 255, 0.10)',
+              ...getFrameShadowStyle(skin, 0.75),
+            }
+            : getFrameShadowStyle(skin, 0.75);
 
   return {
     ...cornerRadii,
@@ -733,5 +800,6 @@ export function getBubbleSurfaceStyle(
     ...backgroundOverride,
     ...frameBubbleStyle,
     ...(customBubbleBg ? { backgroundColor: customBubbleBg } : null),
+    ...applyCustomCssBlock(skin.parsedCustomCss?.bubble),
   };
 }

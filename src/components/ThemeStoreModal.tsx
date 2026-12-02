@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Animated,
   Image,
+  LayoutAnimation,
   Platform,
   StyleSheet,
   Text,
@@ -23,7 +24,6 @@ import {
   Check,
   Download,
   FolderOpen,
-  Layers,
   Palette,
   RefreshCw,
   Sparkles,
@@ -32,8 +32,10 @@ import {
   X,
 } from 'lucide-react-native';
 import { BottomSheetModal, BottomSheetScrollView, BottomSheetGestureLock } from './BottomSheetModal';
-import { AnimatedTabTransition } from './SmoothTransition';
+import { AnimatedChevron, AnimatedCollapsible } from './SmoothTransition';
 import { useTheme } from '../theme/ThemeContext';
+import { getThemeContrastColors } from '../theme/colors';
+import { getCardCornerRadiiStyle, getFrameShadowStyle } from '../theme/skins';
 import { runTabFadeAnimation } from '../theme/animations';
 import { compareSemver } from '../services/githubUpdateService';
 import { NekoThemePack, ThemePackManifestItem, hexToRgbCsv } from '../theme/themePackSchema';
@@ -58,8 +60,6 @@ interface ThemeStoreModalProps {
   onApplyColorScheme?: (pack: NekoThemePack, paletteId: string) => Promise<void> | void;
   onPackUninstalled?: (packId: string) => Promise<void> | void;
 }
-
-type StoreTab = 'full_pack' | 'color_scheme';
 
 interface StoreColorSchemeEntry {
   key: string;
@@ -245,37 +245,37 @@ const ThemeLivePreview: React.FC<{
               ? { borderLeftWidth: 3.5, borderLeftColor: accent }
               : cardFrame === 'neo_brutal'
                 ? {
-                    borderWidth: 2,
-                    borderRightWidth: 3.5,
-                    borderBottomWidth: 3.5,
-                    shadowColor: packDetail?.surfaces?.cardShadowColor || '#000000',
-                    shadowOffset: { width: 3, height: 3 },
-                    shadowOpacity: 1,
-                    shadowRadius: 0,
-                  }
+                  borderWidth: 2,
+                  borderRightWidth: 3.5,
+                  borderBottomWidth: 3.5,
+                  shadowColor: packDetail?.surfaces?.cardShadowColor || '#000000',
+                  shadowOffset: { width: 3, height: 3 },
+                  shadowOpacity: 1,
+                  shadowRadius: 0,
+                }
                 : cardFrame === 'win95_bevel'
                   ? {
-                      borderWidth: 2,
-                      borderTopColor: 'rgba(255,255,255,0.85)',
-                      borderLeftColor: 'rgba(255,255,255,0.85)',
-                      borderRightColor: 'rgba(0,0,0,0.72)',
-                      borderBottomColor: 'rgba(0,0,0,0.72)',
-                    }
+                    borderWidth: 2,
+                    borderTopColor: 'rgba(255,255,255,0.85)',
+                    borderLeftColor: 'rgba(255,255,255,0.85)',
+                    borderRightColor: 'rgba(0,0,0,0.72)',
+                    borderBottomColor: 'rgba(0,0,0,0.72)',
+                  }
                   : cardFrame === 'mac_classic'
                     ? {
-                        borderWidth: 1.5,
-                        shadowColor: '#000000',
-                        shadowOffset: { width: 2, height: 2 },
-                        shadowOpacity: 0.85,
-                        shadowRadius: 0,
-                      }
+                      borderWidth: 1.5,
+                      shadowColor: '#000000',
+                      shadowOffset: { width: 2, height: 2 },
+                      shadowOpacity: 0.85,
+                      shadowRadius: 0,
+                    }
                     : cardFrame === 'neumorphic'
                       ? {
-                          shadowColor: packDetail?.surfaces?.cardShadowColor || '#000000',
-                          shadowOffset: { width: 4, height: 4 },
-                          shadowOpacity: 0.45,
-                          shadowRadius: 10,
-                        }
+                        shadowColor: packDetail?.surfaces?.cardShadowColor || '#000000',
+                        shadowOffset: { width: 4, height: 4 },
+                        shadowOpacity: 0.45,
+                        shadowRadius: 10,
+                      }
                       : null),
         },
       ]}
@@ -435,7 +435,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
   const [installedPacks, setInstalledPacks] = useState<NekoThemePack[]>(() =>
     getInstalledThemePacksSync()
   );
-  const [storeTab, setStoreTab] = useState<StoreTab>('full_pack');
+  const [expandedStorePackId, setExpandedStorePackId] = useState<string | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<FilterTag>('All');
   const [selectedItem, setSelectedItem] = useState<ThemePackManifestItem | null>(null);
   const [remoteDetailPack, setRemoteDetailPack] = useState<NekoThemePack | null>(null);
@@ -448,7 +448,6 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
 
   useEffect(() => {
     if (!visible) return;
-    setStoreTab('full_pack');
     setSelectedItem(null);
     setRemoteDetailPack(null);
     setShowImportBox(false);
@@ -517,25 +516,18 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
     [filteredCatalog, installedSet]
   );
 
-  const colorSchemeEntries = useMemo(
-    () => buildColorSchemesForItems(filteredCatalog, installedSet),
-    [filteredCatalog, installedSet]
-  );
-
-  const totalColorSchemeCount = useMemo(
-    () => buildColorSchemesForItems(combinedCatalog, installedSet).length,
-    [combinedCatalog, installedSet]
-  );
-
-  const installedColorSchemes = useMemo(
-    () => colorSchemeEntries.filter(entry => entry.installed),
-    [colorSchemeEntries]
-  );
-
-  const exploreColorSchemes = useMemo(
-    () => colorSchemeEntries.filter(entry => !entry.installed),
-    [colorSchemeEntries]
-  );
+  const palettesByPackId = useMemo(() => {
+    const map = new Map<string, StoreColorSchemeEntry[]>();
+    for (const entry of buildColorSchemesForItems(combinedCatalog, installedSet)) {
+      const existing = map.get(entry.packItem.id);
+      if (existing) {
+        existing.push(entry);
+      } else {
+        map.set(entry.packItem.id, [entry]);
+      }
+    }
+    return map;
+  }, [combinedCatalog, installedSet]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -727,38 +719,45 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
     const isActive = activePackId === item.id;
     const isBusy = busyPackId === item.id;
     const previewPack = getPreviewPackSync(item.id);
+    const packColors = palettesByPackId.get(item.id) || [];
+    const isColorsExpanded = expandedStorePackId === item.id;
 
     return (
-      <TouchableOpacity
+      <View
         key={item.id}
-        activeOpacity={0.85}
-        onPress={() => setSelectedItem(item)}
         style={[
           styles.themeCard,
           {
             backgroundColor: palette.bgSurface,
-            borderRadius: skin.cardRadius,
-            borderColor: isActive ? palette.accent : contrast.borderSubtle,
+            borderColor: isActive
+              ? palette.accent
+              : skin.surfaceOverrides?.cardBorderColor || contrast.borderSubtle,
           },
+          getCardCornerRadiiStyle(skin),
+          getFrameShadowStyle(skin, 0.75),
         ]}
       >
-        <ThemeLivePreview item={item} packDetail={previewPack} />
+        <TouchableOpacity activeOpacity={0.85} onPress={() => setSelectedItem(item)}>
+          <ThemeLivePreview item={item} packDetail={previewPack} />
+        </TouchableOpacity>
 
         <View style={styles.cardBody}>
-          <View style={styles.cardTitleRow}>
-            <Text style={[styles.cardTitle, { color: contrast.textPrimary }]} numberOfLines={1}>
-              {item.name}
-            </Text>
-            <View style={[styles.skinPill, { backgroundColor: palette.bgSurfaceSubtle }]}>
-              <Text style={[styles.skinPillText, { color: contrast.textSecondary }]}>
-                {BASE_SKIN_LABELS[item.baseSkin] || item.baseSkin}
+          <TouchableOpacity activeOpacity={0.85} onPress={() => setSelectedItem(item)}>
+            <View style={styles.cardTitleRow}>
+              <Text style={[styles.cardTitle, { color: contrast.textPrimary }]} numberOfLines={1}>
+                {item.name}
               </Text>
+              <View style={[styles.skinPill, { backgroundColor: palette.bgSurfaceSubtle }]}>
+                <Text style={[styles.skinPillText, { color: contrast.textSecondary }]}>
+                  {BASE_SKIN_LABELS[item.baseSkin] || item.baseSkin}
+                </Text>
+              </View>
             </View>
-          </View>
 
-          <Text style={[styles.cardDesc, { color: contrast.textSecondary }]} numberOfLines={2}>
-            {item.description}
-          </Text>
+            <Text style={[styles.cardDesc, { color: contrast.textSecondary }]} numberOfLines={2}>
+              {item.description}
+            </Text>
+          </TouchableOpacity>
 
           <View style={[styles.cardDivider, { backgroundColor: contrast.borderSubtle }]} />
 
@@ -788,7 +787,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
               style={[
                 styles.actionBtn,
                 {
-                  borderRadius: Math.min(18, skin.buttonRadius),
+                  borderRadius: skin.buttonRadius,
                   backgroundColor: isActive
                     ? `rgba(${palette.accentRgb}, 0.18)`
                     : isInstalled
@@ -802,7 +801,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
               {isBusy ? (
                 <ActivityIndicator
                   size="small"
-                  color={isInstalled ? palette.accent : '#0A0D12'}
+                  color={isInstalled ? palette.accent : contrast.onAccent}
                 />
               ) : isActive ? (
                 <>
@@ -812,136 +811,133 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                   </Text>
                 </>
               ) : isInstalled ? (
-                <Text style={[styles.actionBtnText, { color: contrast.onAccent }]}>Apply</Text>
+                <Text style={[styles.actionBtnText, { color: contrast.textPrimary }]}>Apply</Text>
               ) : (
                 <>
-                  <Download size={13} color="#0A0D12" />
-                  <Text style={[styles.actionBtnText, { color: '#0A0D12' }]}>Install</Text>
+                  <Download size={13} color={contrast.onAccent} />
+                  <Text style={[styles.actionBtnText, { color: contrast.onAccent }]}>Install</Text>
                 </>
               )}
             </TouchableOpacity>
           </View>
+
+          {packColors.length > 0 && (() => {
+            const visibleColors = packColors.slice(0, 6);
+            const activeEntry = visibleColors.find(e => isActive && activeThemeId === e.paletteId);
+            return (
+            <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: contrast.borderSubtle }}>
+              <TouchableOpacity
+                onPress={() => {
+                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                  setExpandedStorePackId(isColorsExpanded ? null : item.id);
+                }}
+                activeOpacity={0.8}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Palette size={13} color={contrast.accentText} />
+                  <Text style={{ color: contrast.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                    {activeEntry
+                      ? `Supported Colors (${visibleColors.length}) · ${activeEntry.name}`
+                      : `Supported Colors (${visibleColors.length})`}
+                  </Text>
+                </View>
+                <AnimatedChevron expanded={isColorsExpanded} size={15} color={contrast.textSecondary} />
+              </TouchableOpacity>
+
+                <AnimatedCollapsible expanded={isColorsExpanded}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 10 }}>
+                    {visibleColors.map(entry => {
+                      const isColorActive = isActive && activeThemeId === entry.paletteId;
+                      const isColorBusy =
+                        busyPackId === `color:${entry.paletteId}` || busyPackId === entry.packItem.id;
+                      const tileContrast = getThemeContrastColors(
+                        {
+                          bgDark: entry.bgDark,
+                          bgSurface: entry.bgSurface,
+                          accent: entry.accent,
+                          accentMuted: entry.accent,
+                        },
+                        entry.bgSurface
+                      );
+
+                    return (
+                      <TouchableOpacity
+                        key={entry.key}
+                        disabled={isColorBusy}
+                        onPress={() => {
+                          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                          setExpandedStorePackId(item.id);
+                          void handleInstallOrApplyColorScheme(item, entry.paletteId);
+                        }}
+                        activeOpacity={0.82}
+                        accessibilityLabel={entry.name}
+                        style={{
+                          width: 42,
+                          height: 42,
+                          borderRadius: 21,
+                          padding: 2.5,
+                          borderWidth: isColorActive ? 2 : 1.5,
+                          borderColor: isColorActive ? entry.accent : tileContrast.borderSubtle,
+                          position: 'relative',
+                        }}
+                      >
+                          <View
+                            style={{
+                              width: '100%',
+                              height: '100%',
+                              borderRadius: 18,
+                              overflow: 'hidden',
+                            }}
+                          >
+                            <View style={{ height: '52%', width: '100%', backgroundColor: entry.bgSurface }} />
+                            <View style={{ flex: 1, flexDirection: 'row' }}>
+                              <View style={{ flex: 1, backgroundColor: entry.bgDark }} />
+                              <View style={{ flex: 1, backgroundColor: entry.accent }} />
+                            </View>
+                          </View>
+                          {isColorBusy ? (
+                            <View
+                              style={{
+                                position: 'absolute',
+                                inset: 0,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                backgroundColor: 'rgba(0,0,0,0.35)',
+                                borderRadius: 21,
+                              }}
+                            >
+                              <ActivityIndicator size="small" color={entry.accent} />
+                            </View>
+                          ) : isColorActive ? (
+                            <View
+                              style={{
+                                position: 'absolute',
+                                bottom: -2,
+                                right: -2,
+                                width: 16,
+                                height: 16,
+                                borderRadius: 8,
+                                backgroundColor: entry.accent,
+                                borderWidth: 1.5,
+                                borderColor: palette.bgSurface,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <Check size={9} color={tileContrast.onAccent} strokeWidth={3} />
+                            </View>
+                          ) : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </AnimatedCollapsible>
+              </View>
+            );
+          })()}
         </View>
-      </TouchableOpacity>
-    );
-  };
-
-  const renderColorSchemeCard = (entry: StoreColorSchemeEntry) => {
-    const isPackInstalled = installedSet.has(entry.packItem.id);
-    const isActiveColor = activeThemeId === entry.paletteId;
-    const isBusy = busyPackId === `color:${entry.paletteId}` || busyPackId === entry.packItem.id;
-
-    return (
-      <TouchableOpacity
-        key={entry.key}
-        activeOpacity={0.85}
-        onPress={() => setSelectedItem(entry.packItem)}
-        style={[
-          styles.colorSchemeCard,
-          {
-            backgroundColor: palette.bgSurface,
-            borderRadius: skin.cardRadius,
-            borderColor: isActiveColor ? palette.accent : 'rgba(255, 255, 255, 0.1)',
-          },
-        ]}
-      >
-        <View
-          style={[
-            styles.colorSchemePreviewStrip,
-            { backgroundColor: entry.bgDark, borderColor: `rgba(${entry.accentRgb}, 0.25)` },
-          ]}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-            <View
-              style={[
-                styles.colorPreviewBubble,
-                { backgroundColor: entry.aiBubbleBg || entry.bgSurfaceSubtle },
-              ]}
-            >
-              <View style={[styles.colorPreviewLine, { width: 34, backgroundColor: '#E2E8F0', opacity: 0.7 }]} />
-            </View>
-            <View
-              style={[
-                styles.colorPreviewBubble,
-                {
-                  backgroundColor: entry.userBubbleBg || `rgba(${entry.accentRgb}, 0.24)`,
-                  borderWidth: 1,
-                  borderColor: entry.accent,
-                },
-              ]}
-            >
-              <View style={[styles.colorPreviewLine, { width: 28, backgroundColor: entry.accent }]} />
-            </View>
-          </View>
-          <View
-            style={[
-              styles.colorHexPill,
-              { backgroundColor: `rgba(${entry.accentRgb}, 0.18)`, borderColor: `rgba(${entry.accentRgb}, 0.45)` },
-            ]}
-          >
-            <Text style={[styles.colorHexPillText, { color: entry.accent }]}>
-              {entry.accent.toUpperCase()}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.colorCardBody}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.cardTitle, { color: contrast.textPrimary }]} numberOfLines={1}>
-              {entry.name}
-            </Text>
-            <Text style={[styles.colorPackMeta, { color: contrast.textMuted }]} numberOfLines={1}>
-              from {entry.packItem.name} • #{entry.packItem.tags[0] || 'Theme'}
-            </Text>
-            <View style={[styles.swatchesRow, { marginTop: 8 }]}>
-              {[entry.bgDark, entry.bgSurface, entry.bgSurfaceSubtle, entry.accent].map((hex, i) => (
-                <View
-                  key={`${entry.key}-sw-${i}`}
-                  style={[styles.swatchDot, { backgroundColor: hex }]}
-                />
-              ))}
-            </View>
-          </View>
-
-          <TouchableOpacity
-            disabled={isBusy || isActiveColor}
-            onPress={() => void handleInstallOrApplyColorScheme(entry.packItem, entry.paletteId)}
-            activeOpacity={0.82}
-            style={[
-              styles.actionBtn,
-              {
-                borderRadius: Math.min(18, skin.buttonRadius),
-                backgroundColor: isActiveColor
-                  ? `rgba(${palette.accentRgb}, 0.18)`
-                  : isPackInstalled
-                    ? palette.bgSurfaceSubtle
-                    : palette.accent,
-                borderColor: isActiveColor ? palette.accent : 'transparent',
-                borderWidth: isActiveColor ? 1 : 0,
-              },
-            ]}
-          >
-            {isBusy ? (
-              <ActivityIndicator
-                size="small"
-                color={isPackInstalled ? palette.accent : '#0A0D12'}
-              />
-            ) : isActiveColor ? (
-              <>
-                <Check size={13} color={palette.accent} />
-                <Text style={[styles.actionBtnText, { color: palette.accent }]}>Active</Text>
-              </>
-            ) : isPackInstalled ? (
-              <Text style={[styles.actionBtnText, { color: contrast.textPrimary }]}>Apply</Text>
-            ) : (
-              <>
-                <Download size={13} color="#0A0D12" />
-                <Text style={[styles.actionBtnText, { color: '#0A0D12' }]}>Install</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
-      </TouchableOpacity>
+      </View>
     );
   };
 
@@ -975,9 +971,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
           <Text style={[styles.headerSubtitle, { color: contrast.textMuted }]} numberOfLines={1}>
             {selectedItem
               ? `by @${selectedItem.author} • v${selectedItem.version}`
-              : storeTab === 'full_pack'
-                ? `${catalog.length} full theme packs • GitHub synced`
-                : `${totalColorSchemeCount} color schemes • keeps current skin`}
+              : `${catalog.length} theme packs • tap to preview supported colors`}
           </Text>
         </View>
 
@@ -1035,62 +1029,6 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
       <Animated.View style={{ flex: 1, opacity: viewFadeAnim }}>
         {!selectedItem ? (
           <>
-            {/* 2-Tab Switcher: Full Pack vs Color Scheme */}
-            <View
-              style={[
-                styles.storeTabBar,
-                { backgroundColor: palette.bgSurface, borderRadius: skin.pillRadius },
-              ]}
-            >
-              <TouchableOpacity
-                onPress={() => setStoreTab('full_pack')}
-                activeOpacity={0.82}
-                style={[
-                  styles.storeTabBtn,
-                  { borderRadius: Math.max(8, skin.pillRadius - 4) },
-                  storeTab === 'full_pack' && {
-                    backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
-                    borderColor: `rgba(${palette.accentRgb}, 0.45)`,
-                    borderWidth: 1,
-                  },
-                ]}
-              >
-                <Layers size={14} color={storeTab === 'full_pack' ? palette.accent : '#94A3B8'} />
-                <Text
-                  style={[
-                    styles.storeTabText,
-                    { color: storeTab === 'full_pack' ? palette.accent : '#CBD5E1' },
-                  ]}
-                >
-                  Full Pack ({combinedCatalog.length})
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => setStoreTab('color_scheme')}
-                activeOpacity={0.82}
-                style={[
-                  styles.storeTabBtn,
-                  { borderRadius: Math.max(8, skin.pillRadius - 4) },
-                  storeTab === 'color_scheme' && {
-                    backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
-                    borderColor: `rgba(${palette.accentRgb}, 0.45)`,
-                    borderWidth: 1,
-                  },
-                ]}
-              >
-                <Palette size={14} color={storeTab === 'color_scheme' ? palette.accent : '#94A3B8'} />
-                <Text
-                  style={[
-                    styles.storeTabText,
-                    { color: storeTab === 'color_scheme' ? palette.accent : '#CBD5E1' },
-                  ]}
-                >
-                  Color Scheme ({totalColorSchemeCount})
-                </Text>
-              </TouchableOpacity>
-            </View>
-
             {/* Filter Chips */}
             <View style={styles.filterRow}>
               {FILTER_TAGS.map(tag => {
@@ -1111,7 +1049,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                     <Text
                       style={[
                         styles.filterChipText,
-                        { color: isSelected ? '#0B0D12' : '#CBD5E1' },
+                        { color: isSelected ? contrast.onAccent : contrast.textSecondary },
                       ]}
                     >
                       {tag}
@@ -1205,60 +1143,30 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
             >
-              <AnimatedTabTransition transitionKey={storeTab} slideOffset={6}>
-                {storeTab === 'full_pack' ? (
-                  filteredCatalog.length === 0 ? (
-                    <View style={[styles.emptyBox, { backgroundColor: palette.bgSurface }]}>
-                      <Text style={[styles.emptyTitle, { color: contrast.textPrimary }]}>No themes in &ldquo;{selectedFilter}&rdquo;</Text>
-                      <Text style={[styles.emptyDesc, { color: contrast.textSecondary }]}>
-                        Tap All to browse every theme pack or install one to see it here.
-                      </Text>
-                    </View>
-                  ) : selectedFilter === 'All' && installedItems.length > 0 ? (
+              {filteredCatalog.length === 0 ? (
+                <View style={[styles.emptyBox, { backgroundColor: palette.bgSurface }]}>
+                  <Text style={[styles.emptyTitle, { color: contrast.textPrimary }]}>No themes in &ldquo;{selectedFilter}&rdquo;</Text>
+                  <Text style={[styles.emptyDesc, { color: contrast.textSecondary }]}>
+                    Tap All to browse every theme pack or install one to see it here.
+                  </Text>
+                </View>
+              ) : selectedFilter === 'All' && installedItems.length > 0 ? (
+                <>
+                  {renderSectionDivider('INSTALLED PACKS', installedItems.length)}
+                  {installedItems.map(renderThemeCard)}
+                  {exploreItems.length > 0 && (
                     <>
-                      {renderSectionDivider('INSTALLED FULL PACKS', installedItems.length)}
-                      {installedItems.map(renderThemeCard)}
-                      {exploreItems.length > 0 && (
-                        <>
-                          {renderSectionDivider('EXPLORE FULL PACKS', exploreItems.length)}
-                          {exploreItems.map(renderThemeCard)}
-                        </>
-                      )}
+                      {renderSectionDivider('EXPLORE PACKS', exploreItems.length)}
+                      {exploreItems.map(renderThemeCard)}
                     </>
-                  ) : (
-                    <>
-                      {renderSectionDivider(selectedFilter.toUpperCase(), filteredCatalog.length)}
-                      {filteredCatalog.map(renderThemeCard)}
-                    </>
-                  )
-                ) : colorSchemeEntries.length === 0 ? (
-                  <View style={[styles.emptyBox, { backgroundColor: palette.bgSurface }]}>
-                    <Text style={[styles.emptyTitle, { color: contrast.textPrimary }]}>No color schemes in &ldquo;{selectedFilter}&rdquo;</Text>
-                    <Text style={[styles.emptyDesc, { color: contrast.textSecondary }]}>
-                      Tap All to browse every standalone color scheme from the catalog.
-                    </Text>
-                  </View>
-                ) : selectedFilter === 'All' && installedColorSchemes.length > 0 ? (
-                  <>
-                    {renderSectionDivider('INSTALLED COLOR SCHEMES', installedColorSchemes.length)}
-                    {installedColorSchemes.map(renderColorSchemeCard)}
-                    {exploreColorSchemes.length > 0 && (
-                      <>
-                        {renderSectionDivider('EXPLORE COLOR SCHEMES', exploreColorSchemes.length)}
-                        {exploreColorSchemes.map(renderColorSchemeCard)}
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {renderSectionDivider(
-                      `${selectedFilter.toUpperCase()} SCHEMES`,
-                      colorSchemeEntries.length
-                    )}
-                    {colorSchemeEntries.map(renderColorSchemeCard)}
-                  </>
-                )}
-              </AnimatedTabTransition>
+                  )}
+                </>
+              ) : (
+                <>
+                  {renderSectionDivider(selectedFilter.toUpperCase(), filteredCatalog.length)}
+                  {filteredCatalog.map(renderThemeCard)}
+                </>
+              )}
             </BottomSheetScrollView>
           </>
         ) : (
