@@ -133,21 +133,18 @@ jobs:
             - **`universal`:** Larger fallback build if `arm64-v8a` doesn't install (older 32-bit devices or emulators).
 
             ### ✨ What's New in v0.2.6
-          - Fixed Android model dropdown tap selection in Settings (`BottomSheetGestureLock` & `keyboardShouldPersistTaps`).
-          - Fixed Chub AI mobile HTTP 403 errors, character card avatar fallbacks, and creator profile crash hardening.
-          - Added Smart GitHub Bug Catcher in `AppErrorBoundary`, stronger Compatibility Matrix refusal detection, and 1-tap live chat NSFW refusal flagging.
-          - Previous v0.2.5: Compatibility Matrix, Chub AI & Creator Profiles, Lorebook Auto-Link, Multi-Select Swipe & Theme Polish.
-            - **Discover Speed, Pagination & Clean HD Gallery**:
-              - Chub AI grid cards now load lightweight `.webp` avatars (~135× smaller) for fast scrolling, while the **Gallery** tab & Lightbox load full HD `max_res_url` artwork without cluttering title bars.
-              - Fixed Datacat SFW pagination with non-overlapping multi-batch scanning (`nextOffset` cursor) and resolved sticky `isLoadingMore` states.
-            - **4-Currency & Real In/Out Custom Token Pricing**:
-              - Added `USD ($)`, `EUR (€)`, `JPY (¥)`, and `IDR (Rp)` currency support across Settings and Chat Room.
-              - Added Custom Token Pricing with selectable billing units (`Per 1M`, `Per 1K`, `Per 131K`, or custom) and native currency Input/Output rates wired to real Input/Output token counts.
-            - **2-Tab Theme Store (`Full Pack` & `Color Scheme`) & Custom Shapes**:
-              - Switch between installing complete UI packs or applying standalone color palettes onto your active skin, plus `.json` / `.jsonc` file import.
-              - Added `dock.shape` (`standard`, `top_rounded`, `split_pills` with inner active capsules, `notched`), `dock.cornerRadii`, `layout.cardLayout` (`default`, `poster`, `compact`), and **Aurora Prism Glass**.
-            - **SQLite-Only Dev Console, Unified Likes & Hardening**:
-              - Replaced legacy MySQL probes in Dev Console with `SQLite` (`FTS5`) status, synced Discover/Modal/Library likes, improved Pollinations `flux` image fallback + HTTP 403 error reporting, and expanded to 151 automated tests.
+            - **5 New Theme Store Packs & Dock Engine Upgrades**:
+              - Added **Neo-Brutal Pop** (6 Paper Light & Ink Dark colorways in Orange/Purple/Blue), **Sage Glass Pulse** (expanding white pill dock), **Monolith Lime**, **Trantor Mint** (notched raised dock), and **Obsidian Sheet** (compact floating black capsule).
+              - Added reusable template tokens: `dock.bgAlpha` (`0..1`), `dock.blurIntensity` (`0..100`), `dock.activeIndicatorColor`, `dock.inactiveItemBg`, `dock.activePillLayout` (`expanding_row`), safe `customCss` (`.nc-dock`, `.nc-card`, `.nc-bubble`, `.nc-button`, `.nc-input`), and cross-platform Android `boxShadow` for hard `neo_brutal` shadows.
+            - **Unified Theme Accordion & Store Sync**:
+              - Refactored Theming & Theme Store into an interactive accordion with compact tri-color swatch circles, live non-closing color switching, bundled starter previews, cache-busted catalog refresh, and updated GitHub Pages Skin Studio preview.
+            - **Light-Theme Contrast & UI Fixes**:
+              - Added light-mode Material 3 tonal surfaces (`getM3TonalContainer`), dark-surface auto-contrast for `neo_brutal`, fixed dark-dock-on-light-theme icon contrast, Settings row icon/badge/divider contrast, Creator Profile modal surfaces, Thinking window scrolling, and light `placeholderTextColor` + safe-area/StatusBar handling.
+            - **Smooth Transitions & Inline Custom Prompt Editing**:
+              - Added theme-driven spring/timing animations across dock tab switches (`expanding_row`, `notched`, `top_line`, `underline`, `dot`), the chat message tap action bar (and fixed light-theme `Edit`/`Regenerate` icon colors), Discover Match dock visibility, and theme accordions.
+              - Added an inline **Edit** button on saved Custom Prompt presets in Chat Room settings to update name/prompt in place and sync active chats automatically.
+            - **Mobile Stability, Providers & Testing**:
+              - Fixed Android model dropdown tap selection (`BottomSheetGestureLock`), Chub AI / `gateway.chub.ai` HTTP 403 mobile headers, avatar fallbacks, Smart GitHub Bug Catcher in `AppErrorBoundary`, stronger Compatibility Matrix & live chat refusal detection, and expanded automated coverage to **158 passing tests**.
           generate_release_notes: true
           files: ${{ steps.apk.outputs.files }}
           draft: ${{ steps.apk.outputs.is_draft == 'true' }}
