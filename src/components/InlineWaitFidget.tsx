@@ -13,7 +13,8 @@ import { Brain, ChevronDown, PawPrint, RotateCcw, X } from 'lucide-react-native'
 import { GLASS } from '../theme/glassTheme';
 import { NekoPetSprite, NekoMood } from './NekoPetSprite';
 import { useTheme } from '../theme/ThemeContext';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
+import { UiSkinTokens, getCardSurfaceStyle } from '../theme/skins';
 
 const DINO_SPRITE_4X4 = require('../../assets/neko-desk-4x4.png');
 const NEKO_JUMP_IMG = require('../../assets/neko-jump.png');
@@ -65,8 +66,8 @@ export const InlineWaitFidget: React.FC<InlineWaitFidgetProps> = ({
   onReset,
   onClose,
 }) => {
-  const { palette } = useTheme();
-  const styles = useMemo(() => createStyles(palette), [palette]);
+  const { palette, skin } = useTheme();
+  const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
   const [showThought, setShowThought] = useState(false);
   const [gameMode, setGameMode] = useState<'dino' | 'catch'>('dino');
   const [hitLabel, setHitLabel] = useState<string | null>(null);
@@ -594,14 +595,13 @@ export const InlineWaitFidget: React.FC<InlineWaitFidgetProps> = ({
   );
 };
 
-const createStyles = (palette: ThemePalette) => StyleSheet.create({
+const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
+  const c = getThemeContrastColors(palette);
+  return StyleSheet.create({
   card: {
     marginHorizontal: 10,
     marginBottom: 6,
-    backgroundColor: GLASS.bgElevated,
-    borderWidth: 1,
-    borderColor: GLASS.borderBright,
-    borderRadius: 16,
+    ...getCardSurfaceStyle(palette, skin),
     paddingHorizontal: 10,
     paddingVertical: 8,
     gap: 6,
@@ -628,9 +628,9 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: c.surfaceSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: c.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -643,7 +643,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   writingText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#f8fafc',
+    color: c.textPrimary,
     letterSpacing: 0.2,
   },
   thoughtToggleBtn: {
@@ -771,16 +771,16 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   fidgetTitle: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#cbd5e1',
+    color: c.textSecondary,
     flex: 1,
   },
   hitBadge: {
     fontSize: 10.5,
     fontWeight: '800',
-    color: '#e2e8f0',
+    color: c.textPrimary,
   },
   hitBadgePerfect: {
-    color: palette.accent,
+    color: c.accentText,
   },
   scorePill: {
     paddingHorizontal: 7,
@@ -830,4 +830,5 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     shadowOpacity: 0.9,
     shadowRadius: 5,
   },
-});
+  });
+};

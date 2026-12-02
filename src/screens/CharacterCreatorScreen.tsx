@@ -28,8 +28,9 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import type { Character, ContentRating, Lorebook } from '../types';
 import { useTheme } from '../theme/ThemeContext';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
+import { UiSkinTokens, getCardSurfaceStyle, getScreenBg, getSurfaceBg } from '../theme/skins';
 import { confirmAction, showNoticeAlert } from '../utils/platformAlert';
-import { getCardSurfaceStyle, getScreenBg, getSurfaceBg } from '../theme/skins';
 import { estimateTokens } from '../services/tokenOptimizerService';
 import { compressImageFile } from '../utils/imageUtils';
 
@@ -61,7 +62,8 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
   onCancel,
   onSave,
 }) => {
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
+  const styles = React.useMemo(() => createStyles(palette, skin), [palette, skin]);
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const focusedFieldRef = useRef<'personality' | 'scenario' | 'background' | 'greeting' | 'exampleDialogs' | 'systemPrompt'>('personality');
@@ -300,10 +302,10 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
 
   const cardSurface = getCardSurfaceStyle(palette, skin);
   const inputSurface = {
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: contrast.surfaceSubtle,
     borderRadius: skin.inputRadius,
     borderWidth: skin.id === 'material' ? 0 : 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: contrast.borderSubtle,
   };
 
   return (
@@ -318,19 +320,23 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
             style={[
               styles.header,
               {
-                borderBottomColor: 'rgba(255,255,255,0.08)',
+                borderBottomColor: contrast.borderSubtle,
                 backgroundColor: getSurfaceBg(palette, skin),
               },
             ]}
           >
-            <TouchableOpacity onPress={handleRequestClose} style={styles.headerBackBtn} activeOpacity={0.75}>
-              <ArrowLeft size={20} color="#FFFFFF" />
+            <TouchableOpacity
+              onPress={handleRequestClose}
+              style={[styles.headerBackBtn, { backgroundColor: contrast.surfaceSubtle }]}
+              activeOpacity={0.75}
+            >
+              <ArrowLeft size={20} color={contrast.textPrimary} />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle}>
+              <Text style={[styles.headerTitle, { color: contrast.textPrimary }]}>
                 {editingCharacter?.id ? 'Edit Character' : 'Create Character'}
               </Text>
-              <Text style={{ color: '#94a3b8', fontSize: 11.5 }}>
+              <Text style={{ color: contrast.textSecondary, fontSize: 11.5 }}>
                 {totalDefTokens} definition tokens • 100% Local
               </Text>
             </View>
@@ -343,8 +349,8 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                 { backgroundColor: palette.accent, borderRadius: skin.buttonRadius, opacity: saving ? 0.6 : 1 },
               ]}
             >
-              <Check size={15} color={palette.bgDark} />
-              <Text style={[styles.saveBtnText, { color: palette.bgDark }]}>
+              <Check size={15} color={contrast.onAccent} />
+              <Text style={[styles.saveBtnText, { color: contrast.onAccent }]}>
                 {saving ? 'Saving...' : 'Save'}
               </Text>
             </TouchableOpacity>
@@ -375,11 +381,11 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                   activeOpacity={0.8}
                   style={[styles.uploadDropZone, inputSurface]}
                 >
-                  <ImagePlus size={22} color={palette.accent} />
-                  <Text style={{ color: '#e2e8f0', fontSize: 12.5, fontWeight: '700', marginTop: 6 }}>
+                  <ImagePlus size={22} color={contrast.accentText} />
+                  <Text style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '700', marginTop: 6 }}>
                     Select Avatar
                   </Text>
-                  <Text style={{ color: '#94a3b8', fontSize: 11, textAlign: 'center', marginTop: 2 }}>
+                  <Text style={{ color: contrast.textMuted, fontSize: 11, textAlign: 'center', marginTop: 2 }}>
                     Tap to pick image or paste URL below
                   </Text>
                 </TouchableOpacity>
@@ -555,7 +561,7 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ color: palette.bgDark, fontSize: 12.5, fontWeight: '800' }}>Add</Text>
+                  <Text style={{ color: contrast.onAccent, fontSize: 12.5, fontWeight: '800' }}>Add</Text>
                 </TouchableOpacity>
               </View>
 
@@ -569,10 +575,10 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                         paddingHorizontal: 10,
                         paddingVertical: 5,
                         borderRadius: skin.pillRadius,
-                        backgroundColor: 'rgba(255,255,255,0.06)',
+                        backgroundColor: contrast.surfaceSubtle,
                       }}
                     >
-                      <Text style={{ color: '#cbd5e1', fontSize: 11.5 }}>+ {s}</Text>
+                      <Text style={{ color: contrast.textSecondary, fontSize: 11.5 }}>+ {s}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -658,15 +664,15 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                         paddingHorizontal: 8,
                         paddingVertical: 3,
                         borderRadius: skin.pillRadius,
-                        backgroundColor: 'rgba(255,255,255,0.08)',
+                        backgroundColor: contrast.surfaceSubtle,
                       }}
                     >
-                      <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '700' }}>{macro}</Text>
+                      <Text style={{ color: contrast.accentText, fontSize: 11, fontWeight: '700' }}>{macro}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
               </View>
-              <Text style={{ color: '#94a3b8', fontSize: 12, marginBottom: 10 }}>
+              <Text style={{ color: contrast.textMuted, fontSize: 12, marginBottom: 10 }}>
                 The heart of your character — how they speak, behave, and what they know.
               </Text>
 
@@ -765,10 +771,10 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                         paddingHorizontal: 10,
                         paddingVertical: 6,
                         borderRadius: skin.pillRadius,
-                        backgroundColor: 'rgba(255,255,255,0.08)',
+                        backgroundColor: contrast.surfaceSubtle,
                       }}
                     >
-                      <Plus size={14} color={palette.accent} />
+                      <Plus size={14} color={contrast.accentText} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -785,11 +791,11 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                       paddingHorizontal: 10,
                       paddingVertical: 4,
                       borderRadius: skin.pillRadius,
-                      backgroundColor: !greetingPreviewMode ? 'rgba(255,255,255,0.12)' : 'transparent',
+                      backgroundColor: !greetingPreviewMode ? contrast.surfaceSubtle : 'transparent',
                     }}
                   >
-                    <Edit3 size={12} color="#e2e8f0" />
-                    <Text style={{ color: '#e2e8f0', fontSize: 11.5, fontWeight: '600' }}>Write</Text>
+                    <Edit3 size={12} color={contrast.textPrimary} />
+                    <Text style={{ color: contrast.textPrimary, fontSize: 11.5, fontWeight: '600' }}>Write</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => setGreetingPreviewMode(true)}
@@ -800,11 +806,11 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
                       paddingHorizontal: 10,
                       paddingVertical: 4,
                       borderRadius: skin.pillRadius,
-                      backgroundColor: greetingPreviewMode ? 'rgba(255,255,255,0.12)' : 'transparent',
+                      backgroundColor: greetingPreviewMode ? contrast.surfaceSubtle : 'transparent',
                     }}
                   >
-                    <Eye size={12} color="#e2e8f0" />
-                    <Text style={{ color: '#e2e8f0', fontSize: 11.5, fontWeight: '600' }}>Preview</Text>
+                    <Eye size={12} color={contrast.textPrimary} />
+                    <Text style={{ color: contrast.textPrimary, fontSize: 11.5, fontWeight: '600' }}>Preview</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -823,7 +829,7 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
 
               {greetingPreviewMode ? (
                 <View style={[styles.textArea, inputSurface, { minHeight: 110 }]}>
-                  <Text style={{ color: '#e2e8f0', fontSize: 13.5, lineHeight: 20 }}>
+                  <Text style={{ color: contrast.textPrimary, fontSize: 13.5, lineHeight: 20 }}>
                     {(currentGreeting || 'Nothing written yet.')
                       .replace(/\{\{char\}\}/gi, chatName.trim() || name.trim() || 'Character')
                       .replace(/\{\{user\}\}/gi, 'You')}
@@ -891,7 +897,9 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
+  const c = getThemeContrastColors(palette, getSurfaceBg(palette, skin));
+  return StyleSheet.create({
   safe: { flex: 1 },
   header: {
     flexDirection: 'row',
@@ -905,11 +913,11 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: c.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
+  headerTitle: { color: c.textPrimary, fontSize: 17, fontWeight: '800' },
   saveBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -920,7 +928,7 @@ const styles = StyleSheet.create({
   saveBtnText: { fontSize: 13.5, fontWeight: '800' },
   scrollContent: { padding: 16, gap: 14, paddingBottom: 40 },
   sectionCard: { padding: 16 },
-  sectionHeading: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', marginBottom: 10 },
+  sectionHeading: { color: c.textPrimary, fontSize: 15, fontWeight: '800', marginBottom: 10 },
   previewRow: { flexDirection: 'row', gap: 12, alignItems: 'stretch' },
   uploadDropZone: {
     flex: 1,
@@ -965,14 +973,15 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginBottom: 6,
   },
-  label: { color: '#e2e8f0', fontSize: 13, fontWeight: '700', marginTop: 10, marginBottom: 6 },
-  tokenCount: { color: '#94a3b8', fontSize: 11.5, fontWeight: '600' },
-  input: { color: '#FFFFFF', fontSize: 13.5, paddingHorizontal: 12, paddingVertical: 10 },
+  label: { color: c.textPrimary, fontSize: 13, fontWeight: '700', marginTop: 10, marginBottom: 6 },
+  tokenCount: { color: c.textSecondary, fontSize: 11.5, fontWeight: '600' },
+  input: { color: c.textPrimary, fontSize: 13.5, paddingHorizontal: 12, paddingVertical: 10 },
   textArea: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 13.5,
     paddingHorizontal: 12,
     paddingVertical: 10,
     textAlignVertical: 'top',
   },
-});
+  });
+};

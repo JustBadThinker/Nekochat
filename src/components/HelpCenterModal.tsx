@@ -25,7 +25,8 @@ import {
 } from 'lucide-react-native';
 import { BottomSheetModal, BottomSheetScrollView } from './BottomSheetModal';
 import { useTheme } from '../theme/ThemeContext';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
+import { UiSkinTokens, getCardSurfaceStyle, getInputSurfaceStyle } from '../theme/skins';
 
 export type HelpArticleId =
   | 'my-chats'
@@ -217,7 +218,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
   initialArticleId = null,
 }) => {
   const { palette, skin } = useTheme();
-  const styles = useMemo(() => createStyles(palette), [palette]);
+  const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeArticleId, setActiveArticleId] = useState<HelpArticleId | null>(initialArticleId);
@@ -429,8 +430,9 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
   );
 };
 
-const createStyles = (palette: ThemePalette) =>
-  StyleSheet.create({
+const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
+  const c = getThemeContrastColors(palette);
+  return StyleSheet.create({
     container: {
       flex: 1,
       paddingHorizontal: 16,
@@ -442,7 +444,7 @@ const createStyles = (palette: ThemePalette) =>
       justifyContent: 'space-between',
       paddingBottom: 12,
       borderBottomWidth: 1,
-      borderBottomColor: 'rgba(255,255,255,0.06)',
+      borderBottomColor: c.borderSubtle,
     },
     headerLeft: {
       flex: 1,
@@ -472,12 +474,12 @@ const createStyles = (palette: ThemePalette) =>
       justifyContent: 'center',
     },
     headerTitle: {
-      color: '#f8fafc',
+      color: c.textPrimary,
       fontSize: 16,
       fontWeight: '800',
     },
     headerSub: {
-      color: '#94a3b8',
+      color: c.textSecondary,
       fontSize: 11.5,
       marginTop: 1,
     },
@@ -485,7 +487,7 @@ const createStyles = (palette: ThemePalette) =>
       width: 34,
       height: 34,
       borderRadius: 10,
-      backgroundColor: 'rgba(255,255,255,0.05)',
+      backgroundColor: c.surfaceSubtle,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -502,7 +504,7 @@ const createStyles = (palette: ThemePalette) =>
       borderColor: `rgba(${palette.accentRgb}, 0.22)`,
     },
     heroTitle: {
-      color: '#f8fafc',
+      color: c.textPrimary,
       fontSize: 15,
       fontWeight: '700',
     },
@@ -510,16 +512,13 @@ const createStyles = (palette: ThemePalette) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      backgroundColor: 'rgba(0,0,0,0.32)',
-      borderRadius: 12,
+      ...getInputSurfaceStyle(palette, skin),
       paddingHorizontal: 12,
       paddingVertical: 8,
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.08)',
     },
     searchInput: {
       flex: 1,
-      color: '#f8fafc',
+      color: c.textPrimary,
       fontSize: 13.5,
       paddingVertical: 2,
     },
@@ -527,11 +526,8 @@ const createStyles = (palette: ThemePalette) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      backgroundColor: palette.bgSurface,
-      borderRadius: 14,
+      ...getCardSurfaceStyle(palette, skin),
       padding: 13,
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.07)',
     },
     topicIconWrap: {
       width: 38,
@@ -544,7 +540,7 @@ const createStyles = (palette: ThemePalette) =>
       justifyContent: 'center',
     },
     topicTitle: {
-      color: '#f8fafc',
+      color: c.textPrimary,
       fontSize: 14,
       fontWeight: '700',
     },
@@ -555,57 +551,50 @@ const createStyles = (palette: ThemePalette) =>
       backgroundColor: `rgba(${palette.accentRgb}, 0.14)`,
     },
     topicBadgeText: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 10,
       fontWeight: '700',
     },
     topicDesc: {
-      color: '#94a3b8',
+      color: c.textSecondary,
       fontSize: 12,
       lineHeight: 17,
     },
     emptyCard: {
       padding: 24,
       alignItems: 'center',
-      backgroundColor: palette.bgSurface,
-      borderRadius: 14,
+      ...getCardSurfaceStyle(palette, skin),
     },
     emptyText: {
-      color: '#94a3b8',
+      color: c.textSecondary,
       fontSize: 13,
     },
     screenshotCard: {
-      backgroundColor: palette.bgSurface,
-      borderRadius: 14,
+      ...getCardSurfaceStyle(palette, skin),
       overflow: 'hidden',
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.08)',
     },
     screenshotImg: {
       width: '100%',
       height: 170,
-      backgroundColor: '#080a10',
+      backgroundColor: c.surfaceSubtle,
     },
     screenshotCaption: {
-      color: '#94a3b8',
+      color: c.textSecondary,
       fontSize: 11.5,
       padding: 10,
     },
     sectionCard: {
-      backgroundColor: palette.bgSurface,
-      borderRadius: 14,
+      ...getCardSurfaceStyle(palette, skin),
       padding: 14,
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.07)',
       gap: 8,
     },
     sectionHeading: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 14,
       fontWeight: '800',
     },
     sectionBody: {
-      color: '#cbd5e1',
+      color: c.textPrimary,
       fontSize: 13,
       lineHeight: 19,
     },
@@ -614,7 +603,7 @@ const createStyles = (palette: ThemePalette) =>
       marginTop: 2,
     },
     bulletText: {
-      color: '#e2e8f0',
+      color: c.textPrimary,
       fontSize: 12.5,
       lineHeight: 18,
     },
@@ -627,7 +616,7 @@ const createStyles = (palette: ThemePalette) =>
       borderLeftColor: palette.accent,
     },
     tipText: {
-      color: '#e2e8f0',
+      color: c.textPrimary,
       fontSize: 12,
       lineHeight: 17,
     },
@@ -643,8 +632,9 @@ const createStyles = (palette: ThemePalette) =>
       backgroundColor: `rgba(${palette.accentRgb}, 0.08)`,
     },
     backAllText: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 13,
       fontWeight: '700',
     },
   });
+};

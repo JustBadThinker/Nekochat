@@ -43,7 +43,13 @@ import { communityCatalogService } from '../services/communityCatalogService';
 import { normalizeCandidateNameKey } from '../services/tasteEngineLogic';
 import { Persona } from '../types';
 import { useTheme } from '../theme/ThemeContext';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
+import {
+  UiSkinTokens,
+  getButtonSurfaceStyle,
+  getCardSurfaceStyle,
+  getPillSurfaceStyle,
+} from '../theme/skins';
 
 const SWIPE_THRESHOLD = 75;
 
@@ -71,8 +77,8 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
   const { width: screenWidth } = useWindowDimensions();
   const screenWidthRef = useRef(screenWidth);
   screenWidthRef.current = screenWidth;
-  const { palette, skin } = useTheme();
-  const styles = useMemo(() => createStyles(palette), [palette]);
+  const { palette, skin, contrast } = useTheme();
+  const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
   const [deck, setDeck] = useState<ScoredMatchCharacter[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [history, setHistory] = useState<{ index: number; character: ScoredMatchCharacter }[]>([]);
@@ -550,7 +556,7 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
           </Text>
           <View style={styles.emptyBtnRow}>
             <TouchableOpacity style={styles.resetBtn} onPress={handleRestartDeck}>
-              <RotateCcw size={15} color={palette.bgDark} style={{ marginRight: 6 }} />
+              <RotateCcw size={15} color={contrast.onAccent} style={{ marginRight: 6 }} />
               <Text style={styles.resetBtnText}>Restart Deck</Text>
             </TouchableOpacity>
 
@@ -728,7 +734,7 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.dockBtnMatch} onPress={handleMatch} activeOpacity={0.8}>
-              <Flame size={24} color={palette.bgDark} fill={palette.bgDark} />
+              <Flame size={24} color={contrast.onAccent} fill={contrast.onAccent} />
             </TouchableOpacity>
           </View>
 
@@ -859,7 +865,7 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
                   handleMatch();
                 }}
               >
-                <Flame size={18} color={palette.bgDark} fill={palette.bgDark} style={{ marginRight: 6 }} />
+                <Flame size={18} color={contrast.onAccent} fill={contrast.onAccent} style={{ marginRight: 6 }} />
                 <Text style={styles.inspectStartBtnText}>Match & Start Roleplay</Text>
               </TouchableOpacity>
             </View>
@@ -899,7 +905,7 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
                     style={[styles.filterTagChip, isSelected && styles.filterTagChipActive]}
                     onPress={() => handleToggleFilter(t)}
                   >
-                    {isSelected && <Check size={12} color={palette.bgDark} style={{ marginRight: 4 }} />}
+                    {isSelected && <Check size={12} color={contrast.onAccent} style={{ marginRight: 4 }} />}
                     <Text style={[styles.filterTagText, isSelected && styles.filterTagTextActive]}>
                       {t}
                     </Text>
@@ -914,7 +920,9 @@ export const TinderDeck: React.FC<TinderDeckProps> = ({
   );
 };
 
-const createStyles = (palette: ThemePalette) => StyleSheet.create({
+const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
+  const c = getThemeContrastColors(palette);
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: palette.bgDark,
@@ -937,38 +945,34 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: skin.pillRadius,
     borderWidth: 1,
     borderColor: `rgba(${palette.accentRgb}, 0.3)`,
   },
   affinityBadgeHeaderText: {
-    color: palette.accent,
+    color: c.accentText,
     fontSize: 11,
     fontWeight: '700',
   },
   activeTagBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    ...getPillSurfaceStyle(palette, skin),
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 8,
   },
   activeTagBadgeText: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 10,
     fontWeight: '600',
   },
   filterTriggerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    ...getButtonSurfaceStyle(palette, skin),
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
   filterTriggerText: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1281,20 +1285,20 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: c.surfaceSubtle,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 14,
   },
   emptyTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 18,
     fontWeight: '700',
     marginBottom: 6,
     textAlign: 'center',
   },
   emptyDesc: {
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: c.textMuted,
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 18,
@@ -1308,26 +1312,24 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   resetBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: palette.accent,
+    ...getButtonSurfaceStyle(palette, skin, true),
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 20,
   },
   resetBtnText: {
-    color: palette.bgDark,
+    color: c.onAccent,
     fontSize: 13,
     fontWeight: '800',
   },
   backCatalogBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    ...getButtonSurfaceStyle(palette, skin),
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
   },
   backCatalogBtnText: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -1341,11 +1343,8 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   filterCard: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: palette.bgSurface,
-    borderRadius: 20,
+    ...getCardSurfaceStyle(palette, skin),
     padding: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
   },
   filterHeader: {
     flexDirection: 'row',
@@ -1354,12 +1353,12 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     marginBottom: 14,
   },
   filterTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
   filterSectionLabel: {
-    color: 'rgba(255, 255, 255, 0.6)',
+    color: c.textSecondary,
     fontSize: 12,
     marginBottom: 10,
   },
@@ -1371,34 +1370,28 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   filterTagChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    ...getPillSurfaceStyle(palette, skin),
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   filterTagChipActive: {
     backgroundColor: palette.accent,
     borderColor: palette.accent,
   },
   filterTagText: {
-    color: 'rgba(255, 255, 255, 0.7)',
+    color: c.textSecondary,
     fontSize: 12,
   },
   filterTagTextActive: {
-    color: palette.bgDark,
+    color: c.onAccent,
     fontWeight: '800',
   },
   inspectCard: {
     width: '100%',
     maxWidth: 440,
     maxHeight: '85%',
-    backgroundColor: palette.bgSurface,
-    borderRadius: 24,
+    ...getCardSurfaceStyle(palette, skin),
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
   },
   inspectHeader: {
     flexDirection: 'row',
@@ -1407,10 +1400,10 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: c.borderSubtle,
   },
   inspectTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 16,
     fontWeight: '700',
     flex: 1,
@@ -1419,7 +1412,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: c.surfaceSubtle,
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 8,
@@ -1437,31 +1430,31 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     marginBottom: 16,
   },
   inspectSectionLabel: {
-    color: '#8E8E93',
+    color: c.textMuted,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1,
     marginBottom: 4,
   },
   inspectCreatorText: {
-    color: palette.accent,
+    color: c.accentText,
     fontSize: 13,
     fontWeight: '600',
   },
   inspectBodyText: {
-    color: '#E5E7EB',
+    color: c.textPrimary,
     fontSize: 13,
     lineHeight: 19,
   },
   openingMessageBox: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: c.surfaceSubtle,
     padding: 12,
     borderRadius: 12,
     borderLeftWidth: 3,
     borderLeftColor: palette.accent,
   },
   openingMessageText: {
-    color: '#E5E7EB',
+    color: c.textPrimary,
     fontSize: 13,
     lineHeight: 18,
     fontStyle: 'italic',
@@ -1469,19 +1462,19 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   inspectFooter: {
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: c.borderSubtle,
   },
   inspectStartBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: palette.accent,
+    ...getButtonSurfaceStyle(palette, skin, true),
     paddingVertical: 12,
-    borderRadius: 16,
   },
   inspectStartBtnText: {
-    color: palette.bgDark,
+    color: c.onAccent,
     fontSize: 14,
     fontWeight: '800',
   },
-});
+  });
+};

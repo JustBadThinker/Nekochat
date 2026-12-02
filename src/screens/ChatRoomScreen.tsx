@@ -101,13 +101,16 @@ import {
 } from '../types';
 import { isModelRefusalText } from '../services/capabilityMatrix';
 import { recordManualCapabilityResult } from '../services/capabilityTester';
-import { colors, ThemePalette } from '../theme/colors';
+import { colors, ThemePalette, isLightColor, getThemeContrastColors } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import {
   UiSkinTokens,
   getBubbleSurfaceStyle,
+  getButtonSurfaceStyle,
   getCardSurfaceStyle,
+  getInputSurfaceStyle,
   getM3TonalContainer,
+  getPillSurfaceStyle,
   getScreenBg,
   getSubtleSurfaceBg,
   getSurfaceBg,
@@ -226,7 +229,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   onBack,
   initialConversationId,
 }) => {
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
   // Session & Message State
@@ -2711,7 +2714,22 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     const regex =
       /(\*\*\*[^\n]+?\*\*\*|\*\*[^\n]+?\*\*|"[^"]*"|“[^”]*”|「[^」]*」|\*(?!\*)(?:[^*\n]|\*\*[^\n*]+?\*\*)+?\*|`[^`\n]+?`)/g;
     const parts = text.split(regex);
-    const baseTextColor = isUser ? '#FFFFFF' : isNovel ? '#e2e8f0' : colors.textPrimary;
+    const activeBubbleBg = String(
+      getBubbleSurfaceStyle(palette, skin, isUser).backgroundColor ||
+      (isNovel ? getScreenBg(palette, skin) : palette.bgSurface)
+    );
+    const bubbleIsLight = isLightColor(activeBubbleBg) && !(appearance.enableWallpaper && isNovel);
+    const effectiveDialogue = bubbleIsLight && isLightColor(syntaxColors.dialogue) ? '#0F172A' : syntaxColors.dialogue;
+    const effectiveBold = bubbleIsLight && isLightColor(syntaxColors.bold) ? '#0F172A' : syntaxColors.bold;
+    const effectiveNarration = bubbleIsLight ? '#475569' : syntaxColors.narration;
+    const effectiveUserText = bubbleIsLight ? '#0F172A' : '#FFFFFF';
+    const effectiveUserNarration = bubbleIsLight ? '#475569' : '#cbd5e1';
+    const effectiveCode = bubbleIsLight && isLightColor(syntaxColors.code) ? '#4338CA' : syntaxColors.code;
+    const baseTextColor = isUser
+      ? effectiveUserText
+      : isNovel
+        ? (bubbleIsLight ? '#0F172A' : '#e2e8f0')
+        : (bubbleIsLight ? '#0F172A' : colors.textPrimary);
     const baseStyle = isUser
       ? isNovel
         ? styles.novelUserText
@@ -2747,7 +2765,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
             return renderBoldInline(
               inner,
               {
-                color: isUser ? '#FFFFFF' : syntaxColors.bold,
+                color: isUser ? effectiveUserText : effectiveBold,
                 fontWeight: '800',
                 fontStyle: 'italic',
               },
@@ -2758,7 +2776,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
             const inner = part.slice(2, -2);
             return renderBoldInline(
               inner,
-              { color: isUser ? '#FFFFFF' : syntaxColors.bold, fontWeight: '800' },
+              { color: isUser ? effectiveUserText : effectiveBold, fontWeight: '800' },
               `b-${index}`
             );
           }
@@ -2769,7 +2787,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           ) {
             return renderBoldInline(
               part,
-              { color: isUser ? '#FFFFFF' : syntaxColors.dialogue, fontWeight: '500' },
+              { color: isUser ? effectiveUserText : effectiveDialogue, fontWeight: '500' },
               `dlg-${index}`
             );
           }
@@ -2777,9 +2795,9 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
             const inner = part.endsWith('*') && part.length > 2 ? part.slice(1, -1) : part.slice(1);
             return renderBoldInline(
               inner,
-              { color: isUser && !isNovel ? '#cbd5e1' : syntaxColors.narration, fontStyle: 'italic' },
+              { color: isUser && !isNovel ? effectiveUserNarration : effectiveNarration, fontStyle: 'italic' },
               `nar-${index}`,
-              isUser ? '#FFFFFF' : syntaxColors.dialogue
+              isUser ? effectiveUserText : effectiveDialogue
             );
           }
           if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
@@ -2787,7 +2805,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               <Text
                 key={index}
                 style={{
-                  color: syntaxColors.code,
+                  color: effectiveCode,
                   fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
                 }}
               >
@@ -3255,7 +3273,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 onPress={onBack}
                 accessibilityLabel="Back"
               >
-                <ArrowLeft size={20} color={colors.textPrimary} />
+                <ArrowLeft size={20} color={contrast.textPrimary} />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -3296,8 +3314,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     borderColor: `rgba(${palette.accentRgb}, 0.35)`,
                   }}
                 >
-                  <Terminal size={12} color={palette.accent} />
-                  <Text style={{ color: palette.accent, fontSize: 10.5, fontWeight: '800' }}>
+                  <Terminal size={12} color={contrast.accentText} />
+                  <Text style={{ color: contrast.accentText, fontSize: 10.5, fontWeight: '800' }}>
                     DEV · {messages.length}
                   </Text>
                 </TouchableOpacity>
@@ -3526,7 +3544,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     onPress={item.onPress}
                     activeOpacity={0.75}
                   >
-                    <item.Icon size={16} color={palette.accent} style={{ marginRight: 12 }} />
+                    <item.Icon size={16} color={contrast.accentText} style={{ marginRight: 12 }} />
                     <Text style={styles.headerMenuItemText}>{item.label}</Text>
                   </TouchableOpacity>
                 ))}
@@ -4467,7 +4485,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           modelStatus: 'unsupported',
                           providerStatus: 'supported',
                           notes: 'Detected refusal in live chat',
-                        }).catch(() => {});
+                        }).catch(() => { });
                       }}
                       activeOpacity={0.75}
                       style={{
@@ -4689,7 +4707,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   ]}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Text style={{ color: '#FFFFFF', fontSize: 14.5, fontWeight: '700' }}>
+                    <Text style={{ color: contrast.textPrimary, fontSize: 14.5, fontWeight: '700' }}>
                       {member.name} {member.isPrimary ? '(Primary)' : ''}
                     </Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -4699,7 +4717,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           paddingHorizontal: 9,
                           paddingVertical: 4,
                           borderRadius: 999,
-                          backgroundColor: 'rgba(255,255,255,0.08)',
+                          backgroundColor: contrast.surfaceSubtle,
                         }}
                       >
                         <Text style={{ color: presenceColor, fontSize: 11.5, fontWeight: '700' }}>
@@ -4714,12 +4732,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           borderRadius: 999,
                           backgroundColor: member.aiControlled
                             ? `rgba(${palette.accentRgb}, 0.18)`
-                            : 'rgba(255,255,255,0.06)',
+                            : contrast.surfaceSubtle,
                         }}
                       >
                         <Text
                           style={{
-                            color: member.aiControlled ? palette.accent : '#94a3b8',
+                            color: member.aiControlled ? contrast.accentText : contrast.textMuted,
                             fontSize: 11.5,
                             fontWeight: '700',
                           }}
@@ -4730,7 +4748,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     </View>
                   </View>
 
-                  <Text style={{ color: '#cbd5e1', fontSize: 12.5, lineHeight: 17 }}>
+                  <Text style={{ color: contrast.textSecondary, fontSize: 12.5, lineHeight: 17 }}>
                     {summary || (member.isPrimary ? 'Uses primary character card' : 'No characteristics added yet')}
                   </Text>
 
@@ -4781,31 +4799,31 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
           {/* Simple Add / Edit Cast Form (Just Name & Characteristics) */}
           <View style={{ paddingHorizontal: 16, paddingBottom: 18, gap: 8 }}>
-            <Text style={{ color: '#94a3b8', fontSize: 11.5, fontWeight: '700' }}>
+            <Text style={{ color: contrast.textMuted, fontSize: 11.5, fontWeight: '700' }}>
               {editingCastId ? 'EDIT CAST CHARACTER' : 'ADD CHARACTER TO CAST'}
             </Text>
             <TextInput
               style={{
-                backgroundColor: 'rgba(255,255,255,0.06)',
+                backgroundColor: contrast.surfaceSubtle,
                 borderRadius: skin.inputRadius,
                 paddingHorizontal: 12,
                 paddingVertical: 9,
-                color: '#FFFFFF',
+                color: contrast.textPrimary,
                 fontSize: 13.5,
               }}
               value={castDraftName}
               onChangeText={setCastDraftName}
               placeholder="Character Name (e.g. Clara)"
-              placeholderTextColor="#64748b"
+              placeholderTextColor={contrast.textMuted}
             />
             <BottomSheetGestureLock>
               <TextInput
                 style={{
-                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  backgroundColor: contrast.surfaceSubtle,
                   borderRadius: skin.inputRadius,
                   paddingHorizontal: 12,
                   paddingVertical: 9,
-                  color: '#FFFFFF',
+                  color: contrast.textPrimary,
                   fontSize: 13.5,
                   minHeight: 68,
                   textAlignVertical: 'top',
@@ -4814,7 +4832,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 value={castDraftCharacteristics}
                 onChangeText={setCastDraftCharacteristics}
                 placeholder="Characteristics (e.g. Kind highschool friend from the library, older than me, helps with work...)"
-                placeholderTextColor="#64748b"
+                placeholderTextColor={contrast.textMuted}
               />
             </BottomSheetGestureLock>
             <TouchableOpacity
@@ -4823,18 +4841,18 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                backgroundColor: 'rgba(255,255,255,0.05)',
+                backgroundColor: contrast.surfaceSubtle,
                 borderRadius: skin.inputRadius,
                 paddingHorizontal: 12,
                 paddingVertical: 8,
               }}
             >
-              <Text style={{ color: '#cbd5e1', fontSize: 12, fontWeight: '600' }}>
+              <Text style={{ color: contrast.textSecondary, fontSize: 12, fontWeight: '600' }}>
                 {castDraftSingleTurnOnly
                   ? 'Duration: 1-Turn Cameo (Auto-Away next turn)'
                   : 'Duration: Persist in Scene across turns'}
               </Text>
-              <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
+              <Text style={{ color: contrast.accentText, fontSize: 11.5, fontWeight: '700' }}>
                 Toggle
               </Text>
             </TouchableOpacity>
@@ -4849,7 +4867,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 marginTop: 2,
               }}
             >
-              <Text style={{ color: palette.bgDark, fontSize: 13.5, fontWeight: '800' }}>
+              <Text style={{ color: contrast.onAccent, fontSize: 13.5, fontWeight: '800' }}>
                 {editingCastId ? 'Save Character Changes' : 'Add to Cast'}
               </Text>
             </TouchableOpacity>
@@ -5109,11 +5127,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       >
         <View style={styles.appearanceHeader}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Smile size={18} color={palette.accent} />
+            <Smile size={18} color={contrast.accentText} />
             <Text style={styles.modalTitle}>Switch Persona</Text>
           </View>
           <TouchableOpacity onPress={() => setShowPersonaModal(false)}>
-            <X size={20} color="#FFFFFF" />
+            <X size={20} color={contrast.textPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -5349,7 +5367,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           <Text style={styles.charProfileSectionTitle}>PERSONALITY & LORE</Text>
           <RichHtmlRenderer
             content={applyChatMacros(character.description || character.personality || 'Ready for roleplay.')}
-            baseColor="rgba(255, 255, 255, 0.85)"
+            baseColor={contrast.textPrimary}
             fontSize={13.5}
             lineHeight={21}
           />
@@ -5360,7 +5378,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               <Text style={[styles.charProfileSectionTitle, { marginTop: 14 }]}>SCENARIO</Text>
               <RichHtmlRenderer
                 content={applyChatMacros(character.scenario)}
-                baseColor="rgba(255, 255, 255, 0.85)"
+                baseColor={contrast.textPrimary}
                 fontSize={13.5}
                 lineHeight={21}
               />
@@ -5422,11 +5440,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       >
         <View style={styles.appearanceHeader}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <MoreHorizontal size={18} color={palette.accent} />
+            <MoreHorizontal size={18} color={contrast.accentText} />
             <Text style={styles.modalTitle}>{t('chat.controlTitle')}</Text>
           </View>
           <TouchableOpacity onPress={() => setShowChatControlModal(false)}>
-            <X size={20} color="#FFFFFF" />
+            <X size={20} color={contrast.textPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -5453,7 +5471,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               <Text
                 style={[
                   styles.sliderPillText,
-                  chatControlTab === tb.id && [styles.sliderPillTextActive, { color: palette.accent }],
+                  chatControlTab === tb.id && [styles.sliderPillTextActive, { color: contrast.accentText }],
                   { fontSize: 11.5, fontWeight: '700' },
                 ]}
               >
@@ -5474,7 +5492,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
             {chatControlTab === 'memory' && (
               <View style={{ paddingHorizontal: 20 }}>
                 <View style={styles.settingsBentoCard}>
-                  <Text style={{ color: '#f8fafc', fontSize: 15, fontWeight: '700', marginBottom: 10 }}>
+                  <Text style={{ color: contrast.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 10 }}>
                     Summary of this chat
                   </Text>
 
@@ -5580,8 +5598,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       disabled={isSummarizingMemory}
                       activeOpacity={0.8}
                     >
-                      {isSummarizingMemory && <ActivityIndicator size="small" color={palette.accent} />}
-                      <Text style={{ color: '#f8fafc', fontSize: 12.5, fontWeight: '600' }}>
+                      {isSummarizingMemory && <ActivityIndicator size="small" color={contrast.accentText} />}
+                      <Text style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '600' }}>
                         Auto summary (since last updated)
                       </Text>
                     </TouchableOpacity>
@@ -5592,15 +5610,15 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         paddingHorizontal: 14,
                         borderRadius: 12,
                         borderWidth: 1,
-                        borderColor: 'rgba(255,255,255,0.14)',
-                        backgroundColor: 'rgba(255,255,255,0.04)',
+                        borderColor: contrast.borderSubtle,
+                        backgroundColor: contrast.surfaceSubtle,
                         alignItems: 'center',
                       }}
                       onPress={handleFullRescanMemory}
                       disabled={isSummarizingMemory}
                       activeOpacity={0.8}
                     >
-                      <Text style={{ color: '#f8fafc', fontSize: 12.5, fontWeight: '600' }}>
+                      <Text style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '600' }}>
                         Auto summary (as far as possible)
                       </Text>
                     </TouchableOpacity>
@@ -5626,8 +5644,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         }}
                         activeOpacity={0.8}
                       >
-                        <Terminal size={14} color={palette.accent} />
-                        <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
+                        <Terminal size={14} color={contrast.accentText} />
+                        <Text style={{ color: contrast.accentText, fontSize: 12.5, fontWeight: '700' }}>
                           Inspect DB, Messages (1→N) & Recall Lab
                         </Text>
                       </TouchableOpacity>
@@ -5640,15 +5658,15 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       marginTop: 14,
                       paddingTop: 12,
                       borderTopWidth: 1,
-                      borderTopColor: 'rgba(255,255,255,0.08)',
+                      borderTopColor: contrast.borderSubtle,
                     }}
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ color: '#f8fafc', fontSize: 13, fontWeight: '700' }}>
+                        <Text style={{ color: contrast.textPrimary, fontSize: 13, fontWeight: '700' }}>
                           Auto-Update Memory
                         </Text>
-                        <Text style={{ color: '#94a3b8', fontSize: 11.5, marginTop: 2 }}>
+                        <Text style={{ color: contrast.textSecondary, fontSize: 11.5, marginTop: 2 }}>
                           {autoMemoryEnabled
                             ? `Runs every ${autoMemoryInterval} messages in this chat (recommended: 20)`
                             : 'Off for this chat — summarize manually above'}
@@ -5679,11 +5697,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                 paddingVertical: 5,
                                 borderRadius: 999,
                                 borderWidth: 1,
-                                borderColor: active ? palette.accent : 'rgba(255,255,255,0.14)',
-                                backgroundColor: active ? `rgba(${palette.accentRgb}, 0.16)` : 'rgba(255,255,255,0.04)',
+                                borderColor: active ? palette.accent : contrast.borderSubtle,
+                                backgroundColor: active ? `rgba(${palette.accentRgb}, 0.16)` : contrast.surfaceSubtle,
                               }}
                             >
-                              <Text style={{ color: active ? palette.accent : '#cbd5e1', fontSize: 11.5, fontWeight: '700' }}>
+                              <Text style={{ color: active ? contrast.accentText : contrast.textSecondary, fontSize: 11.5, fontWeight: '700' }}>
                                 {step}{step === 20 ? ' (Rec)' : ''}
                               </Text>
                             </TouchableOpacity>
@@ -5702,16 +5720,16 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           }}
                           keyboardType="number-pad"
                           placeholder="20"
-                          placeholderTextColor="#64748b"
+                          placeholderTextColor={contrast.textMuted}
                           style={{
                             width: 52,
                             paddingHorizontal: 8,
                             paddingVertical: 4,
                             borderRadius: 8,
                             borderWidth: 1,
-                            borderColor: 'rgba(255,255,255,0.16)',
-                            backgroundColor: 'rgba(255,255,255,0.05)',
-                            color: '#f8fafc',
+                            borderColor: contrast.borderSubtle,
+                            backgroundColor: contrast.surfaceSubtle,
+                            color: contrast.textPrimary,
                             fontSize: 12,
                             textAlign: 'center',
                           }}
@@ -5752,7 +5770,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                             onPress={handleSyncDefaultModel}
                             disabled={loadingChatModels}
                           >
-                            <Text style={{ color: '#9ca3af', fontSize: 11.5, fontWeight: '600' }}>
+                            <Text style={{ color: contrast.textMuted, fontSize: 11.5, fontWeight: '600' }}>
                               Sync Default
                             </Text>
                           </TouchableOpacity>
@@ -5761,8 +5779,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                             onPress={handleFetchChatModels}
                             disabled={loadingChatModels}
                           >
-                            <RotateCw size={12} color={palette.accent} />
-                            <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '600' }}>
+                            <RotateCw size={12} color={contrast.accentText} />
+                            <Text style={{ color: contrast.accentText, fontSize: 11.5, fontWeight: '600' }}>
                               {loadingChatModels ? 'Refreshing...' : 'Refresh'}
                             </Text>
                           </TouchableOpacity>
@@ -5788,11 +5806,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       <View
                         style={{
                           flexDirection: 'row',
-                          backgroundColor: 'rgba(255,255,255,0.04)',
+                          backgroundColor: contrast.surfaceSubtle,
                           borderRadius: 12,
                           padding: 3,
                           borderWidth: 1,
-                          borderColor: 'rgba(255,255,255,0.07)',
+                          borderColor: contrast.borderSubtle,
                         }}
                       >
                         {(['standard', 'shorter'] as const).map(len => {
@@ -5907,7 +5925,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                               fontStyle: 'italic',
                                             }
                                             : {
-                                              color: '#e2e8f0',
+                                              color: contrast.textPrimary,
                                             }
                                       }
                                     >
@@ -5917,8 +5935,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                 </Text>
                               </ScrollView>
                             </BottomSheetGestureLock>
-                            <View style={{ flexDirection: 'row', gap: 12, marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
-                              <Text style={{ color: '#cbd5e1', fontSize: 10 }}>● Kept</Text>
+                            <View style={{ flexDirection: 'row', gap: 12, marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: contrast.borderSubtle }}>
+                              <Text style={{ color: contrast.textSecondary, fontSize: 10 }}>● Kept</Text>
                               <Text style={{ color: 'rgba(248, 113, 113, 0.78)', fontSize: 10, textDecorationLine: 'line-through' }}>● Stripped</Text>
                               <Text style={{ color: 'rgba(251, 191, 36, 0.85)', fontSize: 10 }}>● Compressed</Text>
                             </View>
@@ -5928,11 +5946,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           <View
                             style={{
                               flexDirection: 'row',
-                              backgroundColor: 'rgba(255,255,255,0.04)',
+                              backgroundColor: contrast.surfaceSubtle,
                               borderRadius: 12,
                               padding: 3,
                               borderWidth: 1,
-                              borderColor: 'rgba(255,255,255,0.07)',
+                              borderColor: contrast.borderSubtle,
                             }}
                           >
                             {levels.map(lvl => {
@@ -5975,7 +5993,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           </View>
 
                           {/* Recommendation & Memory Tip */}
-                          <Text style={{ color: '#cbd5e1', fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>
+                          <Text style={{ color: contrast.textPrimary, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>
                             {preview.recommendation}
                           </Text>
                           <View
@@ -5983,12 +6001,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                               marginTop: 8,
                               padding: 8,
                               borderRadius: 8,
-                              backgroundColor: 'rgba(251, 191, 36, 0.08)',
+                              backgroundColor: 'rgba(251, 191, 36, 0.10)',
                               borderWidth: 1,
-                              borderColor: 'rgba(251, 191, 36, 0.22)',
+                              borderColor: 'rgba(217, 119, 6, 0.30)',
                             }}
                           >
-                            <Text style={{ color: '#fde68a', fontSize: 11, lineHeight: 15 }}>
+                            <Text style={{ color: contrast.isLight ? '#92400E' : '#fde68a', fontSize: 11, lineHeight: 15 }}>
                               {preview.memoryTip}
                             </Text>
                             {!autoMemoryEnabled && (
@@ -6005,12 +6023,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                   paddingHorizontal: 9,
                                   paddingVertical: 4,
                                   borderRadius: 7,
-                                  backgroundColor: 'rgba(251, 191, 36, 0.16)',
+                                  backgroundColor: 'rgba(251, 191, 36, 0.18)',
                                   borderWidth: 1,
-                                  borderColor: 'rgba(251, 191, 36, 0.4)',
+                                  borderColor: 'rgba(217, 119, 6, 0.45)',
                                 }}
                               >
-                                <Text style={{ color: '#fde68a', fontSize: 10.5, fontWeight: '700' }}>
+                                <Text style={{ color: contrast.isLight ? '#92400E' : '#fde68a', fontSize: 10.5, fontWeight: '700' }}>
                                   Enable Auto-Memory (every 20 msgs)
                                 </Text>
                               </TouchableOpacity>
@@ -6348,12 +6366,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           paddingVertical: 5,
                           borderRadius: 10,
                           borderWidth: 1,
-                          borderColor: 'rgba(255,255,255,0.14)',
-                          backgroundColor: 'rgba(255,255,255,0.05)',
+                          borderColor: contrast.borderSubtle,
+                          backgroundColor: contrast.surfaceSubtle,
                         }}
                       >
-                        <Plus size={13} color="#f8fafc" />
-                        <Text style={{ color: '#f8fafc', fontSize: 12, fontWeight: '600' }}>New</Text>
+                        <Plus size={13} color={contrast.textPrimary} />
+                        <Text style={{ color: contrast.textPrimary, fontSize: 12, fontWeight: '600' }}>New</Text>
                       </TouchableOpacity>
                     </View>
 
@@ -6382,23 +6400,23 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                 activeOpacity={0.8}
                               >
                                 <View style={{ flex: 1 }}>
-                                  <Text style={{ color: '#f8fafc', fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
+                                  <Text style={{ color: contrast.textPrimary, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
                                     {preset.name}
                                   </Text>
-                                  <Text style={{ color: '#94a3b8', fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+                                  <Text style={{ color: contrast.textSecondary, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
                                     {preset.prompt}
                                   </Text>
-                                  <Text style={{ color: '#64748b', fontSize: 10.5, marginTop: 2 }}>
+                                  <Text style={{ color: contrast.textMuted, fontSize: 10.5, marginTop: 2 }}>
                                     ~{estTokens} tokens · {dateStr}
                                   </Text>
                                 </View>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                                  {isSelected && <Check size={16} color={palette.accent} />}
+                                  {isSelected && <Check size={16} color={contrast.accentText} />}
                                   <TouchableOpacity
                                     onPress={() => handleDeletePreset(preset.id)}
                                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                   >
-                                    <Trash2 size={14} color="#64748b" />
+                                    <Trash2 size={14} color={contrast.textMuted} />
                                   </TouchableOpacity>
                                 </View>
                               </TouchableOpacity>
@@ -6422,34 +6440,34 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       onPress={() => setSettingsSubView('custom_prompt')}
                       activeOpacity={0.75}
                     >
-                      <ChevronLeft size={18} color="#f8fafc" />
+                      <ChevronLeft size={18} color={contrast.textPrimary} />
                       <Text style={styles.settingsSubHeaderTitle}>New custom prompt</Text>
                     </TouchableOpacity>
 
-                    <Text style={{ color: '#e2e8f0', fontSize: 12.5, fontWeight: '600', marginBottom: 6 }}>Name</Text>
+                    <Text style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '600', marginBottom: 6 }}>Name</Text>
                     <TextInput
                       style={[styles.personaNameInput, { marginBottom: 12 }]}
                       value={newPresetName}
                       onChangeText={setNewPresetName}
                       placeholder="Name this prompt"
-                      placeholderTextColor="rgba(255,255,255,0.35)"
+                      placeholderTextColor={contrast.textMuted}
                     />
 
-                    <Text style={{ color: '#e2e8f0', fontSize: 12.5, fontWeight: '600', marginBottom: 6 }}>Custom prompt</Text>
+                    <Text style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '600', marginBottom: 6 }}>Custom prompt</Text>
                     <BottomSheetGestureLock>
                       <TextInput
                         style={[styles.personaPersonalityInput, { minHeight: 150, marginBottom: 10 }]}
                         value={newPresetBody}
                         onChangeText={setNewPresetBody}
                         placeholder="Write the instructions the model should follow..."
-                        placeholderTextColor="rgba(255,255,255,0.35)"
+                        placeholderTextColor={contrast.textMuted}
                         multiline
                         textAlignVertical="top"
                       />
                     </BottomSheetGestureLock>
 
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Text style={{ color: '#64748b', fontSize: 11.5 }}>
+                      <Text style={{ color: contrast.textMuted, fontSize: 11.5 }}>
                         ~{Math.ceil(newPresetBody.length / 4)} tokens
                       </Text>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -6459,11 +6477,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                             paddingVertical: 8,
                             borderRadius: 10,
                             borderWidth: 1,
-                            borderColor: 'rgba(255,255,255,0.14)',
+                            borderColor: contrast.borderSubtle,
                           }}
                           onPress={() => setSettingsSubView('custom_prompt')}
                         >
-                          <Text style={{ color: '#cbd5e1', fontSize: 12.5, fontWeight: '600' }}>Cancel</Text>
+                          <Text style={{ color: contrast.textSecondary, fontSize: 12.5, fontWeight: '600' }}>Cancel</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={{
@@ -6535,10 +6553,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
                     {lorebooks.length === 0 ? (
                       <View style={styles.settingsBentoCard}>
-                        <Text style={{ color: '#cbd5e1', fontSize: 13, fontWeight: '600', marginBottom: 4 }}>
+                        <Text style={{ color: contrast.textPrimary, fontSize: 13, fontWeight: '600', marginBottom: 4 }}>
                           No Lorebooks Created Yet
                         </Text>
-                        <Text style={{ color: '#64748b', fontSize: 12, lineHeight: 17 }}>
+                        <Text style={{ color: contrast.textMuted, fontSize: 12, lineHeight: 17 }}>
                           Create or import a Lorebook in Studio → Codex, then come back here to attach it to any character.
                         </Text>
                       </View>
@@ -6559,10 +6577,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                 }}
                               >
                                 <View style={{ flex: 1 }}>
-                                  <Text style={{ color: '#f8fafc', fontSize: 13.5, fontWeight: '700' }}>
+                                  <Text style={{ color: contrast.textPrimary, fontSize: 13.5, fontWeight: '700' }}>
                                     {lb.title}
                                   </Text>
-                                  <Text style={{ color: '#94a3b8', fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+                                  <Text style={{ color: contrast.textSecondary, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
                                     {lb.entries.length} entries · {lb.description || 'Keyword-triggered lore'}
                                   </Text>
                                 </View>
@@ -6673,7 +6691,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                             }}
                             onPress={handleAddForbiddenWord}
                           >
-                            <Text style={{ color: palette.bgDark, fontSize: 12, fontWeight: '700' }}>Add</Text>
+                            <Text style={{ color: contrast.onAccent, fontSize: 12, fontWeight: '700' }}>Add</Text>
                           </TouchableOpacity>
                         )}
                       </View>
@@ -6718,7 +6736,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               <View style={{ paddingHorizontal: 20, gap: 12 }}>
                 {/* ── CARD 1: OPTIONS ── */}
                 <View style={styles.settingsBentoCard}>
-                  <Text style={{ color: '#f8fafc', fontSize: 15, fontWeight: '700', marginBottom: 10 }}>
+                  <Text style={{ color: contrast.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 10 }}>
                     {t('chat.options')}
                   </Text>
 
@@ -6842,7 +6860,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 {/* ── CARD 2: BACKGROUND IMAGE ── */}
                 <View style={styles.settingsBentoCard}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <Text style={{ color: '#f8fafc', fontSize: 15, fontWeight: '700' }}>
+                    <Text style={{ color: contrast.textPrimary, fontSize: 15, fontWeight: '700' }}>
                       {t('chat.bgImage')}
                     </Text>
                     {appearance.wallpaperUrl ? (
@@ -6857,17 +6875,17 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         }}
                         onPress={() => saveChatAppearance({ enableWallpaper: false, wallpaperUrl: '' })}
                       >
-                        <X size={14} color={palette.accent} />
+                        <X size={14} color={contrast.accentText} />
                       </TouchableOpacity>
                     ) : null}
                   </View>
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                     <View style={{ flex: 1, paddingRight: 10 }}>
-                      <Text style={{ color: '#e2e8f0', fontSize: 13, fontWeight: '600' }}>
+                      <Text style={{ color: contrast.textPrimary, fontSize: 13, fontWeight: '600' }}>
                         Smart Auto-Darken
                       </Text>
-                      <Text style={{ color: '#64748b', fontSize: 11 }}>
+                      <Text style={{ color: contrast.textMuted, fontSize: 11 }}>
                         Automatically darkens bright wallpapers so text stays readable
                       </Text>
                     </View>
@@ -6879,10 +6897,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                     <View style={{ flex: 1, paddingRight: 10 }}>
-                      <Text style={{ color: '#e2e8f0', fontSize: 13, fontWeight: '600' }}>
+                      <Text style={{ color: contrast.textPrimary, fontSize: 13, fontWeight: '600' }}>
                         Apply background to all chats
                       </Text>
-                      <Text style={{ color: '#64748b', fontSize: 11 }}>
+                      <Text style={{ color: contrast.textMuted, fontSize: 11 }}>
                         Use this wallpaper & darkness across every character
                       </Text>
                     </View>
@@ -6905,11 +6923,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           height: 150,
                           borderRadius: 12,
                           borderWidth: 1,
-                          borderColor: 'rgba(255,255,255,0.14)',
+                          borderColor: contrast.borderSubtle,
                         }}
                         resizeMode="cover"
                       />
-                      <Text style={{ color: '#94a3b8', fontSize: 11, marginTop: 5 }}>Tap image to change</Text>
+                      <Text style={{ color: contrast.textMuted, fontSize: 11, marginTop: 5 }}>Tap image to change</Text>
                     </TouchableOpacity>
                   ) : (
                     <TouchableOpacity
@@ -6918,8 +6936,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         borderRadius: 12,
                         borderWidth: 1,
                         borderStyle: 'dashed',
-                        borderColor: 'rgba(255,255,255,0.16)',
-                        backgroundColor: 'rgba(255,255,255,0.03)',
+                        borderColor: contrast.borderSubtle,
+                        backgroundColor: contrast.surfaceSubtle,
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -6929,8 +6947,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       onPress={handlePickWallpaper}
                       activeOpacity={0.8}
                     >
-                      <ImagePlus size={16} color={palette.accent} />
-                      <Text style={{ color: '#e2e8f0', fontSize: 12.5, fontWeight: '600' }}>
+                      <ImagePlus size={16} color={contrast.accentText} />
+                      <Text style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '600' }}>
                         Choose background image
                       </Text>
                     </TouchableOpacity>
@@ -6993,27 +7011,27 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
                 {/* ── CARD 3: TEXT SETTINGS ── */}
                 <View style={styles.settingsBentoCard}>
-                  <Text style={{ color: '#f8fafc', fontSize: 15, fontWeight: '700', marginBottom: 10 }}>
+                  <Text style={{ color: contrast.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 10 }}>
                     Text settings
                   </Text>
 
                   {/* Live Preview Box */}
                   <View
                     style={{
-                      backgroundColor: 'rgba(10, 12, 18, 0.72)',
+                      backgroundColor: contrast.surfaceSubtle,
                       borderRadius: 12,
                       padding: 12,
                       borderWidth: 1,
-                      borderColor: 'rgba(255,255,255,0.09)',
+                      borderColor: contrast.borderSubtle,
                       marginBottom: 12,
                     }}
                   >
-                    <Text style={{ color: '#64748b', fontSize: 10, fontWeight: '700', letterSpacing: 0.8, marginBottom: 5 }}>
+                    <Text style={{ color: contrast.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 0.8, marginBottom: 5 }}>
                       PREVIEW
                     </Text>
                     <Text
                       style={{
-                        color: '#e2e8f0',
+                        color: contrast.textPrimary,
                         fontSize: chatFontSize,
                         lineHeight: Math.round(chatFontSize * 1.45),
                         ...(resolveMessageFontFamily() ? { fontFamily: resolveMessageFontFamily() } : {}),
@@ -7048,7 +7066,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     maxLabel="20px"
                   />
 
-                  <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: '700', marginTop: 10, marginBottom: 6 }}>
+                  <Text style={{ color: contrast.textMuted, fontSize: 12, fontWeight: '700', marginTop: 10, marginBottom: 6 }}>
                     Message Font
                   </Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
@@ -7071,13 +7089,13 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                             paddingVertical: 6,
                             borderRadius: 10,
                             borderWidth: 1,
-                            borderColor: active ? palette.accent : 'rgba(255,255,255,0.14)',
-                            backgroundColor: active ? `rgba(${palette.accentRgb}, 0.16)` : 'rgba(255,255,255,0.04)',
+                            borderColor: active ? palette.accent : contrast.borderSubtle,
+                            backgroundColor: active ? `rgba(${palette.accentRgb}, 0.16)` : contrast.surfaceSubtle,
                           }}
                         >
                           <Text
                             style={{
-                              color: active ? palette.accent : '#cbd5e1',
+                              color: active ? contrast.accentText : contrast.textSecondary,
                               fontSize: 12,
                               fontWeight: '700',
                               ...(resolveMessageFontFamily(f.id)
@@ -7101,8 +7119,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       paddingVertical: 7,
                       borderRadius: 10,
                       borderWidth: 1,
-                      borderColor: 'rgba(255,255,255,0.14)',
-                      backgroundColor: 'rgba(255,255,255,0.04)',
+                      borderColor: contrast.borderSubtle,
+                      backgroundColor: contrast.surfaceSubtle,
                     }}
                     onPress={() => {
                       setChatFontSize(15);
@@ -7118,7 +7136,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     }}
                     activeOpacity={0.8}
                   >
-                    <Text style={{ color: '#e2e8f0', fontSize: 12, fontWeight: '600' }}>Reset text settings</Text>
+                    <Text style={{ color: contrast.textPrimary, fontSize: 12, fontWeight: '600' }}>Reset text settings</Text>
                   </TouchableOpacity>
 
                   {/* Expandable Color Rows */}
@@ -7160,9 +7178,9 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         key={item.key}
                         style={{
                           borderRadius: 12,
-                          backgroundColor: 'rgba(255,255,255,0.03)',
+                          backgroundColor: contrast.surfaceSubtle,
                           borderWidth: 1,
-                          borderColor: 'rgba(255,255,255,0.08)',
+                          borderColor: contrast.borderSubtle,
                           marginBottom: 8,
                           overflow: 'hidden',
                         }}
@@ -7186,15 +7204,15 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                 borderRadius: 6,
                                 backgroundColor: item.color,
                                 borderWidth: 1,
-                                borderColor: 'rgba(255,255,255,0.25)',
+                                borderColor: contrast.borderSubtle,
                               }}
                             />
-                            <Text style={{ color: '#e2e8f0', fontSize: 13, fontWeight: '600' }}>{item.label}</Text>
+                            <Text style={{ color: contrast.textPrimary, fontSize: 13, fontWeight: '600' }}>{item.label}</Text>
                           </View>
                           <AnimatedChevron
                             expanded={isOpen}
                             size={15}
-                            color={isOpen ? palette.accent : '#94a3b8'}
+                            color={isOpen ? contrast.accentText : contrast.textMuted}
                           />
                         </TouchableOpacity>
                         <AnimatedCollapsible expanded={isOpen}>
@@ -7245,7 +7263,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           }}
           activeOpacity={0.8}
         >
-          <Text style={[styles.appearanceDoneText, { color: palette.bgDark }]}>{t('chat.applyClose')}</Text>
+          <Text style={[styles.appearanceDoneText, { color: contrast.onAccent }]}>{t('chat.applyClose')}</Text>
         </TouchableOpacity>
       </BottomSheetModal>
       <HelpCenterModal
@@ -7268,6 +7286,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const screenBg = getScreenBg(palette, skin);
   const surfaceBg = getSurfaceBg(palette, skin);
   const subtleSurfaceBg = getSubtleSurfaceBg(palette, skin);
+  const c = getThemeContrastColors(palette, surfaceBg);
   return StyleSheet.create({
     safeArea: {
       flex: 1,
@@ -7294,12 +7313,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor: subtleSurfaceBg,
     },
     charHeaderName: {
-      color: colors.textPrimary,
+      color: c.textPrimary,
       fontSize: 16,
       fontWeight: '700',
     },
     costBadge: {
-      color: colors.textMuted,
+      color: c.textSecondary,
       fontSize: 11,
       marginTop: 1,
     },
@@ -7434,7 +7453,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       fontWeight: '500',
     },
     bubbleBotText: {
-      color: colors.textPrimary,
+      color: c.textPrimary,
       fontSize: 14,
       lineHeight: 21,
     },
@@ -7456,13 +7475,13 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       flexDirection: 'row',
       flexWrap: 'wrap',
       maxWidth: '100%',
-      backgroundColor: '#1C2232',
+      backgroundColor: surfaceBg,
       padding: 4,
       borderRadius: skin.id === 'ios' ? 20 : 12,
       marginTop: 6,
       gap: 4,
       borderWidth: 1,
-      borderColor: skin.id === 'ios' ? 'rgba(255, 255, 255, 0.20)' : 'rgba(255, 255, 255, 0.1)',
+      borderColor: skin.id === 'ios' ? 'rgba(255, 255, 255, 0.20)' : c.borderSubtle,
       ...(skin.id === 'ios'
         ? {
           backgroundColor: 'rgba(24, 26, 36, 0.72)',
@@ -7481,7 +7500,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       borderRadius: skin.id === 'ios' ? 999 : 10,
     },
     bubbleActionText: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 12,
       fontWeight: '600',
     },
@@ -7568,7 +7587,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       textShadowRadius: 3,
     },
     inlineEditCard: {
-      backgroundColor: skin.id === 'ios' ? 'rgba(26, 28, 38, 0.78)' : '#161B26',
+      backgroundColor: skin.id === 'ios' ? 'rgba(26, 28, 38, 0.78)' : surfaceBg,
       borderRadius: skin.id === 'ios' ? 22 : 16,
       padding: 14,
       marginBottom: 16,
@@ -7579,14 +7598,14 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
         : null),
     },
     inlineEditTitle: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 12,
       fontWeight: '700',
       marginBottom: 8,
     },
     inlineEditTextInput: {
-      color: '#FFFFFF',
-      backgroundColor: '#0F131D',
+      color: c.textPrimary,
+      backgroundColor: subtleSurfaceBg,
       borderRadius: 10,
       padding: 10,
       fontSize: 14,
@@ -7603,10 +7622,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingHorizontal: 12,
       paddingVertical: 6,
       borderRadius: 8,
-      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+      backgroundColor: c.surfaceSubtle,
     },
     inlineEditCancelText: {
-      color: 'rgba(255, 255, 255, 0.6)',
+      color: c.textSecondary,
       fontSize: 12,
     },
     inlineEditSaveBtn: {
@@ -7615,10 +7634,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingHorizontal: 12,
       paddingVertical: 6,
       borderRadius: 8,
-      backgroundColor: 'rgba(255, 255, 255, 0.15)',
+      backgroundColor: palette.accent,
     },
     inlineEditSaveText: {
-      color: '#FFFFFF',
+      color: c.onAccent,
       fontSize: 12,
       fontWeight: '700',
     },
@@ -7642,7 +7661,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       letterSpacing: 0.5,
     },
     refineBody: {
-      color: colors.textPrimary,
+      color: c.textPrimary,
       fontSize: 13,
       lineHeight: 18,
       fontStyle: 'italic',
@@ -7661,20 +7680,20 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       borderRadius: 8,
     },
     refineActionUseText: {
-      color: '#000000',
+      color: c.onAccent,
       fontSize: 12,
       fontWeight: '700',
     },
     refineActionDiscard: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+      backgroundColor: c.surfaceSubtle,
       paddingHorizontal: 12,
       paddingVertical: 6,
       borderRadius: 8,
     },
     refineActionDiscardText: {
-      color: colors.textSecondary,
+      color: c.textSecondary,
       fontSize: 12,
     },
     composerWrapper: {
@@ -7685,16 +7704,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingBottom: Platform.OS === 'ios' ? 14 : 10,
     },
     actionDeck: {
-      backgroundColor: GLASS.bgModal,
-      borderWidth: 1,
-      borderColor: GLASS.borderBright,
+      ...getCardSurfaceStyle(palette, skin),
       padding: 10,
       gap: 8,
       marginHorizontal: 12,
       marginBottom: 8,
-      borderRadius: 16,
       ...GLASS.backdropStrong,
-      ...GLASS.shadow,
     },
     actionDeckItem: {
       flexDirection: 'row',
@@ -7702,20 +7717,20 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingVertical: 8,
       paddingHorizontal: 12,
       borderRadius: 10,
-      backgroundColor: 'rgba(255, 255, 255, 0.04)',
+      backgroundColor: subtleSurfaceBg,
     },
     actionDeckText: {
-      color: colors.textPrimary,
+      color: c.textPrimary,
       fontSize: 13,
       fontWeight: '500',
     },
     actionDeckTitle: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 13,
       fontWeight: '700',
     },
     actionDeckSub: {
-      color: '#9ca3af',
+      color: c.textMuted,
       fontSize: 11,
       marginTop: 1,
     },
@@ -7740,10 +7755,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       marginRight: 8,
     },
     unifiedComposerCard: {
-      backgroundColor: GLASS.bgModal,
+      backgroundColor: surfaceBg,
       borderRadius: 22,
       borderWidth: 1.5,
-      borderColor: GLASS.borderBright,
+      borderColor: c.borderSubtle,
       paddingHorizontal: 14,
       paddingTop: 10,
       paddingBottom: 8,
@@ -7942,12 +7957,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
         : {}),
     },
     modalSheet: {
-      backgroundColor: '#121622',
+      backgroundColor: surfaceBg,
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
       padding: 20,
       borderTopWidth: 1,
-      borderTopColor: 'rgba(255, 255, 255, 0.1)',
+      borderTopColor: c.borderSubtle,
     },
     modalHeader: {
       flexDirection: 'row',
@@ -7955,10 +7970,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       alignItems: 'center',
       paddingBottom: 12,
       borderBottomWidth: 1,
-      borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+      borderBottomColor: c.borderSubtle,
     },
     modalTitle: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 16,
       fontWeight: '700',
     },
@@ -7966,8 +7981,8 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       padding: 12,
-      borderRadius: 12,
-      backgroundColor: 'rgba(255, 255, 255, 0.04)',
+      ...getCardSurfaceStyle(palette, skin),
+      backgroundColor: c.surfaceSubtle,
       marginBottom: 8,
     },
     sessionItemActive: {
@@ -7976,12 +7991,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       borderColor: `rgba(${palette.accentRgb}, 0.25)`,
     },
     sessionTitle: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 14,
       fontWeight: '600',
     },
     sessionMeta: {
-      color: 'rgba(255, 255, 255, 0.45)',
+      color: c.textMuted,
       fontSize: 11,
       marginTop: 2,
     },
@@ -7989,36 +8004,33 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: palette.accent,
+      ...getButtonSurfaceStyle(palette, skin, true),
       paddingVertical: 12,
-      borderRadius: 14,
       marginTop: 8,
     },
     newSessionBtnText: {
-      color: '#000000',
+      color: c.onAccent,
       fontSize: 13,
       fontWeight: '700',
     },
     scenarioCard: {
-      backgroundColor: 'rgba(255, 255, 255, 0.04)',
+      ...getCardSurfaceStyle(palette, skin),
+      backgroundColor: c.surfaceSubtle,
       padding: 14,
-      borderRadius: 14,
       marginBottom: 10,
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.08)',
     },
     scenarioCardActive: {
       borderColor: `rgba(${palette.accentRgb}, 0.3)`,
       backgroundColor: `rgba(${palette.accentRgb}, 0.06)`,
     },
     scenarioCardTitle: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 14,
       fontWeight: '700',
       marginBottom: 4,
     },
     scenarioCardDesc: {
-      color: 'rgba(255, 255, 255, 0.6)',
+      color: c.textSecondary,
       fontSize: 12,
       lineHeight: 17,
     },
@@ -8082,7 +8094,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       textAlign: 'center',
     },
     imageModalLabel: {
-      color: 'rgba(255, 255, 255, 0.7)',
+      color: c.textSecondary,
       fontSize: 12,
       fontWeight: '600',
       marginBottom: 6,
@@ -8091,22 +8103,22 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingHorizontal: 12,
       paddingVertical: 6,
       borderRadius: 20,
-      backgroundColor: '#1b1e28',
+      backgroundColor: c.surfaceSubtle,
       marginRight: 6,
       borderWidth: 1,
-      borderColor: 'transparent',
+      borderColor: c.borderSubtle,
     },
     styleChipActive: {
       backgroundColor: `rgba(${palette.accentRgb}, 0.15)`,
       borderColor: palette.accent,
     },
     styleChipText: {
-      color: 'rgba(255, 255, 255, 0.6)',
+      color: c.textSecondary,
       fontSize: 12,
       fontWeight: '600',
     },
     styleChipTextActive: {
-      color: palette.accent,
+      color: c.accentText,
     },
     imageErrorBox: {
       backgroundColor: 'rgba(255, 107, 107, 0.15)',
@@ -8148,7 +8160,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       borderRadius: 12,
     },
     generateArtBtnText: {
-      color: '#000',
+      color: c.onAccent,
       fontSize: 14,
       fontWeight: '700',
     },
@@ -8156,15 +8168,15 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: '#1E2330',
+      backgroundColor: c.surfaceSubtle,
       paddingHorizontal: 16,
       paddingVertical: 12,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.15)',
+      borderColor: c.borderSubtle,
     },
     insertArtBtnText: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 14,
       fontWeight: '700',
     },
@@ -8193,31 +8205,31 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       marginBottom: 8,
     },
     appearanceLabel: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 14,
       fontWeight: '700',
     },
     appearanceSub: {
-      color: '#8E8E93',
+      color: c.textSecondary,
       fontSize: 11,
       marginTop: 2,
     },
     appearanceSectionTitle: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 10,
       fontWeight: '800',
       letterSpacing: 1,
       marginBottom: 6,
     },
     appearanceInput: {
-      backgroundColor: '#1a1d29',
-      color: '#FFFFFF',
+      backgroundColor: c.surfaceSubtle,
+      color: c.textPrimary,
       borderRadius: 12,
       paddingHorizontal: 14,
       paddingVertical: 10,
       fontSize: 13,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: c.borderSubtle,
       marginBottom: 6,
     },
     uploadWallpaperBtn: {
@@ -8231,7 +8243,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       marginBottom: 6,
     },
     uploadWallpaperText: {
-      color: palette.bgDark,
+      color: c.onAccent,
       fontSize: 13,
       fontWeight: '800',
     },
@@ -8253,30 +8265,27 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     sliderPill: {
       flex: 1,
       paddingVertical: 8,
-      borderRadius: 10,
-      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+      ...getPillSurfaceStyle(palette, skin),
       alignItems: 'center',
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
     },
     sliderPillActive: {
       backgroundColor: palette.accent,
       borderColor: palette.accent,
     },
     sliderPillText: {
-      color: '#9ca3af',
+      color: c.textMuted,
       fontSize: 11,
       fontWeight: '700',
     },
     sliderPillTextActive: {
-      color: palette.bgDark,
+      color: c.onAccent,
       fontWeight: '800',
     },
     togglePill: {
       width: 44,
       height: 24,
       borderRadius: 12,
-      backgroundColor: 'rgba(255, 255, 255, 0.15)',
+      backgroundColor: c.surfaceSubtle,
       padding: 2,
       justifyContent: 'center',
     },
@@ -8293,20 +8302,19 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       alignSelf: 'flex-end',
     },
     appearanceDoneBtn: {
-      backgroundColor: palette.accent,
+      ...getButtonSurfaceStyle(palette, skin, true),
       paddingVertical: 12,
-      borderRadius: skin.buttonRadius,
       alignItems: 'center',
       marginTop: 14,
     },
     appearanceDoneText: {
-      color: palette.bgDark,
+      color: c.onAccent,
       fontSize: 14,
       fontWeight: '800',
     },
     personaNameInput: {
-      backgroundColor: '#1a1d29',
-      color: '#FFFFFF',
+      backgroundColor: subtleSurfaceBg,
+      color: c.textPrimary,
       borderRadius: 12,
       paddingHorizontal: 14,
       paddingVertical: 10,
@@ -8316,14 +8324,11 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       marginBottom: 12,
     },
     personaPersonalityInput: {
-      backgroundColor: '#1a1d29',
-      color: '#FFFFFF',
-      borderRadius: 12,
+      ...getInputSurfaceStyle(palette, skin),
+      color: c.textPrimary,
       paddingHorizontal: 14,
       paddingVertical: 10,
       fontSize: 13,
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
       minHeight: 70,
       marginBottom: 12,
     },
@@ -8343,9 +8348,9 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
         : skin.id === 'ios'
           ? {
             borderRadius: 18,
-            backgroundColor: 'rgba(255, 255, 255, 0.06)',
+            backgroundColor: c.surfaceSubtle,
             borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.14)',
+            borderColor: c.borderSubtle,
             borderTopColor: 'rgba(255, 255, 255, 0.28)',
           }
           : skin.id === 'material'
@@ -8356,10 +8361,9 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
             }
             : {
               borderRadius: skin.cardRadius,
-              backgroundColor: 'rgba(255, 255, 255, 0.045)',
+              backgroundColor: c.surfaceSubtle,
               borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.09)',
-              borderTopColor: 'rgba(255, 255, 255, 0.14)',
+              borderColor: c.borderSubtle,
             }),
     },
     personaSwitchCardActive:
@@ -8408,20 +8412,20 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       alignItems: 'center',
     },
     personaSwitchInitial: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 16,
       fontWeight: '800',
     },
     personaSwitchName: {
-      color: colors.textPrimary,
+      color: c.textPrimary,
       fontSize: 15,
       fontWeight: '700',
     },
     personaSwitchNameActive: {
-      color: palette.accent,
+      color: c.accentText,
     },
     personaSwitchBio: {
-      color: colors.textMuted,
+      color: c.textSecondary,
       fontSize: 12,
       marginTop: 2,
     },
@@ -8452,7 +8456,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
         }),
     },
     charProfileCardSheet: {
-      backgroundColor: '#10141f',
+      backgroundColor: surfaceBg,
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
       overflow: 'hidden',
@@ -8498,27 +8502,27 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingBottom: 32,
     },
     charProfileName: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 18,
       fontWeight: '800',
     },
     charProfileTagline: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 12,
       fontWeight: '600',
       marginTop: 2,
     },
     charProfileCreator: {
-      color: '#9ca3af',
+      color: c.textSecondary,
       fontSize: 11,
       marginTop: 2,
       marginBottom: 10,
     },
     charNameOverrideCard: {
-      backgroundColor: 'rgba(255, 255, 255, 0.04)',
+      backgroundColor: c.surfaceSubtle,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.09)',
+      borderColor: c.borderSubtle,
       padding: 10,
       marginBottom: 14,
       gap: 6,
@@ -8529,7 +8533,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       justifyContent: 'space-between',
     },
     charNameOverrideLabel: {
-      color: '#94a3b8',
+      color: c.textSecondary,
       fontSize: 10,
       fontWeight: '700',
       letterSpacing: 0.7,
@@ -8541,13 +8545,13 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingVertical: 2,
     },
     charNameOverrideBadgeText: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 10,
       fontWeight: '700',
     },
     charNameOverrideValue: {
       flex: 1,
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 14,
       fontWeight: '700',
     },
@@ -8558,13 +8562,13 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     },
     charNameOverrideInput: {
       flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.35)',
+      backgroundColor: c.surfaceSubtle,
       borderWidth: 1,
       borderColor: `rgba(${palette.accentRgb}, 0.45)`,
       borderRadius: 8,
       paddingHorizontal: 10,
       paddingVertical: 6,
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 13.5,
       fontWeight: '600',
     },
@@ -8572,12 +8576,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      backgroundColor: 'rgba(255, 255, 255, 0.07)',
+      backgroundColor: c.surfaceSubtle,
       borderRadius: 8,
       paddingHorizontal: 9,
       paddingVertical: 6,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.10)',
+      borderColor: c.borderSubtle,
     },
     charNameOverrideBtnPrimary: {
       alignItems: 'center',
@@ -8588,12 +8592,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingVertical: 6,
     },
     charNameOverrideBtnText: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 11.5,
       fontWeight: '700',
     },
     charNameOverrideHint: {
-      color: '#64748b',
+      color: c.textSecondary,
       fontSize: 10.5,
     },
     charProfileTagWrap: {
@@ -8603,20 +8607,20 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       marginBottom: 14,
     },
     charProfileTagChip: {
-      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+      backgroundColor: c.surfaceSubtle,
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: 6,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.08)',
+      borderColor: c.borderSubtle,
     },
     charProfileTagText: {
-      color: '#cbd5e1',
+      color: c.textPrimary,
       fontSize: 10.5,
       fontWeight: '600',
     },
     charProfileSectionTitle: {
-      color: '#9ca3af',
+      color: c.textSecondary,
       fontSize: 10.5,
       fontWeight: '800',
       letterSpacing: 0.8,
@@ -8624,21 +8628,21 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       textTransform: 'uppercase',
     },
     charProfileDescText: {
-      color: '#e2e8f0',
+      color: c.textPrimary,
       fontSize: 12.5,
       lineHeight: 18,
     },
     charProfileGreetingBox: {
-      backgroundColor: 'rgba(255, 255, 255, 0.04)',
+      backgroundColor: c.surfaceSubtle,
       padding: 12,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.08)',
+      borderColor: c.borderSubtle,
       marginTop: 4,
       marginBottom: 20,
     },
     charProfileGreetingText: {
-      color: '#e2e8f0',
+      color: c.textPrimary,
       fontSize: 12,
       lineHeight: 17,
       fontStyle: 'italic',
@@ -8677,9 +8681,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     },
     // ── Warden AI Memory Checkpoint Styles ──
     checkpointCardContainer: {
-      backgroundColor: 'rgba(16, 20, 30, 0.94)',
-      borderRadius: 16,
-      borderWidth: 1,
+      ...getCardSurfaceStyle(palette, skin),
       borderColor: `rgba(${palette.accentRgb}, 0.35)`,
       padding: 14,
       marginVertical: 6,
@@ -8690,12 +8692,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       justifyContent: 'space-between',
       alignItems: 'center',
       borderBottomWidth: 1,
-      borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+      borderBottomColor: c.borderSubtle,
       paddingBottom: 8,
       marginBottom: 8,
     },
     checkpointCardTitle: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 11,
       fontWeight: '800',
       letterSpacing: 1,
@@ -8709,7 +8711,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       borderColor: `rgba(${palette.accentRgb}, 0.25)`,
     },
     checkpointTagBadgeText: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 9.5,
       fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
       fontWeight: '700',
@@ -8719,7 +8721,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       marginBottom: 8,
     },
     checkpointMilestoneTitle: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 13,
       fontWeight: '800',
       letterSpacing: 0.3,
@@ -8731,12 +8733,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       gap: 6,
     },
     checkpointBulletDot: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 13,
       lineHeight: 18,
     },
     checkpointBulletText: {
-      color: '#cbd5e1',
+      color: c.textSecondary,
       fontSize: 12,
       lineHeight: 18,
       flex: 1,
@@ -8747,7 +8749,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       alignItems: 'center',
       gap: 8,
       borderTopWidth: 1,
-      borderTopColor: 'rgba(255, 255, 255, 0.06)',
+      borderTopColor: c.borderSubtle,
       paddingTop: 8,
     },
     checkpointPinBtn: {
@@ -8760,7 +8762,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       borderRadius: 8,
     },
     checkpointPinBtnText: {
-      color: palette.bgDark,
+      color: c.onAccent,
       fontSize: 11,
       fontWeight: '800',
     },
@@ -8768,7 +8770,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+      backgroundColor: c.surfaceSubtle,
       paddingHorizontal: 10,
       paddingVertical: 5,
       borderRadius: 8,
@@ -8776,7 +8778,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       borderColor: `rgba(${palette.accentRgb}, 0.2)`,
     },
     checkpointCopyBtnText: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 11,
       fontWeight: '700',
     },
@@ -8810,10 +8812,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     },
     headerMenuItemBorder: {
       borderTopWidth: 1,
-      borderTopColor: 'rgba(255, 255, 255, 0.06)',
+      borderTopColor: c.borderSubtle,
     },
     headerMenuItemText: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 13.5,
       fontWeight: '600',
     },
@@ -8851,14 +8853,11 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       alignItems: 'center',
       paddingHorizontal: 10,
       paddingVertical: 6,
-      borderRadius: 14,
-      backgroundColor: 'rgba(255, 255, 255, 0.07)',
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.12)',
+      ...getPillSurfaceStyle(palette, skin),
       minHeight: 30,
     },
     toolbarPillText: {
-      color: '#cbd5e1',
+      color: c.textPrimary,
       fontSize: 11.5,
       fontWeight: '700',
     },
@@ -8866,9 +8865,9 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       width: 30,
       height: 30,
       borderRadius: 15,
-      backgroundColor: 'rgba(255, 255, 255, 0.07)',
+      backgroundColor: c.surfaceSubtle,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.12)',
+      borderColor: c.borderSubtle,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -8885,9 +8884,9 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingHorizontal: 11,
       paddingVertical: 10,
       borderRadius: 14,
-      backgroundColor: 'rgba(255, 255, 255, 0.045)',
+      backgroundColor: c.surfaceSubtle,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.08)',
+      borderColor: c.borderSubtle,
     },
     actionGridIconBox: {
       width: 34,
@@ -8897,25 +8896,23 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       justifyContent: 'center',
     },
     actionGridTitle: {
-      color: '#f8fafc',
+      color: c.textPrimary,
       fontSize: 12.5,
       fontWeight: '700',
     },
     actionGridSub: {
-      color: '#94a3b8',
+      color: c.textSecondary,
       fontSize: 10.5,
       marginTop: 1,
     },
     settingsBentoCard: {
+      ...getCardSurfaceStyle(palette, skin),
       backgroundColor: subtleSurfaceBg,
-      borderRadius: skin.cardRadius,
       paddingHorizontal: 14,
       paddingVertical: 12,
-      borderWidth: skin.cardBorderWidth,
-      borderColor: 'rgba(255, 255, 255, 0.08)',
     },
     settingsCardTitle: {
-      color: '#f8fafc',
+      color: c.textPrimary,
       fontSize: 14,
       fontWeight: '600',
     },
@@ -8926,17 +8923,17 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingVertical: 11,
     },
     settingsRowLabel: {
-      color: '#e2e8f0',
+      color: c.textPrimary,
       fontSize: 13.5,
       fontWeight: '500',
     },
     settingsRowValue: {
-      color: '#94a3b8',
+      color: c.textSecondary,
       fontSize: 13,
     },
     settingsHairline: {
       height: 1,
-      backgroundColor: 'rgba(255, 255, 255, 0.07)',
+      backgroundColor: c.borderSubtle,
     },
     settingsSubHeader: {
       flexDirection: 'row',
@@ -8946,27 +8943,24 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingVertical: 2,
     },
     settingsSubHeaderTitle: {
-      color: '#f8fafc',
+      color: c.textPrimary,
       fontSize: 15.5,
       fontWeight: '700',
     },
     settingsValueBadge: {
       paddingHorizontal: 10,
       paddingVertical: 4,
-      borderRadius: 8,
-      backgroundColor: 'rgba(255, 255, 255, 0.06)',
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.12)',
+      ...getPillSurfaceStyle(palette, skin),
       minWidth: 52,
       alignItems: 'center',
     },
     settingsValueBadgeText: {
-      color: '#f8fafc',
+      color: c.textPrimary,
       fontSize: 13,
       fontWeight: '600',
     },
     settingsHelperText: {
-      color: '#94a3b8',
+      color: c.textSecondary,
       fontSize: 11.5,
       lineHeight: 16,
       marginTop: 4,

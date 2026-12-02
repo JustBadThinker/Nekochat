@@ -67,10 +67,19 @@ import { storageService } from '../services/storageService';
 import { confirmAction } from '../utils/platformAlert';
 import { GLASS } from '../theme/glassTheme';
 import { useTheme } from '../theme/ThemeContext';
-import { UiSkinTokens, getScreenBg, getSubtleSurfaceBg, getSurfaceBg } from '../theme/skins';
+import {
+  UiSkinTokens,
+  getButtonSurfaceStyle,
+  getCardSurfaceStyle,
+  getInputSurfaceStyle,
+  getPillSurfaceStyle,
+  getScreenBg,
+  getSubtleSurfaceBg,
+  getSurfaceBg,
+} from '../theme/skins';
 import { AnimatedTabTransition } from '../components/SmoothTransition';
 import { useTranslation } from '../i18n/LanguageContext';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -102,7 +111,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
   onMatchModeChange,
   onScrollDirectionChange,
 }) => {
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
   const insets = useSafeAreaInsets();
@@ -1126,13 +1135,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
           >
             <Compass
               size={13}
-              color={activeTab === 'community' ? palette.accent : '#9ca3af'}
+              color={activeTab === 'community' ? contrast.accentText : '#9ca3af'}
               style={{ marginRight: 5 }}
             />
             <Text
               style={[
                 styles.communityTagText,
-                activeTab === 'community' && { color: palette.accent, fontWeight: '700' },
+                activeTab === 'community' && { color: contrast.accentText, fontWeight: '700' },
               ]}
             >
               {t('discover.exploreAll')}
@@ -1153,13 +1162,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
           >
             <Bookmark
               size={13}
-              color={activeTab === 'library' ? palette.accent : '#9ca3af'}
+              color={activeTab === 'library' ? contrast.accentText : '#9ca3af'}
               style={{ marginRight: 5 }}
             />
             <Text
               style={[
                 styles.communityTagText,
-                activeTab === 'library' && { color: palette.accent, fontWeight: '700' },
+                activeTab === 'library' && { color: contrast.accentText, fontWeight: '700' },
               ]}
             >
               {t('discover.myLibrary')} ({characters.length})
@@ -1182,10 +1191,10 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
             onPress={handleCycleSort}
             activeOpacity={0.8}
           >
-            <Text style={[styles.communityTagText, { color: palette.accent, fontWeight: '700' }]}>
+            <Text style={[styles.communityTagText, { color: contrast.accentText, fontWeight: '700' }]}>
               {sortCycleLabel}
             </Text>
-            <ChevronDown size={12} color={palette.accent} style={{ marginLeft: 4 }} />
+            <ChevronDown size={12} color={contrast.accentText} style={{ marginLeft: 4 }} />
           </TouchableOpacity>
 
           {/* Quick SFW / NSFW toggle pill */}
@@ -1252,7 +1261,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 <Text
                   style={[
                     styles.communityTagText,
-                    isSelected && { color: palette.accent, fontWeight: '700' },
+                    isSelected && { color: contrast.accentText, fontWeight: '700' },
                   ]}
                 >
                   {chip.value === 'all' ? t('discover.allTags') : `#${chip.value}`}
@@ -1311,11 +1320,11 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
             </View>
           ) : forYouItems.length === 0 ? (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }}>
-              <Sparkles size={28} color={palette.accent} />
-              <Text style={{ color: '#f8fafc', fontSize: 15, fontWeight: '700', marginTop: 10 }}>
+              <Sparkles size={28} color={contrast.accentText} />
+              <Text style={{ color: contrast.textPrimary, fontSize: 15, fontWeight: '700', marginTop: 10 }}>
                 No recommendations ready yet
               </Text>
-              <Text style={{ color: '#94a3b8', fontSize: 12.5, textAlign: 'center', marginTop: 4 }}>
+              <Text style={{ color: contrast.textSecondary, fontSize: 12.5, textAlign: 'center', marginTop: 4 }}>
                 Like, follow creators, or chat with a few characters to tune your For You feed.
               </Text>
             </View>
@@ -1596,7 +1605,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                           }}
                           activeOpacity={0.85}
                         >
-                          <Text style={{ color: palette.bgDark, fontSize: 13.5, fontWeight: '800' }}>Start Chat</Text>
+                          <Text style={{ color: contrast.onAccent, fontSize: 13.5, fontWeight: '800' }}>Start Chat</Text>
                         </TouchableOpacity>
                       </LinearGradient>
                     </View>
@@ -2011,9 +2020,9 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
               style={{
                 maxHeight: '86%',
                 borderRadius: 22,
-                backgroundColor: 'rgba(18, 22, 34, 0.94)',
+                backgroundColor: getSurfaceBg(palette, skin),
                 borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.12)',
+                borderColor: contrast.borderSubtle,
                 overflow: 'hidden',
               }}
             >
@@ -2026,14 +2035,14 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                   paddingHorizontal: 18,
                   paddingVertical: 14,
                   borderBottomWidth: 1,
-                  borderBottomColor: 'rgba(255,255,255,0.08)',
+                  borderBottomColor: contrast.borderSubtle,
                 }}
               >
                 <View style={{ flex: 1, paddingRight: 12 }}>
-                  <Text style={{ color: '#f8fafc', fontSize: 16.5, fontWeight: '800' }} numberOfLines={2}>
+                  <Text style={{ color: contrast.textPrimary, fontSize: 16.5, fontWeight: '800' }} numberOfLines={2}>
                     {forYouReadMoreChar.name}
                   </Text>
-                  <Text style={{ color: '#94a3b8', fontSize: 12, marginTop: 2 }}>
+                  <Text style={{ color: contrast.textMuted, fontSize: 12, marginTop: 2 }}>
                     @{(forYouReadMoreChar.creatorName || 'creator').replace(/^@+/, '')}
                   </Text>
                 </View>
@@ -2043,12 +2052,12 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     width: 32,
                     height: 32,
                     borderRadius: 16,
-                    backgroundColor: 'rgba(255,255,255,0.08)',
+                    backgroundColor: contrast.surfaceSubtle,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <X size={17} color="#f8fafc" />
+                  <X size={17} color={contrast.textPrimary} />
                 </TouchableOpacity>
               </View>
 
@@ -2061,7 +2070,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 {loadingForYouDetail && !forYouReadMoreDetail && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                     <ActivityIndicator size="small" color={palette.accent} />
-                    <Text style={{ color: '#94a3b8', fontSize: 12 }}>Loading full description...</Text>
+                    <Text style={{ color: contrast.textMuted, fontSize: 12 }}>Loading full description...</Text>
                   </View>
                 )}
                 <RichHtmlRenderer
@@ -2104,7 +2113,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                   }}
                   activeOpacity={0.85}
                 >
-                  <Text style={{ color: palette.bgDark, fontSize: 14.5, fontWeight: '800' }}>Start Chat</Text>
+                  <Text style={{ color: contrast.onAccent, fontSize: 14.5, fontWeight: '800' }}>Start Chat</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -2124,21 +2133,16 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
             style={StyleSheet.absoluteFill}
           >
             <Animated.View
-              style={{
-                position: 'absolute',
-                top: 56,
-                left: 14,
-                width: 220,
-                borderRadius: 16,
-                backgroundColor: 'rgba(14, 17, 26, 0.98)',
-                borderWidth: 1,
-                borderColor: `rgba(${palette.accentRgb}, 0.35)`,
-                padding: 6,
-                zIndex: 1000,
-                shadowColor: '#000',
-                shadowOpacity: 0.55,
-                shadowRadius: 16,
-                elevation: 31,
+              style={[
+                getCardSurfaceStyle(palette, skin),
+                {
+                  position: 'absolute',
+                  top: 56,
+                  left: 14,
+                  width: 220,
+                  padding: 6,
+                  zIndex: 1000,
+                  elevation: 31,
                 opacity: catalogDropdownAnim,
                 transform: [
                   {
@@ -2154,7 +2158,8 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     }),
                   },
                 ],
-              }}
+              },
+              ]}
             >
               {[
                 { id: 'catalog' as const, label: 'Catalog Grid', sub: 'Browse & filter all', Icon: LayoutGrid },
@@ -2181,14 +2186,14 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     }}
                     activeOpacity={0.8}
                   >
-                    <opt.Icon size={15} color={active ? palette.accent : '#94a3b8'} />
+                    <opt.Icon size={15} color={active ? contrast.accentText : contrast.textMuted} />
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: active ? palette.accent : '#f8fafc', fontSize: 13, fontWeight: '700' }}>
+                      <Text style={{ color: active ? contrast.accentText : contrast.textPrimary, fontSize: 13, fontWeight: '700' }}>
                         {opt.label}
                       </Text>
-                      <Text style={{ color: '#94a3b8', fontSize: 10.5 }}>{opt.sub}</Text>
+                      <Text style={{ color: contrast.textMuted, fontSize: 10.5 }}>{opt.sub}</Text>
                     </View>
-                    {active && <Check size={14} color={palette.accent} />}
+                    {active && <Check size={14} color={contrast.accentText} />}
                   </TouchableOpacity>
                 );
               })}
@@ -2289,6 +2294,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const screenBg = getScreenBg(palette, skin);
   const surfaceBg = getSurfaceBg(palette, skin);
   const subtleSurfaceBg = getSubtleSurfaceBg(palette, skin);
+  const c = getThemeContrastColors(palette, screenBg);
   return StyleSheet.create({
     container: {
       flex: 1,
@@ -2353,7 +2359,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     brandTitleText: {
       fontSize: 16,
       fontWeight: '800',
-      color: '#FFFFFF',
+      color: c.textPrimary,
       letterSpacing: -0.3,
     },
     brandDotLime: {
@@ -2381,7 +2387,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       width: 32,
       height: 32,
       borderRadius: 16,
-      backgroundColor: '#1b1a2e',
+      backgroundColor: subtleSurfaceBg,
       borderWidth: 1.5,
       borderColor: palette.accent,
       alignItems: 'center',
@@ -2425,10 +2431,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     topPrimaryBtnText: {
       fontSize: 11.5,
       fontWeight: '700',
-      color: '#9ca3af',
+      color: c.textSecondary,
     },
     topPrimaryBtnTextActive: {
-      color: '#000000',
+      color: c.onAccent,
       fontWeight: '800',
     },
     subHeader: {
@@ -2438,7 +2444,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingHorizontal: 12,
       paddingVertical: 7,
       borderBottomWidth: 1,
-      borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+      borderBottomColor: c.borderSubtle,
       backgroundColor: 'transparent',
     },
     viewSwitcher: {
@@ -2447,7 +2453,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor: surfaceBg,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: c.borderSubtle,
       padding: 2.5,
       gap: 4,
     },
@@ -2464,20 +2470,20 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     viewTabBtnText: {
       fontSize: 10.5,
       fontWeight: '700',
-      color: '#FFFFFF',
+      color: c.textPrimary,
     },
     viewTabBtnTextActive: {
-      color: '#000000',
+      color: c.onAccent,
     },
     greenPulseDot: {
       width: 5,
       height: 5,
       borderRadius: 2.5,
-      backgroundColor: '#000000',
+      backgroundColor: c.onAccent,
       marginLeft: 4,
     },
     libraryCountPill: {
-      backgroundColor: '#1b1e28',
+      backgroundColor: c.surfaceSubtle,
       borderRadius: 4,
       paddingHorizontal: 4,
       paddingVertical: 1,
@@ -2486,7 +2492,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     libraryCountText: {
       fontSize: 9,
       fontWeight: '700',
-      color: '#d1d5db',
+      color: c.textSecondary,
     },
     subHeaderRight: {
       flexDirection: 'row',
@@ -2496,16 +2502,14 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     sourcePillSwitch: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: surfaceBg,
-      borderRadius: 8,
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      ...getPillSurfaceStyle(palette, skin),
+      borderRadius: skin.buttonRadius,
       padding: 2,
     },
     sourcePillBtn: {
       paddingHorizontal: 8,
       paddingVertical: 3.5,
-      borderRadius: 6,
+      borderRadius: Math.max(0, skin.buttonRadius - 2),
     },
     sourcePillBtnActive: {
       backgroundColor: palette.accent,
@@ -2513,10 +2517,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     sourcePillText: {
       fontSize: 9.5,
       fontWeight: '700',
-      color: '#9ca3af',
+      color: c.textMuted,
     },
     sourcePillTextActive: {
-      color: '#000000',
+      color: c.onAccent,
     },
     iconBtn: {
       width: 26,
@@ -2562,10 +2566,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     searchBarWrapper: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: GLASS.bgSubtle,
-      borderWidth: 1,
-      borderColor: GLASS.border,
-      borderRadius: 12,
+      ...getInputSurfaceStyle(palette, skin),
       paddingHorizontal: 10,
       height: 36,
       ...GLASS.backdrop,
@@ -2576,7 +2577,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     searchInput: {
       flex: 1,
       fontSize: 11,
-      color: '#FFFFFF',
+      color: c.textPrimary,
       padding: 0,
     },
     clearBtn: {
@@ -2585,7 +2586,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     enterBadge: {
       backgroundColor: subtleSurfaceBg,
       borderWidth: 1,
-      borderColor: '#22293d',
+      borderColor: c.borderSubtle,
       paddingHorizontal: 5,
       paddingVertical: 2,
       borderRadius: 4,
@@ -2593,7 +2594,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     enterBadgeText: {
       fontSize: 8.5,
       fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-      color: '#9ca3af',
+      color: c.textMuted,
       fontWeight: '700',
     },
     tagStripContainer: {
@@ -2606,10 +2607,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     tagDrawerBtn: {
       width: 28,
       height: 28,
-      borderRadius: 7,
-      backgroundColor: GLASS.bgSubtle,
-      borderWidth: 1,
-      borderColor: GLASS.border,
+      ...getButtonSurfaceStyle(palette, skin),
       alignItems: 'center',
       justifyContent: 'center',
       ...GLASS.backdrop,
@@ -2623,10 +2621,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       flexWrap: 'wrap',
     },
     communityTagChip: {
-      backgroundColor: GLASS.bgSubtle,
-      borderWidth: 1,
-      borderColor: GLASS.border,
-      borderRadius: 8,
+      ...getPillSurfaceStyle(palette, skin),
       paddingHorizontal: 9,
       paddingVertical: 4,
       ...GLASS.backdrop,
@@ -2638,19 +2633,16 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     communityTagText: {
       fontSize: 10.5,
       fontWeight: '600',
-      color: '#9ca3af',
+      color: c.textMuted,
     },
     communityTagTextActive: {
-      color: '#000000',
+      color: c.onAccent,
       fontWeight: '800',
     },
     expandChevronBtn: {
       width: 26,
       height: 26,
-      borderRadius: 7,
-      backgroundColor: surfaceBg,
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      ...getButtonSurfaceStyle(palette, skin),
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -2665,10 +2657,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     pillGroup: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: GLASS.bgSubtle,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: GLASS.border,
+      ...getPillSurfaceStyle(palette, skin),
       padding: 2,
       overflow: 'hidden',
       ...GLASS.backdrop,
@@ -2676,10 +2665,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     pillGroupFull: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: GLASS.bgSubtle,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: GLASS.border,
+      ...getPillSurfaceStyle(palette, skin),
       padding: 2,
       width: '100%',
       justifyContent: 'space-between',
@@ -2691,7 +2677,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       justifyContent: 'center',
       paddingHorizontal: 8,
       paddingVertical: 6.5,
-      borderRadius: 16,
+      borderRadius: Math.max(0, skin.pillRadius - 2),
       minHeight: 30,
       flex: 1,
     },
@@ -2701,10 +2687,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     pillSegmentText: {
       fontSize: 11.5,
       fontWeight: '700',
-      color: '#9ca3af',
+      color: c.textMuted,
     },
     pillSegmentTextActive: {
-      color: '#000000',
+      color: c.onAccent,
     },
     scopeRow: {
       paddingHorizontal: 12,
@@ -2720,10 +2706,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     sortDropdownBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: GLASS.bgSubtle,
-      borderWidth: 1,
-      borderColor: GLASS.border,
-      borderRadius: 8,
+      ...getButtonSurfaceStyle(palette, skin),
       paddingHorizontal: 8,
       paddingVertical: 4,
       ...GLASS.backdrop,
@@ -2731,20 +2714,16 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     sortDropdownText: {
       fontSize: 10,
       fontWeight: '700',
-      color: '#e2e8f0',
+      color: c.textPrimary,
     },
     sortDropdownMenu: {
       position: 'absolute',
       top: 215,
       left: 12,
       zIndex: 999,
-      backgroundColor: GLASS.bgModal,
-      borderWidth: 1,
-      borderColor: GLASS.borderBright,
-      borderRadius: 10,
+      ...getCardSurfaceStyle(palette, skin),
       padding: 4,
       ...GLASS.backdropStrong,
-      ...GLASS.shadow,
     },
     sortMenuItem: {
       paddingHorizontal: 12,
@@ -2757,10 +2736,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     sortMenuItemText: {
       fontSize: 10.5,
       fontWeight: '600',
-      color: '#9ca3af',
+      color: c.textMuted,
     },
     sortMenuItemTextActive: {
-      color: '#000000',
+      color: c.onAccent,
       fontWeight: '800',
     },
     sortDropdownBtnActive: {
@@ -2774,14 +2753,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     scopeMenuCard: {
       position: 'absolute',
       minWidth: 215,
-      backgroundColor: GLASS.bgModal,
-      borderWidth: 1,
-      borderColor: GLASS.borderBright,
-      borderRadius: 16,
+      ...getCardSurfaceStyle(palette, skin),
       padding: 6,
       gap: 4,
       ...GLASS.backdropStrong,
-      ...GLASS.shadow,
     },
     scopeMenuItem: {
       flexDirection: 'row',
@@ -2809,17 +2784,17 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       flex: 1,
       fontSize: 12,
       fontWeight: '700',
-      color: '#e2e8f0',
+      color: c.textPrimary,
     },
     scopeMenuTextActive: {
-      color: '#000000',
+      color: c.onAccent,
       fontWeight: '800',
     },
     scopeCountBadge: {
       paddingHorizontal: 6,
       paddingVertical: 2,
       borderRadius: 8,
-      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+      backgroundColor: c.surfaceSubtle,
     },
     scopeCountBadgeActive: {
       backgroundColor: 'rgba(0, 0, 0, 0.16)',
@@ -2830,13 +2805,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       color: palette.accent,
     },
     scopeCountBadgeTextActive: {
-      color: '#000000',
+      color: c.onAccent,
     },
     countBadge: {
-      backgroundColor: GLASS.bgSubtle,
-      borderWidth: 1,
-      borderColor: GLASS.border,
-      borderRadius: 12,
+      ...getPillSurfaceStyle(palette, skin),
       paddingHorizontal: 9,
       paddingVertical: 3.5,
       ...GLASS.backdrop,
@@ -2844,7 +2816,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     countBadgeText: {
       fontSize: 9.5,
       fontWeight: '600',
-      color: '#9ca3af',
+      color: c.textMuted,
     },
     cardsContainer: {
       paddingHorizontal: 12,
@@ -2861,7 +2833,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     },
     loaderText: {
       fontSize: 11.5,
-      color: '#9ca3af',
+      color: c.textMuted,
       marginTop: 10,
     },
     footerLoader: {
@@ -2881,10 +2853,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       justifyContent: 'center',
       paddingVertical: 40,
       paddingHorizontal: 20,
-      backgroundColor: surfaceBg,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      ...getCardSurfaceStyle(palette, skin),
       marginTop: 10,
     },
     errorContainer: {
@@ -2918,7 +2887,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     },
     errorDesc: {
       fontSize: 11,
-      color: '#9ca3af',
+      color: c.textMuted,
       textAlign: 'center',
       lineHeight: 16,
       maxWidth: 300,
@@ -2940,12 +2909,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     errorRetryBtnText: {
       fontSize: 11,
       fontWeight: '800',
-      color: '#000000',
+      color: c.onAccent,
     },
     errorSwitchBtn: {
-      backgroundColor: '#181c28',
+      backgroundColor: surfaceBg,
       borderWidth: 1,
-      borderColor: '#262c3f',
+      borderColor: c.borderSubtle,
       paddingHorizontal: 12,
       paddingVertical: 7,
       borderRadius: 10,
@@ -2953,17 +2922,17 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     errorSwitchBtnText: {
       fontSize: 11,
       fontWeight: '600',
-      color: '#e2e8f0',
+      color: c.textPrimary,
     },
     emptyTitle: {
       fontSize: 13,
       fontWeight: '700',
-      color: '#e2e8f0',
+      color: c.textPrimary,
       marginBottom: 4,
     },
     emptyDesc: {
       fontSize: 11,
-      color: '#9ca3af',
+      color: c.textSecondary,
       textAlign: 'center',
       lineHeight: 16,
       maxWidth: 280,
@@ -2974,10 +2943,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       gap: 10,
     },
     creatorCard: {
-      backgroundColor: GLASS.bg,
+      backgroundColor: surfaceBg,
       borderRadius: 16,
       borderWidth: 1,
-      borderColor: GLASS.borderBright,
+      borderColor: c.borderSubtle,
       padding: 12,
       ...GLASS.backdrop,
       ...GLASS.shadow,
@@ -3005,11 +2974,11 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     creatorCardName: {
       fontSize: 13,
       fontWeight: '700',
-      color: '#FFFFFF',
+      color: c.textPrimary,
     },
     creatorBotCount: {
       fontSize: 10,
-      color: '#9ca3af',
+      color: c.textSecondary,
       marginTop: 2,
     },
     creatorFollowBtn: {
@@ -3018,7 +2987,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       borderRadius: 10,
       backgroundColor: subtleSurfaceBg,
       borderWidth: 1,
-      borderColor: '#22293d',
+      borderColor: c.borderSubtle,
     },
     creatorFollowBtnActive: {
       backgroundColor: palette.accent,
@@ -3027,14 +2996,14 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     creatorFollowBtnText: {
       fontSize: 10.5,
       fontWeight: '700',
-      color: '#FFFFFF',
+      color: c.textPrimary,
     },
     creatorFollowBtnTextActive: {
-      color: '#000000',
+      color: c.onAccent,
     },
     creatorSampleText: {
       fontSize: 10.5,
-      color: '#9ca3af',
+      color: c.textMuted,
       marginTop: 8,
     },
     viewBotsBtn: {

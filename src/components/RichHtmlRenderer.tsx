@@ -18,6 +18,7 @@ import {
   TextStyle,
 } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
+import { isLightColor } from '../theme/colors';
 import { openSafeExternalUrl, sanitizeExternalHttpUrl } from '../utils/safeExternalUrl';
 
 export type TextAlignMode = 'left' | 'center' | 'right';
@@ -441,12 +442,16 @@ const RichImageBlock: React.FC<{ url: string; align: TextAlignMode; alt?: string
 
 export const RichHtmlRenderer: React.FC<RichHtmlRendererProps> = ({
   content,
-  baseColor = '#e2e8f0',
+  baseColor,
   fontSize = 13.5,
   lineHeight = 20,
 }) => {
-  const { palette } = useTheme();
-  const blocks = useMemo(() => parseRichContent(content, palette.accent), [content, palette.accent]);
+  const { palette, contrast } = useTheme();
+  const resolvedBaseColor = baseColor ?? contrast.textPrimary;
+  const blocks = useMemo(
+    () => parseRichContent(content, contrast.accentText),
+    [content, contrast.accentText]
+  );
 
   if (blocks.length === 0) return null;
 
@@ -454,7 +459,7 @@ export const RichHtmlRenderer: React.FC<RichHtmlRendererProps> = ({
     <View style={styles.container}>
       {blocks.map((block, idx) => {
         if (block.type === 'hr') {
-          return <View key={idx} style={styles.hrLine} />;
+          return <View key={idx} style={[styles.hrLine, { backgroundColor: contrast.borderSubtle }]} />;
         }
 
         if (block.type === 'image') {
@@ -474,7 +479,7 @@ export const RichHtmlRenderer: React.FC<RichHtmlRendererProps> = ({
 
         const textAlignStyle: TextStyle = {
           textAlign: block.align,
-          color: baseColor,
+          color: resolvedBaseColor,
           fontSize: computedFontSize,
           lineHeight: computedLineHeight,
         };
@@ -484,7 +489,7 @@ export const RichHtmlRenderer: React.FC<RichHtmlRendererProps> = ({
             key={idx}
             style={[
               styles.textBlock,
-              block.quote && [styles.quoteBlock, { borderLeftColor: palette.accent }],
+              block.quote && [styles.quoteBlock, { borderLeftColor: palette.accent, backgroundColor: contrast.surfaceSubtle }],
               block.heading ? styles.headingBlock : null,
             ]}
           >
@@ -516,11 +521,14 @@ export const RichHtmlRenderer: React.FC<RichHtmlRendererProps> = ({
                         : sp.strike
                         ? 'line-through'
                         : 'none',
-                    color: sp.color || baseColor,
+                    color:
+                      contrast.isLight && sp.color && isLightColor(sp.color)
+                        ? resolvedBaseColor
+                        : sp.color || resolvedBaseColor,
                     ...(sp.code
                       ? {
                           fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-                          backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                          backgroundColor: contrast.surfaceSubtle,
                         }
                       : null),
                     ...(sp.mark

@@ -49,6 +49,13 @@ export interface UiSkinSurfaceOverrides {
   cardFrameStyle?: CardFrameStyle;
   keycapLipWidth?: number;
   specularRimOpacity?: number;
+  cardBorderColor?: string;
+  cardShadowColor?: string;
+  cardShadowOffsetX?: number;
+  cardShadowOffsetY?: number;
+  cardShadowOpacity?: number;
+  cardShadowRadius?: number;
+  cardElevation?: number;
   userBubbleBg?: string;
   aiBubbleBg?: string;
 }

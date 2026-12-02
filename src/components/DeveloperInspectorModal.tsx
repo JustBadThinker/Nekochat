@@ -42,6 +42,7 @@ import {
 } from 'lucide-react-native';
 import { BottomSheetModal, BottomSheetScrollView } from './BottomSheetModal';
 import { useTheme } from '../theme/ThemeContext';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 import { storageService } from '../services/storageService';
 import { getSqliteConversationRepository, SessionMemoryRecord } from '../services/sqliteDatabase';
 import {
@@ -129,7 +130,8 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
   initialTab = 'overview',
   config,
 }) => {
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
+  const styles = React.useMemo(() => createStyles(palette), [palette]);
   const isM3 = skin.id === 'material';
   const surfaceBg = getSurfaceBg(palette, skin);
   const subtleBg = getSubtleSurfaceBg(palette, skin);
@@ -759,11 +761,11 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
                 ]}
               >
                 {seedingStress ? (
-                  <ActivityIndicator size="small" color={palette.bgDark} />
+                  <ActivityIndicator size="small" color={contrast.onAccent} />
                 ) : (
-                  <Zap size={13} color={palette.bgDark} />
+                  <Zap size={13} color={contrast.onAccent} />
                 )}
-                <Text style={{ color: palette.bgDark, fontSize: 12, fontWeight: '800' }}>
+                <Text style={{ color: contrast.onAccent, fontSize: 12, fontWeight: '800' }}>
                   Seed 120-Msg Chat
                 </Text>
               </TouchableOpacity>
@@ -912,7 +914,7 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
                           <View style={[styles.statusDot, { backgroundColor: dotColor }]} />
                           <Text style={styles.cleanKey} numberOfLines={1}>{sec.label}</Text>
                         </View>
-                        <Text style={{ color: '#cbd5e1', fontSize: 11.5, fontFamily: monoFont }}>
+                        <Text style={{ color: contrast.textPrimary, fontSize: 11.5, fontFamily: monoFont }}>
                           {sec.tokens} tok ({pct}%)
                         </Text>
                       </View>
@@ -932,7 +934,7 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
                       ) : (
                         <ChevronRight size={13} color="#e2e8f0" />
                       )}
-                      <Text style={{ color: '#e2e8f0', fontSize: 11.5, fontWeight: '700' }}>
+                      <Text style={{ color: contrast.textPrimary, fontSize: 11.5, fontWeight: '700' }}>
                         {rawPromptExpanded ? 'Hide Raw System Prompt' : 'View Raw System Prompt'}
                       </Text>
                     </View>
@@ -997,7 +999,7 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
                         ]}
                       >
                         <View style={styles.msgMetaRow}>
-                          <Text style={{ color: '#F8FAFC', fontSize: 12, fontWeight: '700', flex: 1 }} numberOfLines={1}>
+                          <Text style={{ color: contrast.textPrimary, fontSize: 12, fontWeight: '700', flex: 1 }} numberOfLines={1}>
                             {entry.label}{entry.model ? ` · ${entry.model}` : ''}
                           </Text>
                           <Text style={{ color: '#64748B', fontSize: 10.5, fontFamily: monoFont }}>
@@ -1294,7 +1296,7 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
                       style={[styles.secondaryBtn, { borderColor: 'rgba(255,255,255,0.16)' }]}
                       activeOpacity={0.8}
                     >
-                      <Text style={{ color: '#e2e8f0', fontSize: 11.5, fontWeight: '700' }}>
+                      <Text style={{ color: contrast.textPrimary, fontSize: 11.5, fontWeight: '700' }}>
                         Pull Turn #1 Keyword
                       </Text>
                     </TouchableOpacity>
@@ -1305,11 +1307,11 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
                       activeOpacity={0.85}
                     >
                       {recallRunning ? (
-                        <ActivityIndicator size="small" color={palette.bgDark} />
+                        <ActivityIndicator size="small" color={contrast.onAccent} />
                       ) : (
                         <>
-                          <Play size={13} color={palette.bgDark} />
-                          <Text style={{ color: palette.bgDark, fontSize: 12, fontWeight: '800' }}>Run Recall</Text>
+                          <Play size={13} color={contrast.onAccent} />
+                          <Text style={{ color: contrast.onAccent, fontSize: 12, fontWeight: '800' }}>Run Recall</Text>
                         </>
                       )}
                     </TouchableOpacity>
@@ -1337,7 +1339,7 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
                         >
                           {recallHits.length > 0 ? `PASS · ${recallHits.length} Hit(s) Found` : 'NO HIT Outside Excluded Window'}
                         </Text>
-                        <Text style={{ color: '#cbd5e1', fontSize: 10.5, fontFamily: monoFont }}>
+                        <Text style={{ color: contrast.textSecondary, fontSize: 10.5, fontFamily: monoFont }}>
                           {recallEngineUsed}
                         </Text>
                       </View>
@@ -1355,7 +1357,7 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
                               score {hit.score.toFixed(2)}
                             </Text>
                           </View>
-                          <Text style={{ color: '#E2E8F0', fontSize: 12, lineHeight: 17, marginTop: 3 }}>
+                          <Text style={{ color: contrast.textPrimary, fontSize: 12, lineHeight: 17, marginTop: 3 }}>
                             {hit.content}
                           </Text>
                         </View>
@@ -1436,7 +1438,7 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
                         <Text style={{ color: palette.accent, fontSize: 10.5, fontWeight: '700' }}>
                           {sm.memoryType.toUpperCase()} · {sm.status}{sm.isPinned ? ' · PINNED' : ''}
                         </Text>
-                        <Text style={{ color: '#e2e8f0', fontSize: 12, marginTop: 2 }}>{sm.content}</Text>
+                        <Text style={{ color: contrast.textPrimary, fontSize: 12, marginTop: 2 }}>{sm.content}</Text>
                       </View>
                     ))}
                   </View>
@@ -1534,12 +1536,14 @@ export const DeveloperInspectorModal: React.FC<DeveloperInspectorModalProps> = (
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (palette: ThemePalette) => {
+  const c = getThemeContrastColors(palette);
+  return StyleSheet.create({
   sheet: {
     flex: 1,
     maxHeight: '90%',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: c.borderSubtle,
   },
   header: {
     flexDirection: 'row',
@@ -1547,7 +1551,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 13,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: c.borderSubtle,
     gap: 6,
   },
   titleRow: {
@@ -1558,7 +1562,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: c.textPrimary,
   },
   engineBadge: {
     paddingHorizontal: 7,
@@ -1572,13 +1576,13 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: c.textSecondary,
     marginTop: 3,
   },
   iconBtn: {
     padding: 7,
     borderRadius: 9,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: c.surfaceSubtle,
   },
   tabBar: {
     flexDirection: 'row',
@@ -1606,7 +1610,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   tabText: {
-    color: '#94A3B8',
+    color: c.textSecondary,
     fontSize: 10,
     fontWeight: '600',
   },
@@ -1621,7 +1625,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionLabel: {
-    color: '#94A3B8',
+    color: c.textSecondary,
     fontSize: 10.5,
     fontWeight: '800',
     letterSpacing: 0.9,
@@ -1633,18 +1637,18 @@ const styles = StyleSheet.create({
   kpiCell: {
     flex: 1,
     borderRadius: 12,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: c.borderSubtle,
     paddingVertical: 9,
     paddingHorizontal: 8,
     alignItems: 'center',
   },
   kpiLabel: {
-    color: '#94A3B8',
+    color: c.textSecondary,
     fontSize: 10,
     fontWeight: '600',
   },
   kpiValue: {
-    color: '#F8FAFC',
+    color: c.textPrimary,
     fontSize: 14,
     fontWeight: '800',
     marginTop: 2,
@@ -1657,7 +1661,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   kpiMiniVal: {
-    color: '#F8FAFC',
+    color: c.textPrimary,
     fontSize: 12.5,
     fontWeight: '800',
     marginTop: 1,
@@ -1669,16 +1673,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 8,
     borderRadius: 10,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: c.borderSubtle,
   },
   actionBtnText: {
-    color: '#E2E8F0',
+    color: c.textPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
   card: {
     borderRadius: 14,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: c.borderSubtle,
     padding: 12,
     gap: 8,
   },
@@ -1693,12 +1697,12 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   cleanKey: {
-    color: '#CBD5E1',
+    color: c.textSecondary,
     fontSize: 12,
     fontWeight: '500',
   },
   cleanVal: {
-    color: '#F8FAFC',
+    color: c.textPrimary,
     fontSize: 12,
     fontWeight: '700',
     flexShrink: 1,
@@ -1747,20 +1751,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: c.surfaceSubtle,
   },
   metricPillText: {
-    color: '#CBD5E1',
+    color: c.textSecondary,
     fontSize: 10,
     fontWeight: '600',
   },
   detailLine: {
-    color: '#CBD5E1',
+    color: c.textPrimary,
     fontSize: 12,
     lineHeight: 17,
   },
   helperText: {
-    color: '#94A3B8',
+    color: c.textSecondary,
     fontSize: 11.5,
     lineHeight: 16,
   },
@@ -1773,16 +1777,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: c.surfaceSubtle,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: c.borderSubtle,
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
   searchInput: {
     flex: 1,
-    color: '#F8FAFC',
+    color: c.textPrimary,
     fontSize: 12.5,
     paddingVertical: 0,
   },
@@ -1791,7 +1795,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 3,
     gap: 3,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: c.borderSubtle,
   },
   segChip: {
     flex: 1,
@@ -1806,16 +1810,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   msgBodyPreview: {
-    color: '#E2E8F0',
+    color: c.textPrimary,
     fontSize: 12,
     lineHeight: 17,
     marginTop: 2,
   },
   codePreview: {
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    backgroundColor: c.surfaceSubtle,
     borderRadius: 10,
     padding: 10,
-    color: '#E2E8F0',
+    color: c.textPrimary,
     fontSize: 11,
     lineHeight: 16,
     marginTop: 4,
@@ -1856,7 +1860,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   mutedText: {
-    color: '#94A3B8',
+    color: c.textSecondary,
     fontSize: 12,
   },
-});
+  });
+};

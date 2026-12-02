@@ -41,7 +41,7 @@ import {
 } from 'lucide-react-native';
 import type { DynamicCastMember, Persona } from '../types';
 import type { CastCandidateSuggestion } from '../services/dynamicCastService';
-import type { ThemePalette } from '../theme/colors';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { useTranslation } from '../i18n/LanguageContext';
 import { getCardSurfaceStyle, getM3TonalContainer, getSurfaceBg, UiSkinTokens } from '../theme/skins';
@@ -97,7 +97,7 @@ export const ChatComposerBar = React.memo(
     },
     ref
   ) {
-    const { palette, skin } = useTheme();
+    const { palette, skin, contrast } = useTheme();
     const { t } = useTranslation();
     const resolvedComposer = skin.composerStyle;
     const isIosGlass = resolvedComposer ? resolvedComposer === 'ios_glass' : skin.id === 'ios';
@@ -407,7 +407,7 @@ export const ChatComposerBar = React.memo(
                 activeOpacity={0.8}
               >
                 <View style={[styles.actionGridIconBox, { backgroundColor: `rgba(${palette.accentRgb}, 0.14)` }]}>
-                  <MessageCircle size={16} color={palette.accent} />
+                  <MessageCircle size={16} color={contrast.accentText} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.actionGridTitle}>OOC</Text>
@@ -436,7 +436,7 @@ export const ChatComposerBar = React.memo(
                 activeOpacity={0.8}
               >
                 <View style={[styles.actionGridIconBox, { backgroundColor: `rgba(${palette.accentRgb}, 0.14)` }]}>
-                  <Sparkles size={16} color={palette.accent} />
+                  <Sparkles size={16} color={contrast.accentText} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.actionGridTitle}>
@@ -467,7 +467,7 @@ export const ChatComposerBar = React.memo(
                 activeOpacity={0.8}
               >
                 <View style={[styles.actionGridIconBox, { backgroundColor: `rgba(${palette.accentRgb}, 0.14)` }]}>
-                  <Edit2 size={15} color={palette.accent} />
+                  <Edit2 size={15} color={contrast.accentText} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.actionGridTitle}>
@@ -494,7 +494,7 @@ export const ChatComposerBar = React.memo(
                 activeOpacity={0.8}
               >
                 <View style={[styles.actionGridIconBox, { backgroundColor: `rgba(${palette.accentRgb}, 0.14)` }]}>
-                  <ImageIcon size={16} color={palette.accent} />
+                  <ImageIcon size={16} color={contrast.accentText} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.actionGridTitle}>Image Generation</Text>
@@ -526,7 +526,7 @@ export const ChatComposerBar = React.memo(
                 activeOpacity={0.8}
               >
                 <View style={[styles.actionGridIconBox, { backgroundColor: `rgba(${palette.accentRgb}, 0.14)` }]}>
-                  <Users size={16} color={palette.accent} />
+                  <Users size={16} color={contrast.accentText} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.actionGridTitle}>
@@ -831,7 +831,7 @@ export const ChatComposerBar = React.memo(
                     activeOpacity={0.8}
                     accessibilityLabel="Send message"
                   >
-                    <Send size={16} color={palette.bgDark} />
+                    <Send size={16} color={contrast.onAccent} />
                   </TouchableOpacity>
                 )}
               </Animated.View>
@@ -908,7 +908,7 @@ export const ChatComposerBar = React.memo(
                     </View>
                   )}
                   <Text
-                    style={{ color: '#e2e8f0', fontSize: 12.5, fontWeight: '600', flexShrink: 1 }}
+                    style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '600', flexShrink: 1 }}
                     numberOfLines={1}
                   >
                     {persona.name}
@@ -1096,7 +1096,7 @@ export const ChatComposerBar = React.memo(
                       </View>
                     )}
                     <Text
-                      style={{ color: '#e2e8f0', fontSize: 12.5, fontWeight: '600', flexShrink: 1 }}
+                      style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '600', flexShrink: 1 }}
                       numberOfLines={1}
                     >
                       {persona.name}
@@ -1405,7 +1405,7 @@ export const ChatComposerBar = React.memo(
                   </View>
                 )}
                 <Text
-                  style={{ color: '#e2e8f0', fontSize: 12.5, fontWeight: '600', flexShrink: 1 }}
+                  style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '600', flexShrink: 1 }}
                   numberOfLines={1}
                 >
                   {persona.name}
@@ -1484,6 +1484,7 @@ export const ChatComposerBar = React.memo(
 
 const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const isMaterialComposer = skin.composerStyle ? skin.composerStyle === 'material_pill' : skin.id === 'material';
+  const c = getThemeContrastColors(palette, getSurfaceBg(palette, skin));
   return StyleSheet.create({
     composerWrapper: {
       borderTopWidth: 1,
@@ -1493,9 +1494,9 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingBottom: Platform.OS === 'ios' ? 14 : 10,
     },
     actionDeck: {
-      backgroundColor: GLASS.bgModal,
+      backgroundColor: palette.bgSurface,
       borderWidth: 1,
-      borderColor: GLASS.borderBright,
+      borderColor: c.borderSubtle,
       padding: 10,
       gap: 8,
       marginHorizontal: 12,
@@ -1520,9 +1521,9 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor:
         isMaterialComposer
           ? getM3TonalContainer(palette, 'container')
-          : 'rgba(255, 255, 255, 0.045)',
+          : c.surfaceSubtle,
       borderWidth: isMaterialComposer ? 0 : 1,
-      borderColor: 'rgba(255, 255, 255, 0.08)',
+      borderColor: c.borderSubtle,
     },
     actionGridIconBox: {
       width: 34,
@@ -1532,20 +1533,20 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       justifyContent: 'center',
     },
     actionGridTitle: {
-      color: '#f8fafc',
+      color: c.textPrimary,
       fontSize: 12.5,
       fontWeight: '700',
     },
     actionGridSub: {
-      color: '#94a3b8',
+      color: c.textSecondary,
       fontSize: 10.5,
       marginTop: 1,
     },
     unifiedComposerCard: {
-      backgroundColor: GLASS.bgModal,
+      backgroundColor: palette.bgSurface,
       borderRadius: 22,
       borderWidth: 1.5,
-      borderColor: GLASS.borderBright,
+      borderColor: c.borderSubtle,
       paddingHorizontal: 14,
       paddingTop: 10,
       paddingBottom: 8,
@@ -1559,7 +1560,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       shadowRadius: 8,
     },
     unifiedTextInput: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 14,
       lineHeight: 20,
       minHeight: 34,
@@ -1586,11 +1587,11 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       width: 34,
       height: 34,
       borderRadius: Math.min(12, skin.buttonRadius),
-      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+      backgroundColor: c.surfaceSubtle,
       justifyContent: 'center',
       alignItems: 'center',
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: c.borderSubtle,
     },
     composerActionBtnActive: {
       backgroundColor: palette.accent,
@@ -1605,7 +1606,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       width: 32,
       height: 32,
       borderRadius: 8,
-      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+      backgroundColor: c.surfaceSubtle,
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -1671,12 +1672,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       width: 34,
       height: 34,
       borderRadius: 11,
-      backgroundColor: 'rgba(255, 255, 255, 0.065)',
+      backgroundColor: c.surfaceSubtle,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.11)',
-      borderTopColor: 'rgba(255, 255, 255, 0.18)',
+      borderColor: c.borderSubtle,
+      borderTopColor: c.borderSubtle,
       borderBottomWidth: 2,
-      borderBottomColor: 'rgba(0, 0, 0, 0.45)',
+      borderBottomColor: 'rgba(0, 0, 0, 0.25)',
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1693,11 +1694,11 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       paddingRight: 9,
       paddingVertical: 3.5,
       borderRadius: 11,
-      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+      backgroundColor: c.surfaceSubtle,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.11)',
+      borderColor: c.borderSubtle,
       borderBottomWidth: 2,
-      borderBottomColor: 'rgba(0, 0, 0, 0.42)',
+      borderBottomColor: 'rgba(0, 0, 0, 0.22)',
       maxWidth: '100%',
     },
     bentoExpandKeycap: {

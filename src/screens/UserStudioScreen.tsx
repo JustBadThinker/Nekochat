@@ -28,7 +28,13 @@ import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
 import { GLASS } from '../theme/glassTheme';
 import { useTheme } from '../theme/ThemeContext';
-import { UiSkinTokens, getCardSurfaceStyle, getScreenBg } from '../theme/skins';
+import {
+  UiSkinTokens,
+  getButtonSurfaceStyle,
+  getCardSurfaceStyle,
+  getInputSurfaceStyle,
+  getScreenBg,
+} from '../theme/skins';
 import { useTranslation } from '../i18n/LanguageContext';
 import { BottomSheetModal, BottomSheetScrollView, BottomSheetGestureLock } from '../components/BottomSheetModal';
 import { AnimatedTabTransition } from '../components/SmoothTransition';
@@ -55,7 +61,7 @@ import { storageService } from '../services/storageService';
 import { characterImportService } from '../services/characterImportService';
 import { parseJanitorLorebookJson } from '../services/lorebookService';
 import { compressImageFile, ANIME_DEFAULT_FALLBACK } from '../utils/imageUtils';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 import { CharacterCreatorScreen } from './CharacterCreatorScreen';
 import { HelpCenterModal } from '../components/HelpCenterModal';
 import { confirmAction, showNoticeAlert } from '../utils/platformAlert';
@@ -76,7 +82,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
   onCharactersChanged,
 }) => {
   const lastScrollYRef = useRef(0);
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
   const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'cards' | 'personas' | 'lorebooks'>('cards');
@@ -302,7 +308,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
       setPersonas(pers);
       const lbs = await storageService.getLorebooks();
       setLorebooks(lbs);
-    } catch {}
+    } catch { }
   };
 
   useEffect(() => {
@@ -744,318 +750,318 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
         }}
       >
         <AnimatedTabTransition transitionKey={activeTab}>
-        {/* ================= TAB 1: MY CARDS ================= */}
-        {activeTab === 'cards' && (
-          <View>
-            {/* Action Row */}
-            <View style={styles.sectionHeaderRow}>
-              <View style={{ flex: 1, minWidth: 150 }}>
-                <Text style={styles.sectionHeading}>{t('studio.myCards')}</Text>
-                <Text style={styles.sectionDesc}>{t('studio.myCardsSub')}</Text>
+          {/* ================= TAB 1: MY CARDS ================= */}
+          {activeTab === 'cards' && (
+            <View>
+              {/* Action Row */}
+              <View style={styles.sectionHeaderRow}>
+                <View style={{ flex: 1, minWidth: 150 }}>
+                  <Text style={styles.sectionHeading}>{t('studio.myCards')}</Text>
+                  <Text style={styles.sectionDesc}>{t('studio.myCardsSub')}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  <TouchableOpacity
+                    style={styles.importButton}
+                    onPress={() => setImportModalVisible(true)}
+                    activeOpacity={0.8}
+                  >
+                    <Download size={15} color={palette.accent} style={{ marginRight: 6 }} />
+                    <Text style={styles.importButtonText}>{t('studio.import')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.createButton}
+                    onPress={handleOpenCreateChar}
+                    activeOpacity={0.8}
+                  >
+                    <Plus size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <Text style={styles.createButtonText}>{t('studio.createCard')}</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <TouchableOpacity
-                  style={styles.importButton}
-                  onPress={() => setImportModalVisible(true)}
-                  activeOpacity={0.8}
-                >
-                  <Download size={15} color={palette.accent} style={{ marginRight: 6 }} />
-                  <Text style={styles.importButtonText}>{t('studio.import')}</Text>
-                </TouchableOpacity>
+
+              {/* Empty State */}
+              {userCharacters.length === 0 ? (
+                <View style={styles.emptyCardBox}>
+                  <View style={styles.emptyIconCircle}>
+                    <Sparkles size={28} color="#FFFFFF" />
+                  </View>
+                  <Text style={styles.emptyTitle}>{t('studio.noCards')}</Text>
+                  <Text style={styles.emptyDesc}>
+                    {t('studio.noCardsSub')}
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+                    <TouchableOpacity
+                      style={styles.emptyActionBtn}
+                      onPress={handleOpenCreateChar}
+                    >
+                      <Plus size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                      <Text style={styles.emptyActionBtnText}>{t('studio.createCard')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.emptyActionBtn, { backgroundColor: `rgba(${palette.accentRgb}, 0.12)`, borderColor: `rgba(${palette.accentRgb}, 0.3)` }]}
+                      onPress={() => setImportModalVisible(true)}
+                    >
+                      <Download size={16} color={palette.accent} style={{ marginRight: 6 }} />
+                      <Text style={[styles.emptyActionBtnText, { color: palette.accent }]}>{t('studio.importCard')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                /* Character Card List */
+                <View style={styles.cardsGrid}>
+                  {userCharacters.map(char => (
+                    <View key={char.id} style={[styles.cardItem, getCardSurfaceStyle(palette, skin)]}>
+                      <Image source={{ uri: char.avatar }} style={styles.cardItemBanner} />
+                      <View style={styles.cardItemBody}>
+                        <View style={styles.cardItemHeader}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.cardItemName}>{char.name}</Text>
+                            <Text style={styles.cardItemTagline} numberOfLines={1}>
+                              {char.tagline}
+                            </Text>
+                          </View>
+                          <View style={styles.ratingBadge}>
+                            <Text style={styles.ratingBadgeText}>{char.contentRating || 'SFW'}</Text>
+                          </View>
+                        </View>
+
+                        <Text style={styles.cardItemScenario} numberOfLines={2}>
+                          {char.scenario}
+                        </Text>
+
+                        {/* Card Tags */}
+                        <View style={styles.tagsRow}>
+                          {char.tags.slice(0, 3).map((tag, idx) => (
+                            <View key={idx} style={styles.tagPill}>
+                              <Text style={styles.tagPillText}>#{tag}</Text>
+                            </View>
+                          ))}
+                        </View>
+
+                        {/* Card Actions */}
+                        <View style={styles.cardActionsRow}>
+                          <TouchableOpacity
+                            style={styles.chatNowBtn}
+                            onPress={() => onStartChat(char)}
+                          >
+                            <MessageSquare size={14} color="#FFFFFF" style={{ marginRight: 6 }} />
+                            <Text style={styles.chatNowBtnText}>Chat Now</Text>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={styles.iconActionBtn}
+                            onPress={() => handleOpenEditChar(char)}
+                          >
+                            <Edit2 size={16} color="#FFFFFF" />
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={styles.iconActionBtn}
+                            onPress={() => handleExportCharacterJson(char)}
+                            accessibilityLabel="Export character JSON"
+                          >
+                            <Download size={16} color="#FFFFFF" />
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={styles.iconActionBtn}
+                            onPress={() => handleDeleteCharacter(char.id)}
+                          >
+                            <Trash2 size={16} color="#FF6B6B" />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
+
+          {/* ================= TAB 2: MY PERSONAS ================= */}
+          {activeTab === 'personas' && (
+            <View>
+              {/* Action Row */}
+              <View style={styles.sectionHeaderRow}>
+                <View style={{ flex: 1, minWidth: 150 }}>
+                  <Text style={styles.sectionHeading}>User Personas</Text>
+                  <Text style={styles.sectionDesc}>Select how AI characters perceive you</Text>
+                </View>
                 <TouchableOpacity
                   style={styles.createButton}
-                  onPress={handleOpenCreateChar}
+                  onPress={handleOpenCreatePersona}
                   activeOpacity={0.8}
                 >
                   <Plus size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                  <Text style={styles.createButtonText}>{t('studio.createCard')}</Text>
+                  <Text style={styles.createButtonText}>Add Persona</Text>
                 </TouchableOpacity>
               </View>
-            </View>
 
-            {/* Empty State */}
-            {userCharacters.length === 0 ? (
-              <View style={styles.emptyCardBox}>
-                <View style={styles.emptyIconCircle}>
-                  <Sparkles size={28} color="#FFFFFF" />
+              {/* Persona List */}
+              <View style={styles.personaList}>
+                {personas.map(pers => {
+                  const isActive = pers.id === activePersona.id;
+                  return (
+                    <View
+                      key={pers.id}
+                      style={[styles.personaItem, isActive && styles.personaItemActive]}
+                    >
+                      <Image source={{ uri: pers.avatar || ANIME_DEFAULT_FALLBACK }} style={styles.personaAvatar} />
+
+                      <View style={styles.personaInfo}>
+                        <View style={styles.personaTitleRow}>
+                          <Text style={styles.personaName}>{pers.name}</Text>
+                          {pers.pronouns ? (
+                            <View style={styles.pronounPill}>
+                              <Text style={styles.pronounText}>{pers.pronouns}</Text>
+                            </View>
+                          ) : null}
+                        </View>
+
+                        <Text style={styles.personaDesc} numberOfLines={2}>
+                          {pers.description || 'No description provided.'}
+                        </Text>
+
+                        {isActive && (
+                          <View style={styles.activePill}>
+                            <Check size={12} color={palette.bgDark} style={{ marginRight: 4 }} />
+                            <Text style={styles.activePillText}>Active Persona</Text>
+                          </View>
+                        )}
+                      </View>
+
+                      {/* Persona Actions */}
+                      <View style={styles.personaActionsCol}>
+                        {!isActive && (
+                          <TouchableOpacity
+                            style={styles.setActiveBtn}
+                            onPress={() => handleSetDefaultPersona(pers)}
+                          >
+                            <Text style={styles.setActiveBtnText}>Select</Text>
+                          </TouchableOpacity>
+                        )}
+
+                        <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
+                          <TouchableOpacity
+                            style={styles.iconMiniBtn}
+                            onPress={() => handleOpenEditPersona(pers)}
+                          >
+                            <Edit2 size={14} color="#FFFFFF" />
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={styles.iconMiniBtn}
+                            onPress={() => handleDeletePersona(pers.id)}
+                          >
+                            <Trash2 size={14} color="#FF6B6B" />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
+          {/* ================= TAB 3: MY LOREBOOKS ================= */}
+          {activeTab === 'lorebooks' && (
+            <View>
+              <View style={styles.sectionHeaderRow}>
+                <View style={{ flex: 1, minWidth: 150 }}>
+                  <Text style={styles.sectionHeading}>{t('studio.codexTitle')}</Text>
+                  <Text style={styles.sectionDesc}>{t('studio.codexSub')}</Text>
                 </View>
-                <Text style={styles.emptyTitle}>{t('studio.noCards')}</Text>
-                <Text style={styles.emptyDesc}>
-                  {t('studio.noCardsSub')}
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   <TouchableOpacity
-                    style={styles.emptyActionBtn}
-                    onPress={handleOpenCreateChar}
+                    style={styles.importButton}
+                    onPress={() => setHelpLorebookVisible(true)}
+                    activeOpacity={0.8}
+                  >
+                    <HelpCircle size={14} color={palette.accent} style={{ marginRight: 5 }} />
+                    <Text style={styles.importButtonText}>What is a Lorebook?</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.importButton}
+                    onPress={() => {
+                      setLoreImportTitle('');
+                      setLoreImportJson('');
+                      setLoreImportError(null);
+                      setLoreImportVisible(true);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Upload size={14} color={palette.accent} style={{ marginRight: 5 }} />
+                    <Text style={styles.importButtonText}>Import Janitor JSON</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.createButton}
+                    onPress={handleOpenCreateLorebook}
+                    activeOpacity={0.8}
                   >
                     <Plus size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                    <Text style={styles.emptyActionBtnText}>{t('studio.createCard')}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.emptyActionBtn, { backgroundColor: `rgba(${palette.accentRgb}, 0.12)`, borderColor: `rgba(${palette.accentRgb}, 0.3)` }]}
-                    onPress={() => setImportModalVisible(true)}
-                  >
-                    <Download size={16} color={palette.accent} style={{ marginRight: 6 }} />
-                    <Text style={[styles.emptyActionBtnText, { color: palette.accent }]}>{t('studio.importCard')}</Text>
+                    <Text style={styles.createButtonText}>{t('studio.addLorebook')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
-            ) : (
-              /* Character Card List */
-              <View style={styles.cardsGrid}>
-                {userCharacters.map(char => (
-                  <View key={char.id} style={[styles.cardItem, getCardSurfaceStyle(palette, skin)]}>
-                    <Image source={{ uri: char.avatar }} style={styles.cardItemBanner} />
-                    <View style={styles.cardItemBody}>
-                      <View style={styles.cardItemHeader}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.cardItemName}>{char.name}</Text>
-                          <Text style={styles.cardItemTagline} numberOfLines={1}>
-                            {char.tagline}
-                          </Text>
-                        </View>
-                        <View style={styles.ratingBadge}>
-                          <Text style={styles.ratingBadgeText}>{char.contentRating || 'SFW'}</Text>
-                        </View>
-                      </View>
 
-                      <Text style={styles.cardItemScenario} numberOfLines={2}>
-                        {char.scenario}
-                      </Text>
-
-                      {/* Card Tags */}
-                      <View style={styles.tagsRow}>
-                        {char.tags.slice(0, 3).map((tag, idx) => (
-                          <View key={idx} style={styles.tagPill}>
-                            <Text style={styles.tagPillText}>#{tag}</Text>
-                          </View>
-                        ))}
-                      </View>
-
-                      {/* Card Actions */}
-                      <View style={styles.cardActionsRow}>
-                        <TouchableOpacity
-                          style={styles.chatNowBtn}
-                          onPress={() => onStartChat(char)}
-                        >
-                          <MessageSquare size={14} color="#FFFFFF" style={{ marginRight: 6 }} />
-                          <Text style={styles.chatNowBtnText}>Chat Now</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={styles.iconActionBtn}
-                          onPress={() => handleOpenEditChar(char)}
-                        >
-                          <Edit2 size={16} color="#FFFFFF" />
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={styles.iconActionBtn}
-                          onPress={() => handleExportCharacterJson(char)}
-                          accessibilityLabel="Export character JSON"
-                        >
-                          <Download size={16} color="#FFFFFF" />
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={styles.iconActionBtn}
-                          onPress={() => handleDeleteCharacter(char.id)}
-                        >
-                          <Trash2 size={16} color="#FF6B6B" />
-                        </TouchableOpacity>
-                      </View>
-                    </View>
+              {lorebooks.length === 0 ? (
+                <View style={styles.emptyCardBox}>
+                  <View style={styles.emptyIconCircle}>
+                    <BookOpen size={28} color="#FFFFFF" />
                   </View>
-                ))}
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* ================= TAB 2: MY PERSONAS ================= */}
-        {activeTab === 'personas' && (
-          <View>
-            {/* Action Row */}
-            <View style={styles.sectionHeaderRow}>
-              <View style={{ flex: 1, minWidth: 150 }}>
-                <Text style={styles.sectionHeading}>User Personas</Text>
-                <Text style={styles.sectionDesc}>Select how AI characters perceive you</Text>
-              </View>
-              <TouchableOpacity
-                style={styles.createButton}
-                onPress={handleOpenCreatePersona}
-                activeOpacity={0.8}
-              >
-                <Plus size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                <Text style={styles.createButtonText}>Add Persona</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Persona List */}
-            <View style={styles.personaList}>
-              {personas.map(pers => {
-                const isActive = pers.id === activePersona.id;
-                return (
-                  <View
-                    key={pers.id}
-                    style={[styles.personaItem, isActive && styles.personaItemActive]}
+                  <Text style={styles.emptyTitle}>{t('studio.noLorebooks')}</Text>
+                  <Text style={styles.emptyDesc}>
+                    {t('studio.codexSub')}
+                  </Text>
+                  <TouchableOpacity
+                    style={[styles.createButton, { marginTop: 12 }]}
+                    onPress={handleOpenCreateLorebook}
                   >
-                    <Image source={{ uri: pers.avatar || ANIME_DEFAULT_FALLBACK }} style={styles.personaAvatar} />
-
-                    <View style={styles.personaInfo}>
-                      <View style={styles.personaTitleRow}>
-                        <Text style={styles.personaName}>{pers.name}</Text>
-                        {pers.pronouns ? (
-                          <View style={styles.pronounPill}>
-                            <Text style={styles.pronounText}>{pers.pronouns}</Text>
+                    <Text style={styles.createButtonText}>{t('studio.createFirstLorebook')}</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.personaList}>
+                  {lorebooks.map(lb => (
+                    <View key={lb.id} style={styles.lorebookCard}>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                          <Text style={styles.lorebookTitle}>{lb.title}</Text>
+                          <View style={styles.lorebookBadge}>
+                            <Text style={styles.lorebookBadgeText}>
+                              {lb.entries?.length || 0} entries
+                            </Text>
                           </View>
-                        ) : null}
+                        </View>
+                        <Text style={styles.lorebookDesc} numberOfLines={2}>
+                          {lb.description || 'No description provided.'}
+                        </Text>
+                        <Text style={styles.lorebookMeta}>
+                          Scan Depth: {lb.scanDepth || 2} turns • Budget: {lb.tokenBudget || 1024} tokens
+                        </Text>
                       </View>
 
-                      <Text style={styles.personaDesc} numberOfLines={2}>
-                        {pers.description || 'No description provided.'}
-                      </Text>
-
-                      {isActive && (
-                        <View style={styles.activePill}>
-                          <Check size={12} color={palette.bgDark} style={{ marginRight: 4 }} />
-                          <Text style={styles.activePillText}>Active Persona</Text>
-                        </View>
-                      )}
-                    </View>
-
-                    {/* Persona Actions */}
-                    <View style={styles.personaActionsCol}>
-                      {!isActive && (
-                        <TouchableOpacity
-                          style={styles.setActiveBtn}
-                          onPress={() => handleSetDefaultPersona(pers)}
-                        >
-                          <Text style={styles.setActiveBtnText}>Select</Text>
-                        </TouchableOpacity>
-                      )}
-
-                      <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
+                      <View style={{ flexDirection: 'row', gap: 6, marginLeft: 8 }}>
                         <TouchableOpacity
                           style={styles.iconMiniBtn}
-                          onPress={() => handleOpenEditPersona(pers)}
+                          onPress={() => handleOpenEditLorebook(lb)}
                         >
                           <Edit2 size={14} color="#FFFFFF" />
                         </TouchableOpacity>
-
                         <TouchableOpacity
                           style={styles.iconMiniBtn}
-                          onPress={() => handleDeletePersona(pers.id)}
+                          onPress={() => handleDeleteLorebook(lb.id)}
                         >
                           <Trash2 size={14} color="#FF6B6B" />
                         </TouchableOpacity>
                       </View>
                     </View>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {/* ================= TAB 3: MY LOREBOOKS ================= */}
-        {activeTab === 'lorebooks' && (
-          <View>
-            <View style={styles.sectionHeaderRow}>
-              <View style={{ flex: 1, minWidth: 150 }}>
-                <Text style={styles.sectionHeading}>{t('studio.codexTitle')}</Text>
-                <Text style={styles.sectionDesc}>{t('studio.codexSub')}</Text>
-              </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <TouchableOpacity
-                  style={styles.importButton}
-                  onPress={() => setHelpLorebookVisible(true)}
-                  activeOpacity={0.8}
-                >
-                  <HelpCircle size={14} color={palette.accent} style={{ marginRight: 5 }} />
-                  <Text style={styles.importButtonText}>What is a Lorebook?</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.importButton}
-                  onPress={() => {
-                    setLoreImportTitle('');
-                    setLoreImportJson('');
-                    setLoreImportError(null);
-                    setLoreImportVisible(true);
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Upload size={14} color={palette.accent} style={{ marginRight: 5 }} />
-                  <Text style={styles.importButtonText}>Import Janitor JSON</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.createButton}
-                  onPress={handleOpenCreateLorebook}
-                  activeOpacity={0.8}
-                >
-                  <Plus size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                  <Text style={styles.createButtonText}>{t('studio.addLorebook')}</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {lorebooks.length === 0 ? (
-              <View style={styles.emptyCardBox}>
-                <View style={styles.emptyIconCircle}>
-                  <BookOpen size={28} color="#FFFFFF" />
+                  ))}
                 </View>
-                <Text style={styles.emptyTitle}>{t('studio.noLorebooks')}</Text>
-                <Text style={styles.emptyDesc}>
-                  {t('studio.codexSub')}
-                </Text>
-                <TouchableOpacity
-                  style={[styles.createButton, { marginTop: 12 }]}
-                  onPress={handleOpenCreateLorebook}
-                >
-                  <Text style={styles.createButtonText}>{t('studio.createFirstLorebook')}</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <View style={styles.personaList}>
-                {lorebooks.map(lb => (
-                  <View key={lb.id} style={styles.lorebookCard}>
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                        <Text style={styles.lorebookTitle}>{lb.title}</Text>
-                        <View style={styles.lorebookBadge}>
-                          <Text style={styles.lorebookBadgeText}>
-                            {lb.entries?.length || 0} entries
-                          </Text>
-                        </View>
-                      </View>
-                      <Text style={styles.lorebookDesc} numberOfLines={2}>
-                        {lb.description || 'No description provided.'}
-                      </Text>
-                      <Text style={styles.lorebookMeta}>
-                        Scan Depth: {lb.scanDepth || 2} turns • Budget: {lb.tokenBudget || 1024} tokens
-                      </Text>
-                    </View>
-
-                    <View style={{ flexDirection: 'row', gap: 6, marginLeft: 8 }}>
-                      <TouchableOpacity
-                        style={styles.iconMiniBtn}
-                        onPress={() => handleOpenEditLorebook(lb)}
-                      >
-                        <Edit2 size={14} color="#FFFFFF" />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.iconMiniBtn}
-                        onPress={() => handleDeleteLorebook(lb.id)}
-                      >
-                        <Trash2 size={14} color="#FF6B6B" />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
-          </View>
-        )}
+              )}
+            </View>
+          )}
         </AnimatedTabTransition>
       </ScrollView>
 
@@ -1125,13 +1131,13 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
                 <TextInput
                   style={[styles.textInput, { height: 160, textAlignVertical: 'top' }]}
                   placeholder={`Paste Character Card JSON (V1, V2, V3, Tavern, Warden) or manual W++ text:\n\nName: Luna\nPersonality: Playful and energetic...\nScenario: Lost in the cyber city...\nFirst Message: "Hey there! Need a hand?"`}
-                  placeholderTextColor="rgba(255, 255, 255, 0.3)"
+                  placeholderTextColor={contrast.textMuted}
                   multiline
                   value={importRawText}
                   onChangeText={setImportRawText}
                 />
               </BottomSheetGestureLock>
-              <Text style={{ color: 'rgba(255, 255, 255, 0.4)', fontSize: 11, marginTop: 4 }}>
+              <Text style={{ color: contrast.textMuted, fontSize: 11, marginTop: 4 }}>
                 Supports Chara Card V1/V2/V3, SillyTavern, JanitorAI format, and raw roleplay prompts.
               </Text>
             </View>
@@ -1141,13 +1147,13 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
               <TextInput
                 style={styles.textInput}
                 placeholder="https://datacat.run/characters/... or jannyai.com/..."
-                placeholderTextColor="rgba(255, 255, 255, 0.3)"
+                placeholderTextColor={contrast.textMuted}
                 value={importUrl}
                 onChangeText={setImportUrl}
                 autoCapitalize="none"
                 keyboardType="url"
               />
-              <Text style={{ color: 'rgba(255, 255, 255, 0.4)', fontSize: 11, marginTop: 4 }}>
+              <Text style={{ color: contrast.textMuted, fontSize: 11, marginTop: 4 }}>
                 Enter a public character URL from Datacat, JannyAI, or JanitorAI.
               </Text>
             </View>
@@ -1490,17 +1496,17 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                backgroundColor: 'rgba(255,255,255,0.04)',
+                backgroundColor: contrast.surfaceSubtle,
                 borderRadius: 10,
                 paddingHorizontal: 10,
                 paddingVertical: 8,
               }}
             >
-              <Text style={{ color: '#cbd5e1', fontSize: 12, fontWeight: '600' }}>Recursive Scan</Text>
+              <Text style={{ color: contrast.textPrimary, fontSize: 12, fontWeight: '600' }}>Recursive Scan</Text>
               <Switch
                 value={lbRecursiveScanning}
                 onValueChange={setLbRecursiveScanning}
-                trackColor={{ false: 'rgba(255,255,255,0.14)', true: `rgba(${palette.accentRgb}, 0.55)` }}
+                trackColor={{ false: contrast.borderSubtle, true: `rgba(${palette.accentRgb}, 0.55)` }}
                 thumbColor={lbRecursiveScanning ? palette.accent : '#94a3b8'}
               />
             </View>
@@ -1510,17 +1516,17 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                backgroundColor: 'rgba(255,255,255,0.04)',
+                backgroundColor: contrast.surfaceSubtle,
                 borderRadius: 10,
                 paddingHorizontal: 10,
                 paddingVertical: 8,
               }}
             >
-              <Text style={{ color: '#cbd5e1', fontSize: 12, fontWeight: '600' }}>Public / Global</Text>
+              <Text style={{ color: contrast.textPrimary, fontSize: 12, fontWeight: '600' }}>Public / Global</Text>
               <Switch
                 value={lbIsPublic}
                 onValueChange={setLbIsPublic}
-                trackColor={{ false: 'rgba(255,255,255,0.14)', true: `rgba(${palette.accentRgb}, 0.55)` }}
+                trackColor={{ false: contrast.borderSubtle, true: `rgba(${palette.accentRgb}, 0.55)` }}
                 thumbColor={lbIsPublic ? palette.accent : '#94a3b8'}
               />
             </View>
@@ -1639,36 +1645,36 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
                   paddingVertical: 6,
                   paddingHorizontal: 10,
                   borderRadius: 8,
-                  backgroundColor: 'rgba(255,255,255,0.05)',
+                  backgroundColor: contrast.surfaceSubtle,
                   alignSelf: 'flex-start',
                 }}
               >
-                <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
+                <Text style={{ color: contrast.accentText, fontSize: 11.5, fontWeight: '700' }}>
                   {expandedEntryIds[entry.id] ? 'Hide Advanced Options ▲' : 'Advanced Options ▼'}
                 </Text>
               </TouchableOpacity>
 
               {expandedEntryIds[entry.id] && (
-                <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', gap: 8 }}>
+                <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: contrast.borderSubtle, gap: 8 }}>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Priority</Text>
+                      <Text style={{ color: contrast.textSecondary, fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Priority</Text>
                       <TextInput
                         style={styles.textInput}
                         keyboardType="numeric"
                         placeholder="100"
-                        placeholderTextColor="#666"
+                        placeholderTextColor={contrast.textMuted}
                         value={String(entry.priority ?? 100)}
                         onChangeText={v => handleUpdateLorebookEntry(eIdx, { priority: Number(v) || 0 })}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Probability (%)</Text>
+                      <Text style={{ color: contrast.textSecondary, fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Probability (%)</Text>
                       <TextInput
                         style={styles.textInput}
                         keyboardType="numeric"
                         placeholder="100"
-                        placeholderTextColor="#666"
+                        placeholderTextColor={contrast.textMuted}
                         value={String(entry.probability ?? 100)}
                         onChangeText={v => {
                           const num = Math.max(0, Math.min(100, Number(v) || 0));
@@ -1679,7 +1685,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
                   </View>
 
                   <View>
-                    <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Injection Position</Text>
+                    <Text style={{ color: contrast.textSecondary, fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Injection Position</Text>
                     <View style={{ flexDirection: 'row', gap: 6 }}>
                       {(['after_char', 'before_char', 'before_history'] as const).map(posOpt => {
                         const activePos = (entry.position || 'after_char') === posOpt;
@@ -1734,29 +1740,29 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
 
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Sticky</Text>
+                      <Text style={{ color: contrast.textSecondary, fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Sticky</Text>
                       <TextInput
                         style={styles.textInput}
                         keyboardType="numeric"
                         placeholder="0"
-                        placeholderTextColor="#666"
+                        placeholderTextColor={contrast.textMuted}
                         value={typeof entry.sticky === 'number' ? String(entry.sticky) : ''}
                         onChangeText={v => handleUpdateLorebookEntry(eIdx, { sticky: v.trim() ? Number(v) || 0 : undefined })}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Cooldown</Text>
+                      <Text style={{ color: contrast.textSecondary, fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Cooldown</Text>
                       <TextInput
                         style={styles.textInput}
                         keyboardType="numeric"
                         placeholder="0"
-                        placeholderTextColor="#666"
+                        placeholderTextColor={contrast.textMuted}
                         value={typeof entry.cooldown === 'number' ? String(entry.cooldown) : ''}
                         onChangeText={v => handleUpdateLorebookEntry(eIdx, { cooldown: v.trim() ? Number(v) || 0 : undefined })}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#94a3b8', fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Delay</Text>
+                      <Text style={{ color: contrast.textSecondary, fontSize: 10.5, fontWeight: '600', marginBottom: 4 }}>Delay</Text>
                       <TextInput
                         style={styles.textInput}
                         keyboardType="numeric"
@@ -1817,6 +1823,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
 
 const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const screenBg = getScreenBg(palette, skin);
+  const c = getThemeContrastColors(palette, screenBg);
   return StyleSheet.create({
   safeArea: {
     flex: 1,
@@ -1827,27 +1834,27 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     paddingTop: 16,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: c.borderSubtle,
   },
   headerTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 22,
     fontWeight: '800',
     letterSpacing: -0.5,
   },
   headerSubtitle: {
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: c.textSecondary,
     fontSize: 12,
     marginTop: 2,
     marginBottom: 12,
   },
   segmentPill: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: c.surfaceSubtle,
     borderRadius: skin.pillRadius + 8,
     padding: 3,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: c.borderSubtle,
   },
   segmentBtn: {
     flex: 1,
@@ -1858,17 +1865,17 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     borderRadius: 20,
   },
   segmentBtnActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    backgroundColor: c.isLight ? palette.bgSurface : 'rgba(255, 255, 255, 0.15)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
+    borderColor: c.isLight ? c.borderSubtle : 'rgba(255, 255, 255, 0.25)',
   },
   segmentText: {
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: c.textSecondary,
     fontSize: 12,
     fontWeight: '600',
   },
   segmentTextActive: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontWeight: '700',
   },
   scrollContent: {
@@ -1884,42 +1891,42 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     marginBottom: 16,
   },
   sectionHeading: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
   sectionDesc: {
-    color: 'rgba(255, 255, 255, 0.45)',
+    color: c.textSecondary,
     fontSize: 12,
     marginTop: 2,
   },
   createButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: c.isLight ? palette.accent : 'rgba(255, 255, 255, 0.12)',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: skin.buttonRadius,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: c.isLight ? c.borderSubtle : 'rgba(255, 255, 255, 0.2)',
   },
   createButtonText: {
-    color: '#FFFFFF',
+    color: c.isLight ? c.onAccent : '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
   },
   importButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: `rgba(${palette.accentRgb}, 0.1)`,
+    backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: `rgba(${palette.accentRgb}, 0.3)`,
+    borderColor: `rgba(${palette.accentRgb}, 0.35)`,
   },
   importButtonText: {
-    color: palette.accent,
+    color: c.accentText,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1939,12 +1946,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     flex: 1,
   },
   emptyCardBox: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: c.surfaceSubtle,
     borderRadius: 20,
     padding: 32,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: c.borderSubtle,
     borderStyle: 'dashed',
     marginTop: 10,
   },
@@ -1952,19 +1959,19 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: c.surfaceSubtle,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
   },
   emptyTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 16,
     fontWeight: '700',
     marginBottom: 6,
   },
   emptyDesc: {
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: c.textSecondary,
     fontSize: 12,
     textAlign: 'center',
     lineHeight: 18,
@@ -1973,15 +1980,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   emptyActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    ...getButtonSurfaceStyle(palette, skin, c.isLight),
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
   },
   emptyActionBtnText: {
-    color: '#FFFFFF',
+    color: c.isLight ? c.onAccent : '#FFFFFF',
     fontSize: 13,
     fontWeight: '700',
   },
@@ -1989,13 +1993,9 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     gap: 16,
   },
   cardItem: {
-    backgroundColor: GLASS.bg,
-    borderRadius: 18,
+    ...getCardSurfaceStyle(palette, skin),
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: GLASS.borderBright,
     ...GLASS.backdrop,
-    ...GLASS.shadow,
   },
   cardItemBanner: {
     width: '100%',
@@ -2012,28 +2012,28 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     marginBottom: 6,
   },
   cardItemName: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
   cardItemTagline: {
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: c.textSecondary,
     fontSize: 12,
     marginTop: 2,
   },
   ratingBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: c.surfaceSubtle,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
   },
   ratingBadgeText: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 10,
     fontWeight: '700',
   },
   cardItemScenario: {
-    color: 'rgba(255, 255, 255, 0.65)',
+    color: c.textSecondary,
     fontSize: 12,
     lineHeight: 18,
     marginBottom: 10,
@@ -2045,13 +2045,13 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     marginBottom: 12,
   },
   tagPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: c.surfaceSubtle,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
   },
   tagPillText: {
-    color: 'rgba(255, 255, 255, 0.6)',
+    color: c.textSecondary,
     fontSize: 11,
   },
   cardActionsRow: {
@@ -2059,7 +2059,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     alignItems: 'center',
     gap: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: c.borderSubtle,
     paddingTop: 10,
   },
   chatNowBtn: {
@@ -2067,14 +2067,14 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: c.isLight ? palette.accent : 'rgba(255, 255, 255, 0.12)',
     paddingVertical: 8,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: c.isLight ? c.borderSubtle : 'rgba(255, 255, 255, 0.2)',
   },
   chatNowBtnText: {
-    color: '#FFFFFF',
+    color: c.isLight ? c.onAccent : '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -2082,11 +2082,11 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: c.surfaceSubtle,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: c.borderSubtle,
   },
   personaList: {
     gap: 12,
@@ -2098,17 +2098,17 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     padding: 14,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#1b1e28',
+    borderColor: c.borderSubtle,
   },
   personaItemActive: {
-    borderColor: 'rgba(255, 255, 255, 0.35)',
-    backgroundColor: '#151924',
+    borderColor: palette.accent,
+    backgroundColor: c.isLight ? palette.bgSurfaceSubtle : '#151924',
   },
   personaAvatar: {
     width: 48,
     height: 48,
     borderRadius: 12,
-    backgroundColor: '#000',
+    backgroundColor: palette.bgSurfaceSubtle,
   },
   personaInfo: {
     flex: 1,
@@ -2120,23 +2120,23 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     gap: 8,
   },
   personaName: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 15,
     fontWeight: '700',
   },
   pronounPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: c.surfaceSubtle,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   pronounText: {
-    color: 'rgba(255, 255, 255, 0.6)',
+    color: c.textSecondary,
     fontSize: 10,
     fontWeight: '600',
   },
   personaDesc: {
-    color: 'rgba(255, 255, 255, 0.55)',
+    color: c.textSecondary,
     fontSize: 11,
     marginTop: 3,
     lineHeight: 16,
@@ -2145,16 +2145,16 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: c.isLight ? palette.accent : 'rgba(255, 255, 255, 0.1)',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
     marginTop: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: c.isLight ? c.borderSubtle : 'rgba(255, 255, 255, 0.2)',
   },
   activePillText: {
-    color: '#FFFFFF',
+    color: c.isLight ? c.onAccent : '#FFFFFF',
     fontSize: 10,
     fontWeight: '700',
   },
@@ -2163,15 +2163,15 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     marginLeft: 8,
   },
   setActiveBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: c.surfaceSubtle,
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: c.borderSubtle,
   },
   setActiveBtnText: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -2179,7 +2179,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: c.surfaceSubtle,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2213,7 +2213,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   modalTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -2250,28 +2250,25 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     borderRadius: 10,
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    borderColor: c.borderSubtle,
   },
   uploadButtonText: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 11,
     fontWeight: '600',
   },
   fieldLabel: {
-    color: 'rgba(255, 255, 255, 0.75)',
+    color: c.textSecondary,
     fontSize: 12,
     fontWeight: '600',
     marginBottom: 6,
     marginTop: 10,
   },
   textInput: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: 12,
+    ...getInputSurfaceStyle(palette, skin),
     paddingHorizontal: 14,
     paddingVertical: 10,
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 13,
   },
   textArea: {
@@ -2287,23 +2284,20 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   ratingToggleBtn: {
     flex: 1,
     paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    ...getButtonSurfaceStyle(palette, skin),
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   ratingToggleBtnActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderColor: '#FFFFFF',
+    backgroundColor: palette.accent,
+    borderColor: palette.accent,
   },
   ratingToggleText: {
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: c.textMuted,
     fontSize: 12,
     fontWeight: '700',
   },
   ratingToggleTextActive: {
-    color: '#FFFFFF',
+    color: c.onAccent,
   },
   checkboxRow: {
     flexDirection: 'row',
@@ -2315,29 +2309,28 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     height: 20,
     borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
+    borderColor: c.borderSubtle,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
   },
   checkboxBoxActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
+    backgroundColor: palette.accent,
+    borderColor: palette.accent,
   },
   checkboxLabel: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 13,
   },
   saveSubmitBtn: {
-    backgroundColor: '#FFFFFF',
+    ...getButtonSurfaceStyle(palette, skin, true),
     paddingVertical: 13,
-    borderRadius: 14,
     alignItems: 'center',
     marginTop: 16,
     marginBottom: 24,
   },
   saveSubmitBtnText: {
-    color: '#000000',
+    color: c.onAccent,
     fontSize: 14,
     fontWeight: '800',
   },
@@ -2349,7 +2342,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     marginBottom: 8,
   },
   subSectionTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -2362,36 +2355,34 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
   },
   addMiniBtnText: {
-    color: palette.accent,
+    color: c.accentText,
     fontSize: 11,
     fontWeight: '700',
   },
   subItemCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: c.surfaceSubtle,
     padding: 10,
     borderRadius: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: c.borderSubtle,
   },
   subItemIndex: {
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: c.textSecondary,
     fontSize: 11,
     fontWeight: '600',
   },
   lorebookCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: GLASS.bg,
+    backgroundColor: palette.bgSurface,
     padding: 14,
-    borderRadius: 16,
+    borderRadius: skin.cardRadius,
     borderWidth: 1,
-    borderColor: GLASS.borderBright,
-    ...GLASS.backdrop,
-    ...GLASS.shadow,
+    borderColor: c.borderSubtle,
   },
   lorebookTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -2402,12 +2393,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     borderRadius: 10,
   },
   lorebookBadgeText: {
-    color: palette.accent,
+    color: c.accentText,
     fontSize: 10,
     fontWeight: '700',
   },
   lorebookDesc: {
-    color: 'rgba(255, 255, 255, 0.55)',
+    color: c.textSecondary,
     fontSize: 12,
     marginTop: 2,
     lineHeight: 17,

@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useEffect, useMemo } from 'react';
-import { ThemePalette, THEME_PALETTES, applyThemePalette } from './colors';
+import {
+  ThemePalette,
+  THEME_PALETTES,
+  ThemeContrastColors,
+  applyThemePalette,
+  getThemeContrastColors,
+} from './colors';
 import {
   UiSkinId,
   UiSkinTokens,
@@ -15,7 +21,11 @@ interface ThemeContextValue {
   skinId: UiSkinId;
   skin: UiSkinTokens;
   activePack: NekoThemePack | null;
+  isLight: boolean;
+  contrast: ThemeContrastColors;
 }
+
+const DEFAULT_CONTRAST = getThemeContrastColors(THEME_PALETTES.midnight);
 
 const ThemeContext = createContext<ThemeContextValue>({
   themeId: 'midnight',
@@ -23,6 +33,8 @@ const ThemeContext = createContext<ThemeContextValue>({
   skinId: 'bento',
   skin: UI_SKINS.bento,
   activePack: null,
+  isLight: DEFAULT_CONTRAST.isLight,
+  contrast: DEFAULT_CONTRAST,
 });
 
 export const ThemeProvider: React.FC<{
@@ -52,13 +64,20 @@ export const ThemeProvider: React.FC<{
     applyThemePalette(resolvedPalette.id, resolvedPalette);
   }, [resolvedPalette]);
 
+  const contrast = useMemo(
+    () => getThemeContrastColors(resolvedPalette, resolvedSkin.surfaceBg),
+    [resolvedPalette, resolvedSkin.surfaceBg]
+  );
+
   const value = useMemo<ThemeContextValue>(() => ({
     themeId: resolvedPalette.id,
     palette: resolvedPalette,
     skinId: resolvedSkin.id,
     skin: resolvedSkin,
     activePack: activeThemePack || null,
-  }), [resolvedPalette, resolvedSkin, activeThemePack]);
+    isLight: contrast.isLight,
+    contrast,
+  }), [resolvedPalette, resolvedSkin, activeThemePack, contrast]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };

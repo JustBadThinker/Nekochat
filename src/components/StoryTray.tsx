@@ -10,7 +10,7 @@ import { View, Text, ScrollView, Image, TouchableOpacity, StyleSheet } from 'rea
 import { Flame, Zap } from 'lucide-react-native';
 import { Character } from '../types';
 import { useTheme } from '../theme/ThemeContext';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 
 export interface StoryTrayProps {
   recommendations?: Character[];
@@ -129,7 +129,9 @@ export const StoryTray: React.FC<StoryTrayProps> = ({
   );
 };
 
-const createStyles = (palette: ThemePalette) => StyleSheet.create({
+const createStyles = (palette: ThemePalette) => {
+  const c = getThemeContrastColors(palette);
+  return StyleSheet.create({
   container: {
     marginBottom: 16,
   },
@@ -145,21 +147,21 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     alignItems: 'center',
   },
   headerTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
   headerBadge: {
-    color: palette.accent,
+    color: c.isLight ? c.onAccent : palette.accent,
     fontSize: 10,
     fontWeight: '800',
-    backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
+    backgroundColor: c.isLight ? palette.accent : `rgba(${palette.accentRgb}, 0.12)`,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: `rgba(${palette.accentRgb}, 0.25)`,
+    borderColor: c.isLight ? c.borderSubtle : `rgba(${palette.accentRgb}, 0.25)`,
   },
   scrollContent: {
     paddingHorizontal: 16,
@@ -208,7 +210,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     borderRadius: 28,
   },
   storyName: {
-    color: 'rgba(255, 255, 255, 0.85)',
+    color: c.textPrimary,
     fontSize: 11,
     fontWeight: '600',
     marginTop: 6,
@@ -231,8 +233,9 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     borderColor: `rgba(${palette.accentRgb}, 0.3)`,
   },
   traySeparatorText: {
-    color: '#e2e8f0',
+    color: c.textPrimary,
     fontSize: 10,
     fontWeight: '700',
   },
-});
+  });
+};

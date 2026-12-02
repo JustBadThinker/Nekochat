@@ -362,3 +362,115 @@ export function boostColorOpacity(color: string, minAlpha = 0.92): string {
 
   return color;
 }
+
+export interface ThemeContrastColors {
+  isLight: boolean;
+  textPrimary: string;
+  textSecondary: string;
+  textMuted: string;
+  borderSubtle: string;
+  surfaceSubtle: string;
+  onAccent: string;
+  accentText: string;
+}
+
+function parseRgbChannels(color?: string): [number, number, number] | null {
+  const trimmed = String(color || '').trim();
+  if (!trimmed) return null;
+
+  const rgbaMatch = trimmed.match(
+    /^rgba?\(\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)\s*[,\s]\s*(\d+(?:\.\d+)?)/i
+  );
+  if (rgbaMatch) {
+    return [Number(rgbaMatch[1]), Number(rgbaMatch[2]), Number(rgbaMatch[3])];
+  }
+
+  if (trimmed.startsWith('#')) {
+    const hex = trimmed.slice(1);
+    if (/^[0-9a-f]{3,4}$/i.test(hex)) {
+      return [
+        parseInt(hex[0] + hex[0], 16),
+        parseInt(hex[1] + hex[1], 16),
+        parseInt(hex[2] + hex[2], 16),
+      ];
+    }
+    if (/^[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(hex)) {
+      return [
+        parseInt(hex.slice(0, 2), 16),
+        parseInt(hex.slice(2, 4), 16),
+        parseInt(hex.slice(4, 6), 16),
+      ];
+    }
+  }
+  return null;
+}
+
+const LIGHT_NAMED_COLORS = new Set([
+  'white',
+  'snow',
+  'ivory',
+  'floralwhite',
+  'ghostwhite',
+  'whitesmoke',
+  'aliceblue',
+  'azure',
+  'mintcream',
+  'honeydew',
+  'seashell',
+  'linen',
+  'oldlace',
+  'beige',
+  'cornsilk',
+  'lightyellow',
+  'lemonchiffon',
+  'lightcyan',
+  'lavender',
+  'lavenderblush',
+  'mistyrose',
+  'gainsboro',
+  'lightgray',
+  'lightgrey',
+  'silver',
+]);
+
+/**
+ * Returns true when a CSS color has high perceived luminance (suitable for dark foreground text).
+ */
+export function isLightColor(color?: string): boolean {
+  const trimmed = String(color || '').trim().toLowerCase();
+  if (!trimmed) return false;
+  if (LIGHT_NAMED_COLORS.has(trimmed)) return true;
+  const hslMatch = trimmed.match(/^hsla?\([^,]+,\s*[^,]+,\s*(\d+(?:\.\d+)?)%/i);
+  if (hslMatch) {
+    return Number(hslMatch[1]) >= 60;
+  }
+  const rgb = parseRgbChannels(color);
+  if (!rgb) return false;
+  const [r, g, b] = rgb;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150;
+}
+
+/**
+ * Automatically detects whether a theme palette/skin renders on a light surface
+ * and provides high-contrast foreground, border, and accent text colors.
+ */
+export function getThemeContrastColors(
+  palette: Pick<ThemePalette, 'bgDark' | 'bgSurface' | 'accent' | 'accentMuted'>,
+  surfaceOverride?: string
+): ThemeContrastColors {
+  const bgToCheck = surfaceOverride || palette.bgSurface || palette.bgDark;
+  const isLight = isLightColor(bgToCheck);
+  const accentIsLight = isLightColor(palette.accent);
+  const mutedIsLight = isLightColor(palette.accentMuted);
+
+  return {
+    isLight,
+    textPrimary: isLight ? '#0F172A' : '#F8FAFC',
+    textSecondary: isLight ? '#475569' : '#94A3B8',
+    textMuted: isLight ? '#64748B' : '#64748B',
+    borderSubtle: isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.08)',
+    surfaceSubtle: isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.05)',
+    onAccent: accentIsLight ? '#0B0D12' : '#FFFFFF',
+    accentText: isLight && accentIsLight ? (mutedIsLight ? '#0F172A' : palette.accentMuted) : palette.accent,
+  };
+}

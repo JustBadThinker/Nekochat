@@ -24,7 +24,7 @@ import {
 } from 'lucide-react-native';
 import { GLASS } from '../theme/glassTheme';
 import { useTheme } from '../theme/ThemeContext';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 import { BottomSheetModal, BottomSheetScrollView } from './BottomSheetModal';
 
 const AnimatedTagAccordion: React.FC<{ isExpanded: boolean; children: React.ReactNode }> = ({
@@ -425,18 +425,20 @@ export const TagFilterDrawerModal: React.FC<TagFilterDrawerModalProps> = ({
   );
 };
 
-const createStyles = (palette: ThemePalette) => StyleSheet.create({
+const createStyles = (palette: ThemePalette) => {
+  const c = getThemeContrastColors(palette);
+  return StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'transparent',
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: GLASS.bgModal,
+    backgroundColor: palette.bgDark,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     borderWidth: 1,
-    borderColor: GLASS.borderBright,
+    borderColor: c.borderSubtle,
     maxHeight: '85%',
     flex: 1,
     ...GLASS.backdropStrong,
@@ -458,7 +460,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   headerTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: c.textPrimary,
   },
   closeBtn: {
     padding: 4,
@@ -472,10 +474,10 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   },
   categoryBlock: {
     marginBottom: 14,
-    backgroundColor: GLASS.bgSubtle,
+    backgroundColor: palette.bgSurface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: GLASS.border,
+    borderColor: c.borderSubtle,
     overflow: 'hidden',
   },
   categoryHeader: {
@@ -492,7 +494,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   categoryTitle: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#e2e8f0',
+    color: c.textPrimary,
   },
   catActiveBadge: {
     backgroundColor: palette.accent,
@@ -504,7 +506,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   catActiveBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: palette.bgDark,
+    color: c.onAccent,
   },
   pillsWrap: {
     flexDirection: 'row',
@@ -516,9 +518,9 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1a1f2e',
+    backgroundColor: palette.bgSurfaceSubtle,
     borderWidth: 1,
-    borderColor: '#262d40',
+    borderColor: c.borderSubtle,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
@@ -530,10 +532,10 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   pillText: {
     fontSize: 11,
     fontWeight: '500',
-    color: '#9ca3af',
+    color: c.textSecondary,
   },
   pillTextSelected: {
-    color: '#000000',
+    color: c.onAccent,
     fontWeight: '700',
   },
   footer: {
@@ -543,7 +545,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: '#1b1e28',
+    borderTopColor: c.borderSubtle,
     backgroundColor: palette.bgDark,
     gap: 12,
   },
@@ -553,14 +555,14 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: '#151824',
+    backgroundColor: palette.bgSurfaceSubtle,
     borderWidth: 1,
-    borderColor: '#222736',
+    borderColor: c.borderSubtle,
   },
   resetBtnText: {
     fontSize: 11.5,
     fontWeight: '600',
-    color: '#9ca3af',
+    color: c.textSecondary,
   },
   applyBtn: {
     flex: 1,
@@ -577,7 +579,8 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   applyBtnText: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: '#000000',
+    color: c.onAccent,
   },
-});
+  });
+};
 

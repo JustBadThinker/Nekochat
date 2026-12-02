@@ -29,7 +29,11 @@ export type ThemePackCardFrameStyle =
   | 'glass_rim'
   | 'neon_frame'
   | 'accent_left'
-  | 'hud_dual_edge';
+  | 'hud_dual_edge'
+  | 'neo_brutal'
+  | 'win95_bevel'
+  | 'mac_classic'
+  | 'neumorphic';
 
 export type ThemePackDockShape = 'standard' | 'top_rounded' | 'split_pills' | 'notched';
 export type ThemePackCardLayout = 'default' | 'poster' | 'compact';
@@ -92,6 +96,13 @@ export interface ThemePackSurfaces {
   cardGlowRadius?: number;
   keycapLipWidth?: number;
   specularRimOpacity?: number;
+  cardBorderColor?: string;
+  cardShadowColor?: string;
+  cardShadowOffsetX?: number;
+  cardShadowOffsetY?: number;
+  cardShadowOpacity?: number;
+  cardShadowRadius?: number;
+  cardElevation?: number;
   userBubbleBg?: string;
   aiBubbleBg?: string;
 }
@@ -204,6 +215,10 @@ const VALID_CARD_FRAMES = new Set<ThemePackCardFrameStyle>([
   'neon_frame',
   'accent_left',
   'hud_dual_edge',
+  'neo_brutal',
+  'win95_bevel',
+  'mac_classic',
+  'neumorphic',
 ]);
 const VALID_DOCK_PLACEMENTS = new Set(['floating', 'docked']);
 const VALID_DOCK_SHAPES = new Set<ThemePackDockShape>(['standard', 'top_rounded', 'split_pills', 'notched']);
@@ -588,6 +603,13 @@ export function validateThemePack(raw: unknown): NekoThemePack | null {
       cardGlowRadius: clampNum(s.cardGlowRadius, 0, 32),
       keycapLipWidth: clampNum(s.keycapLipWidth, 0, 6),
       specularRimOpacity: clampNum(s.specularRimOpacity, 0, 1),
+      cardBorderColor: isValidCssColor(s.cardBorderColor) ? s.cardBorderColor.trim() : undefined,
+      cardShadowColor: isValidCssColor(s.cardShadowColor) ? s.cardShadowColor.trim() : undefined,
+      cardShadowOffsetX: clampNum(s.cardShadowOffsetX, -24, 24),
+      cardShadowOffsetY: clampNum(s.cardShadowOffsetY, -24, 24),
+      cardShadowOpacity: clampNum(s.cardShadowOpacity, 0, 1),
+      cardShadowRadius: clampNum(s.cardShadowRadius, 0, 40),
+      cardElevation: clampNum(s.cardElevation, 0, 24),
       userBubbleBg: isValidCssColor(s.userBubbleBg) ? s.userBubbleBg.trim() : undefined,
       aiBubbleBg: isValidCssColor(s.aiBubbleBg) ? s.aiBubbleBg.trim() : undefined,
     });

@@ -45,7 +45,7 @@ import { matchAlgorithmService } from '../services/matchAlgorithmService';
 import { storageService } from '../services/storageService';
 import { RichHtmlRenderer } from './RichHtmlRenderer';
 import { GLASS } from '../theme/glassTheme';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { getM3TonalContainer } from '../theme/skins';
 import {
@@ -80,6 +80,7 @@ const GreetingAccordionItem: React.FC<GreetingAccordionItemProps> = ({
   palette,
   styles,
 }) => {
+  const { contrast } = useTheme();
   const preview = greet
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
@@ -91,7 +92,7 @@ const GreetingAccordionItem: React.FC<GreetingAccordionItemProps> = ({
         styles.descCard,
         {
           marginBottom: 10,
-          borderColor: isExpanded ? `rgba(${palette.accentRgb}, 0.35)` : 'rgba(255, 255, 255, 0.1)',
+          borderColor: isExpanded ? `rgba(${palette.accentRgb}, 0.35)` : contrast.borderSubtle,
         },
       ]}
     >
@@ -105,14 +106,14 @@ const GreetingAccordionItem: React.FC<GreetingAccordionItemProps> = ({
             <AnimatedChevron
               expanded={isExpanded}
               size={16}
-              color={isExpanded ? palette.accent : '#9ca3af'}
+              color={isExpanded ? contrast.accentText : contrast.textMuted}
             />
           </View>
           <View style={{ flex: 1 }}>
             <Text
               style={[
                 styles.altGreetTitle,
-                { color: isExpanded ? palette.accent : '#f1f5f9' },
+                { color: isExpanded ? contrast.accentText : contrast.textPrimary },
               ]}
             >
               {title}
@@ -130,13 +131,13 @@ const GreetingAccordionItem: React.FC<GreetingAccordionItemProps> = ({
           onPress={onStartWithGreeting}
           activeOpacity={0.8}
         >
-          <Play size={10} color={palette.accent} fill={palette.accent} style={{ marginRight: 3 }} />
+          <Play size={10} color={contrast.accentText} fill={contrast.accentText} style={{ marginRight: 3 }} />
           <Text style={styles.altChatBtnText}>Chat</Text>
         </TouchableOpacity>
       </TouchableOpacity>
 
       <AnimatedCollapsible expanded={isExpanded} style={styles.accordionBody} slideOffset={-6}>
-        <RichHtmlRenderer content={greet} baseColor="#f1f5f9" />
+        <RichHtmlRenderer content={greet} baseColor={contrast.textPrimary} />
       </AnimatedCollapsible>
     </View>
   );
@@ -902,7 +903,9 @@ export const CommunityCharacterModal: React.FC<CommunityCharacterModalProps> = (
   );
 };
 
-const createStyles = (palette: ThemePalette) => StyleSheet.create({
+const createStyles = (palette: ThemePalette) => {
+  const c = getThemeContrastColors(palette);
+  return StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(6, 8, 14, 0.72)',
@@ -915,10 +918,10 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 540,
-    backgroundColor: GLASS.bgModal,
+    backgroundColor: palette.bgDark,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: GLASS.borderBright,
+    borderColor: c.borderSubtle,
     overflow: 'hidden',
     ...GLASS.backdropStrong,
     ...GLASS.shadow,
@@ -1103,9 +1106,9 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: GLASS.bgSubtle,
+    backgroundColor: palette.bgSurface,
     borderBottomWidth: 1,
-    borderBottomColor: GLASS.border,
+    borderBottomColor: c.borderSubtle,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
@@ -1125,10 +1128,10 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   tabBtnText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#9ca3af',
+    color: c.textSecondary,
   },
   tabBtnTextActive: {
-    color: '#000000',
+    color: c.onAccent,
     fontWeight: '800',
   },
   datacatLink: {
@@ -1139,11 +1142,11 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   datacatLinkText: {
     fontSize: 10,
     fontWeight: '600',
-    color: palette.accent,
+    color: c.accentText,
   },
   modalContent: {
     flex: 1,
-    backgroundColor: '#10131c',
+    backgroundColor: palette.bgDark,
   },
   modalContentInner: {
     padding: 14,
@@ -1157,30 +1160,30 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     marginBottom: 12,
   },
   overviewTagChip: {
-    backgroundColor: '#181c28',
+    backgroundColor: palette.bgSurfaceSubtle,
     borderWidth: 1,
-    borderColor: '#222736',
+    borderColor: c.borderSubtle,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   overviewTagText: {
     fontSize: 10,
-    color: '#d1d5db',
+    color: c.textPrimary,
     fontWeight: '500',
   },
   sectionHeading: {
     fontSize: 10.5,
     fontWeight: '800',
-    color: '#9ca3af',
+    color: c.textSecondary,
     letterSpacing: 0.8,
     marginBottom: 7,
   },
   descCard: {
-    backgroundColor: GLASS.bgSubtle,
+    backgroundColor: palette.bgSurface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: GLASS.border,
+    borderColor: c.borderSubtle,
     padding: 12,
     ...GLASS.backdrop,
   },
@@ -1190,7 +1193,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     borderRadius: 10,
     overflow: 'hidden',
     marginBottom: 10,
-    backgroundColor: '#121214',
+    backgroundColor: palette.bgSurfaceSubtle,
   },
   embeddedArtwork: {
     width: '100%',
@@ -1200,12 +1203,12 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   descBodyText: {
     fontSize: 11.5,
     lineHeight: 17,
-    color: '#d1d5db',
+    color: c.textPrimary,
   },
   greetingMessageText: {
     fontSize: 12,
     lineHeight: 18,
-    color: '#e2e8f0',
+    color: c.textPrimary,
     fontStyle: 'italic',
   },
   altGreetHeader: {
@@ -1214,7 +1217,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#1e2334',
+    borderBottomColor: c.borderSubtle,
     paddingBottom: 6,
   },
   accordionHeader: {
@@ -1269,9 +1272,9 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     aspectRatio: 3 / 4,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#141824',
+    backgroundColor: palette.bgSurface,
     borderWidth: 1,
-    borderColor: '#1e2334',
+    borderColor: c.borderSubtle,
     position: 'relative',
   },
   galleryImage: {
@@ -1299,8 +1302,8 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
     borderTopWidth: 1,
-    borderTopColor: GLASS.border,
-    backgroundColor: GLASS.bg,
+    borderTopColor: c.borderSubtle,
+    backgroundColor: palette.bgSurface,
     gap: 10,
     ...GLASS.backdrop,
   },
@@ -1313,9 +1316,9 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#181c28',
+    backgroundColor: palette.bgSurfaceSubtle,
     borderWidth: 1,
-    borderColor: '#222736',
+    borderColor: c.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1326,9 +1329,9 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   footerImportBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#181c28',
+    backgroundColor: palette.bgSurfaceSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderColor: c.borderSubtle,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
@@ -1336,7 +1339,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   footerImportBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: c.textPrimary,
   },
   footerStartBtn: {
     flex: 1,
@@ -1354,6 +1357,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   footerStartBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#000000',
+    color: c.onAccent,
   },
-});
+  });
+};

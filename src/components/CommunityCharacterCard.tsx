@@ -33,7 +33,7 @@ import {
   runPressInAnimation,
   runPressOutAnimation,
 } from '../theme/animations';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 import { getFallbackImageUrl } from '../utils/imageUtils';
 
 interface CommunityCharacterCardProps {
@@ -459,14 +459,16 @@ function getCachedCardStyles(palette: ThemePalette) {
   return cached;
 }
 
-const createStyles = (palette: ThemePalette) => StyleSheet.create({
+const createStyles = (palette: ThemePalette) => {
+  const c = getThemeContrastColors(palette);
+  return StyleSheet.create({
   cardContainer: {
     flex: 1,
     maxWidth: '48.5%',
-    backgroundColor: GLASS.bg,
+    backgroundColor: palette.bgSurface,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: GLASS.borderBright,
+    borderColor: c.borderSubtle,
     overflow: 'hidden',
     marginBottom: 12,
     ...GLASS.backdrop,
@@ -527,7 +529,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   fallbackBanner: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#161324',
+    backgroundColor: c.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 8,
@@ -546,11 +548,11 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   fallbackAvatarText: {
     fontSize: 16,
     fontWeight: '700',
-    color: palette.accent,
+    color: c.accentText,
   },
   fallbackName: {
     fontSize: 10,
-    color: '#9ca3af',
+    color: c.textMuted,
   },
   bannerTopScrim: {
     position: 'absolute',
@@ -643,13 +645,13 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   charTitle: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: c.textPrimary,
     letterSpacing: -0.2,
   },
   chatSubtitle: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: palette.accent,
+    color: c.accentText,
     marginTop: 1.5,
   },
   creatorRow: {
@@ -679,9 +681,9 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 10,
-    backgroundColor: '#181c28',
+    backgroundColor: c.surfaceSubtle,
     borderWidth: 1,
-    borderColor: '#262c3f',
+    borderColor: c.borderSubtle,
   },
   followBtnActive: {
     backgroundColor: 'rgba(147, 51, 234, 0.3)',
@@ -690,7 +692,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   followBtnText: {
     fontSize: 8.5,
     fontWeight: '700',
-    color: '#d1d5db',
+    color: c.textSecondary,
   },
   followBtnTextActive: {
     color: '#e9d5ff',
@@ -698,7 +700,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   snippetText: {
     fontSize: 10,
     lineHeight: 14,
-    color: '#9ca3af',
+    color: c.textMuted,
     marginTop: 4,
   },
   tagsRow: {
@@ -709,9 +711,9 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     marginTop: 6,
   },
   tagChip: {
-    backgroundColor: '#181c28',
+    backgroundColor: c.surfaceSubtle,
     borderWidth: 1,
-    borderColor: '#222736',
+    borderColor: c.borderSubtle,
     borderRadius: 4,
     paddingHorizontal: 5,
     paddingVertical: 1.5,
@@ -719,11 +721,11 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   tagChipText: {
     fontSize: 8.5,
     fontWeight: '500',
-    color: '#9ca3af',
+    color: c.textMuted,
     maxWidth: 70,
   },
   moreTagChip: {
-    backgroundColor: '#181c28',
+    backgroundColor: c.surfaceSubtle,
     borderWidth: 1,
     borderColor: `rgba(${palette.accentRgb}, 0.25)`,
     borderRadius: 4,
@@ -733,7 +735,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   moreTagText: {
     fontSize: 8.5,
     fontWeight: '700',
-    color: palette.accent,
+    color: c.accentText,
   },
   cardFooter: {
     flexDirection: 'row',
@@ -742,7 +744,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     paddingTop: 8,
     marginTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#1b1e28',
+    borderTopColor: c.borderSubtle,
   },
   statsGroup: {
     flexDirection: 'row',
@@ -756,7 +758,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
   statCount: {
     fontSize: 9.5,
     fontWeight: '500',
-    color: '#9ca3af',
+    color: c.textMuted,
   },
   actionsGroup: {
     flexDirection: 'row',
@@ -767,9 +769,9 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     width: 25,
     height: 25,
     borderRadius: 6,
-    backgroundColor: '#181c28',
+    backgroundColor: c.surfaceSubtle,
     borderWidth: 1,
-    borderColor: '#222736',
+    borderColor: c.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -781,9 +783,9 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 6,
-    backgroundColor: '#181c28',
+    backgroundColor: c.surfaceSubtle,
     borderWidth: 1,
-    borderColor: '#222736',
+    borderColor: c.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -800,5 +802,6 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
     shadowRadius: 5,
     elevation: 3,
   },
-});
+  });
+};
 

@@ -18,6 +18,13 @@ import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheetModal, BottomSheetScrollView } from './BottomSheetModal';
 import { useTheme } from '../theme/ThemeContext';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
+import {
+  UiSkinTokens,
+  getButtonSurfaceStyle,
+  getCardSurfaceStyle,
+  getPillSurfaceStyle,
+} from '../theme/skins';
 import type { ProviderConfig } from '../types';
 import { confirmAction } from '../utils/platformAlert';
 import { normalizeEndpointIdentity } from '../services/promptBudget';
@@ -54,7 +61,8 @@ export const CapabilityMatrixModal: React.FC<CapabilityMatrixModalProps> = ({
   onClose,
   config,
 }) => {
-  const { palette } = useTheme();
+  const { palette, skin, contrast } = useTheme();
+  const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
   const insets = useSafeAreaInsets();
   const [matrix, setMatrix] = useState<CapabilityMatrixData>(createEmptyMatrixData);
   const [filterStatus, setFilterStatus] = useState<'all' | CapabilityStatus>('all');
@@ -340,9 +348,9 @@ export const CapabilityMatrixModal: React.FC<CapabilityMatrixModalProps> = ({
           ) : (
             <TouchableOpacity
               onPress={() => handleRunTests('full')}
-              style={[styles.runBtn, { backgroundColor: '#1f2937', borderWidth: 1, borderColor: '#374151' }]}
+              style={[styles.runBtn, { backgroundColor: contrast.surfaceSubtle, borderWidth: 1, borderColor: contrast.borderSubtle }]}
             >
-              <Text style={[styles.runBtnText, { color: '#e5e7eb' }]}>Full Test (22)</Text>
+              <Text style={[styles.runBtnText, { color: contrast.textPrimary }]}>Full Test (22)</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -351,7 +359,9 @@ export const CapabilityMatrixModal: React.FC<CapabilityMatrixModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
+  const c = getThemeContrastColors(palette);
+  return StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -359,10 +369,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
+    borderBottomColor: c.borderSubtle,
   },
-  title: { fontSize: 15, fontWeight: '700', color: '#fff' },
-  subtitle: { fontSize: 11, color: '#9ca3af', marginTop: 2 },
+  title: { fontSize: 15, fontWeight: '700', color: c.textPrimary },
+  subtitle: { fontSize: 11, color: c.textSecondary, marginTop: 2 },
   filterRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -370,49 +380,43 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
+    borderBottomColor: c.borderSubtle,
   },
   filterPill: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    ...getPillSurfaceStyle(palette, skin),
   },
-  filterText: { fontSize: 11, color: '#cbd5e1', fontWeight: '600' },
+  filterText: { fontSize: 11, color: c.textPrimary, fontWeight: '600' },
   rowCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.07)',
+    ...getCardSurfaceStyle(palette, skin),
+    backgroundColor: c.surfaceSubtle,
   },
-  catName: { fontSize: 13, fontWeight: '700', color: '#f8fafc' },
-  metaText: { fontSize: 10.5, color: '#94a3b8', marginTop: 3 },
-  noteText: { color: '#9ca3af', fontSize: 10.5, fontStyle: 'italic', marginTop: 3 },
+  catName: { fontSize: 13, fontWeight: '700', color: c.textPrimary },
+  metaText: { fontSize: 10.5, color: c.textSecondary, marginTop: 3 },
+  noteText: { color: c.textSecondary, fontSize: 10.5, fontStyle: 'italic', marginTop: 3 },
   hintBar: {
     fontSize: 10.5,
-    color: '#64748b',
+    color: c.textSecondary,
     paddingHorizontal: 14,
     paddingTop: 6,
     paddingBottom: 2,
   },
-  statusBadge: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8 },
+  statusBadge: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: skin.pillRadius },
   statusText: { fontSize: 11, fontWeight: '700' },
   retestBtn: {
     padding: 6,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    ...getButtonSurfaceStyle(palette, skin),
   },
   footer: {
     padding: 14,
     paddingBottom: Platform.OS === 'ios' ? 24 : 16,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    borderTopColor: c.borderSubtle,
   },
   consentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   checkbox: {
@@ -425,7 +429,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 2,
   },
-  consentText: { flex: 1, fontSize: 10.5, color: '#9ca3af', lineHeight: 14 },
+  consentText: { flex: 1, fontSize: 10.5, color: c.textMuted, lineHeight: 14 },
   errorText: { color: '#f87171', fontSize: 11, marginTop: 6 },
   runBtn: {
     flex: 1,
@@ -433,7 +437,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 11,
-    borderRadius: 10,
+    borderRadius: skin.buttonRadius,
   },
-  runBtnText: { fontSize: 12.5, fontWeight: '700', color: '#000' },
-});
+  runBtnText: { fontSize: 12.5, fontWeight: '700', color: c.onAccent },
+  });
+};

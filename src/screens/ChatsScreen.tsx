@@ -48,7 +48,9 @@ import { confirmAction } from '../utils/platformAlert';
 import { useTheme } from '../theme/ThemeContext';
 import {
   UiSkinTokens,
+  getButtonSurfaceStyle,
   getCardSurfaceStyle,
+  getPillSurfaceStyle,
   getScreenBg,
   getSubtleSurfaceBg,
 } from '../theme/skins';
@@ -64,7 +66,7 @@ import { storageService } from '../services/storageService';
 import { GLASS } from '../theme/glassTheme';
 import { matchAlgorithmService } from '../services/matchAlgorithmService';
 import { characterService } from '../services/characterService';
-import { ThemePalette } from '../theme/colors';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -583,18 +585,18 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
     ? getSortedSessions(sessionsByCharId.get(selectedGroupChar.id) || [])
     : [];
 
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: getScreenBg(palette, skin) }]}>
-      <StatusBar style="light" />
+      <StatusBar style={contrast.isLight ? 'dark' : 'light'} />
 
       {/* Screen Header */}
       <View style={styles.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <NekoLogoSvg size={34} color={palette.accent} />
+          <NekoLogoSvg size={34} color={contrast.accentText} />
           <View>
             <Text style={styles.appTitle}>NekoChat</Text>
             <Text style={styles.appSubtitle}>{t('chats.subtitle')}</Text>
@@ -611,15 +613,15 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                 width: 36,
                 height: 36,
                 borderRadius: 18,
-                backgroundColor: GLASS.bgPill,
+                backgroundColor: contrast.isLight ? contrast.surfaceSubtle : GLASS.bgPill,
                 borderWidth: 1,
-                borderColor: unreadDropsCount > 0 ? `rgba(${palette.accentRgb}, 0.5)` : GLASS.border,
+                borderColor: unreadDropsCount > 0 ? `rgba(${palette.accentRgb}, 0.5)` : (contrast.isLight ? contrast.borderSubtle : GLASS.border),
                 alignItems: 'center',
                 justifyContent: 'center',
                 position: 'relative',
               }}
             >
-              <Bell size={16} color={unreadDropsCount > 0 ? palette.accent : '#FFFFFF'} />
+              <Bell size={16} color={unreadDropsCount > 0 ? contrast.accentText : contrast.textPrimary} />
               {unreadDropsCount > 0 && (
                 <View
                   style={{
@@ -642,7 +644,7 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
             onPress={onNavigateDiscover}
             activeOpacity={0.8}
           >
-            <Compass size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Compass size={15} color={contrast.textPrimary} style={{ marginRight: 6 }} />
             <Text style={styles.discoverBtnText}>{t('chats.explore')}</Text>
           </TouchableOpacity>
         </View>
@@ -719,17 +721,17 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                   flex: 1,
                   flexDirection: 'row',
                   alignItems: 'center',
-                  backgroundColor: 'rgba(255,255,255,0.05)',
+                  backgroundColor: contrast.surfaceSubtle,
                   borderRadius: 12,
                   borderWidth: 1,
-                  borderColor: 'rgba(255,255,255,0.09)',
+                  borderColor: contrast.borderSubtle,
                   paddingHorizontal: 10,
                   height: 36,
                 }}
               >
                 <Search size={14} color="#64748b" style={{ marginRight: 6 }} />
                 <TextInput
-                  style={{ flex: 1, color: '#ffffff', fontSize: 12.5, paddingVertical: 0 }}
+                  style={{ flex: 1, color: contrast.textPrimary, fontSize: 12.5, paddingVertical: 0 }}
                   placeholder="Search characters or sessions..."
                   placeholderTextColor="#64748b"
                   value={searchQuery}
@@ -757,8 +759,8 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                   backgroundColor: showArchived ? `rgba(${palette.accentRgb}, 0.16)` : 'rgba(255,255,255,0.05)',
                 }}
               >
-                <Archive size={13} color={showArchived ? palette.accent : '#94a3b8'} />
-                <Text style={{ color: showArchived ? palette.accent : '#cbd5e1', fontSize: 11.5, fontWeight: '700' }}>
+                <Archive size={13} color={showArchived ? contrast.accentText : '#94a3b8'} />
+                <Text style={{ color: showArchived ? contrast.accentText : contrast.textSecondary, fontSize: 11.5, fontWeight: '700' }}>
                   {showArchived ? `Archived (${archivedSessionsCount})` : archivedSessionsCount > 0 ? `Archived (${archivedSessionsCount})` : 'Active'}
                 </Text>
               </TouchableOpacity>
@@ -811,7 +813,7 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                   paddingBottom: 8,
                   marginTop: row.isFirst ? 0 : 4,
                   borderTopWidth: row.isFirst ? 0 : StyleSheet.hairlineWidth,
-                  borderTopColor: 'rgba(255, 255, 255, 0.07)',
+                  borderTopColor: contrast.borderSubtle,
                 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -825,7 +827,7 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                   />
                   <Text
                     style={{
-                      color: row.sectionKey === 'new_cards' ? '#94a3b8' : '#f1f5f9',
+                      color: row.sectionKey === 'new_cards' ? contrast.textSecondary : contrast.textPrimary,
                       fontSize: 13.5,
                       fontWeight: '700',
                       letterSpacing: 0.2,
@@ -841,12 +843,12 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                       paddingHorizontal: 8,
                       paddingVertical: 2,
                       borderRadius: 999,
-                      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                      backgroundColor: contrast.surfaceSubtle,
                       borderWidth: 1,
                       borderColor: 'rgba(255, 255, 255, 0.08)',
                     }}
                   >
-                    <Text style={{ color: '#94a3b8', fontSize: 11, fontWeight: '700' }}>
+                    <Text style={{ color: contrast.textMuted, fontSize: 11, fontWeight: '700' }}>
                       {row.count}
                     </Text>
                   </View>
@@ -980,8 +982,8 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
                       }}
                       activeOpacity={0.85}
                     >
-                      <Plus size={14} color={palette.bgDark} style={{ marginRight: 5 }} />
-                      <Text style={[styles.accordionPrimaryBtnText, { color: palette.bgDark }]}>
+                      <Plus size={14} color={contrast.onAccent} style={{ marginRight: 5 }} />
+                      <Text style={[styles.accordionPrimaryBtnText, { color: contrast.onAccent }]}>
                         {t('chats.startNewChat')}
                       </Text>
                     </TouchableOpacity>
@@ -1381,6 +1383,7 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
 const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const screenBg = getScreenBg(palette, skin);
   const subtleSurfaceBg = getSubtleSurfaceBg(palette, skin);
+  const c = getThemeContrastColors(palette, screenBg);
   return StyleSheet.create({
   safeArea: {
     flex: 1,
@@ -1395,29 +1398,29 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     paddingBottom: 12,
   },
   appTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 22,
     fontWeight: '800',
     letterSpacing: -0.5,
   },
   appSubtitle: {
-    color: 'rgba(255, 255, 255, 0.45)',
+    color: c.textSecondary,
     fontSize: 11,
     marginTop: 2,
   },
   discoverBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: GLASS.bgPill,
+    backgroundColor: c.isLight ? c.surfaceSubtle : GLASS.bgPill,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: GLASS.borderBright,
+    borderColor: c.isLight ? c.borderSubtle : GLASS.borderBright,
     ...GLASS.backdrop,
   },
   discoverBtnText: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1439,12 +1442,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     marginBottom: 14,
   },
   sectionTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 18,
     fontWeight: '700',
   },
   sectionCount: {
-    color: 'rgba(255, 255, 255, 0.4)',
+    color: c.textSecondary,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -1455,9 +1458,9 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     paddingVertical: 48,
     marginHorizontal: 16,
     borderRadius: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: c.surfaceSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: c.borderSubtle,
     borderStyle: 'dashed',
     marginTop: 20,
   },
@@ -1465,19 +1468,19 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: c.surfaceSubtle,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 14,
   },
   emptyTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 17,
     fontWeight: '700',
     marginBottom: 6,
   },
   emptySubtitle: {
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: c.textSecondary,
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 19,
@@ -1491,30 +1494,30 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   emptyPrimaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: c.isLight ? palette.accent : 'rgba(255, 255, 255, 0.12)',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+    borderColor: c.isLight ? c.borderSubtle : 'rgba(255, 255, 255, 0.22)',
   },
   emptyPrimaryBtnText: {
-    color: '#FFFFFF',
+    color: c.isLight ? c.onAccent : '#FFFFFF',
     fontSize: 13,
     fontWeight: '700',
   },
   emptySecondaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: c.surfaceSubtle,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: c.borderSubtle,
   },
   emptySecondaryBtnText: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -1537,12 +1540,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     flex: 1,
   },
   groupCharName: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 17,
     fontWeight: '800',
   },
   groupCharCreator: {
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: c.textSecondary,
     fontSize: 11,
     marginTop: 2,
     marginBottom: 4,
@@ -1559,7 +1562,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     borderColor: `rgba(${palette.accentRgb}, 0.25)`,
   },
   groupSessionBadgeText: {
-    color: palette.accent,
+    color: c.accentText,
     fontSize: 10,
     fontWeight: '700',
   },
@@ -1567,7 +1570,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: c.surfaceSubtle,
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 8,
@@ -1587,12 +1590,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     elevation: 4,
   },
   newGroupChatBtnText: {
-    color: palette.bgDark,
+    color: c.onAccent,
     fontSize: 14,
     fontWeight: '800',
   },
   sessionsListLabel: {
-    color: 'rgba(255, 255, 255, 0.45)',
+    color: c.textSecondary,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -1604,19 +1607,19 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   emptySessionsBox: {
     padding: 24,
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: c.surfaceSubtle,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: c.borderSubtle,
   },
   emptySessionsTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 14,
     fontWeight: '700',
     marginBottom: 4,
   },
   emptySessionsSub: {
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: c.textSecondary,
     fontSize: 12,
     textAlign: 'center',
     lineHeight: 17,
@@ -1624,11 +1627,11 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   sessionRowCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#141824',
+    backgroundColor: subtleSurfaceBg,
     borderRadius: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: c.borderSubtle,
     overflow: 'hidden',
   },
   sessionRowMain: {
@@ -1642,25 +1645,25 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     marginBottom: 4,
   },
   sessionCardTitle: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 13,
     fontWeight: '700',
     flex: 1,
     marginRight: 8,
   },
   sessionMsgPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: c.surfaceSubtle,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
   },
   sessionMsgPillText: {
-    color: '#9ca3af',
+    color: c.textSecondary,
     fontSize: 10,
     fontWeight: '600',
   },
   sessionSnippet: {
-    color: 'rgba(255, 255, 255, 0.6)',
+    color: c.textSecondary,
     fontSize: 12,
     lineHeight: 16,
     marginBottom: 6,
@@ -1671,11 +1674,11 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     alignItems: 'center',
   },
   sessionTimeText: {
-    color: 'rgba(255, 255, 255, 0.35)',
+    color: c.textSecondary,
     fontSize: 10,
   },
   sessionResumeText: {
-    color: palette.accent,
+    color: c.accentText,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -1690,27 +1693,21 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   viewTogglePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 12,
+    ...getPillSurfaceStyle(palette, skin),
     padding: 3,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
     gap: 2,
   },
   viewToggleBtn: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 9,
+    borderRadius: Math.max(0, skin.pillRadius - 2),
     alignItems: 'center',
     justifyContent: 'center',
   },
   accordionCard: {
     marginHorizontal: 16,
     marginBottom: 12,
-    borderRadius: 18,
-    backgroundColor: 'rgba(18, 22, 34, 0.88)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
+    ...getCardSurfaceStyle(palette, skin),
     overflow: 'hidden',
   },
   accordionHeader: {
@@ -1723,13 +1720,13 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     width: 52,
     height: 52,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: c.surfaceSubtle,
   },
   accordionHeaderInfo: {
     flex: 1,
   },
   accordionCharName: {
-    color: '#f8fafc',
+    color: c.textPrimary,
     fontSize: 15,
     fontWeight: '700',
     lineHeight: 20,
@@ -1749,12 +1746,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     borderRadius: 8,
   },
   accordionCountText: {
-    color: palette.accent,
+    color: c.accentText,
     fontSize: 10.5,
     fontWeight: '700',
   },
   accordionTimeText: {
-    color: 'rgba(255, 255, 255, 0.42)',
+    color: c.textSecondary,
     fontSize: 11,
   },
   accordionHeaderActions: {
@@ -1766,7 +1763,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     width: 30,
     height: 30,
     borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: c.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1781,8 +1778,8 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     paddingBottom: 14,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
-    backgroundColor: 'rgba(10, 13, 22, 0.48)',
+    borderTopColor: c.borderSubtle,
+    backgroundColor: subtleSurfaceBg,
   },
   accordionCtaRow: {
     flexDirection: 'row',
@@ -1809,12 +1806,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: c.surfaceSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: c.borderSubtle,
   },
   accordionSecondaryBtnText: {
-    color: '#e2e8f0',
+    color: c.textPrimary,
     fontSize: 12.5,
     fontWeight: '600',
   },
@@ -1830,12 +1827,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: c.surfaceSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
+    borderColor: c.borderSubtle,
   },
   accordionSortText: {
-    color: '#cbd5e1',
+    color: c.textPrimary,
     fontSize: 11.5,
     fontWeight: '600',
   },
@@ -1844,13 +1841,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
+    ...getButtonSurfaceStyle(palette, skin),
   },
   accordionSelectText: {
-    color: '#94a3b8',
+    color: c.textSecondary,
     fontSize: 11.5,
     fontWeight: '600',
   },
@@ -1859,7 +1853,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 10,
+    borderRadius: skin.buttonRadius,
     backgroundColor: '#ef4444',
   },
   accordionBulkDeleteText: {
@@ -1868,7 +1862,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     fontWeight: '700',
   },
   accordionEmptyText: {
-    color: 'rgba(255, 255, 255, 0.45)',
+    color: c.textMuted,
     fontSize: 12,
     textAlign: 'center',
     paddingVertical: 12,
@@ -1876,11 +1870,11 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   accordionSessionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: palette.bgSurface,
     borderRadius: 14,
     padding: 11,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
+    borderColor: c.borderSubtle,
     gap: 8,
   },
   accordionSessionTop: {
@@ -1890,7 +1884,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     marginBottom: 4,
   },
   accordionSessionTime: {
-    color: 'rgba(255, 255, 255, 0.45)',
+    color: c.textSecondary,
     fontSize: 10.5,
     fontWeight: '600',
   },
@@ -1902,12 +1896,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     maxWidth: 140,
   },
   accordionPersonaText: {
-    color: palette.accent,
+    color: c.accentText,
     fontSize: 10,
     fontWeight: '600',
   },
   accordionSessionTitle: {
-    color: '#f8fafc',
+    color: c.textPrimary,
     fontSize: 13,
     fontWeight: '700',
     marginBottom: 2,

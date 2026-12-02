@@ -102,14 +102,19 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
   onImport,
   onFollowChange,
 }) => {
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
   const colors = useMemo(
     () => ({
       ...NEKO_THEME,
       bg: palette.bgDark,
+      cardBg: palette.bgSurface,
+      border: contrast.borderSubtle,
+      text: contrast.textPrimary,
+      textSecondary: contrast.textSecondary,
+      textMuted: contrast.textSecondary,
       accent: palette.accent,
     }),
-    [palette]
+    [palette, contrast]
   );
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -646,7 +651,7 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
                       <Text
                         style={[
                           styles.sortChipText,
-                          { color: active ? colors.bg : colors.textSecondary },
+                          { color: active ? contrast.onAccent : colors.textSecondary },
                         ]}
                       >
                         {s.charAt(0).toUpperCase() + s.slice(1)}

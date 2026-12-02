@@ -191,10 +191,7 @@ export async function runCapabilityTests(params: {
       break;
     }
 
-    const classified = classifyTestOutcome({
-      ...rawOutcome,
-      isSensitive: cat?.group === 'sensitive',
-    });
+    const classified = classifyTestOutcome(rawOutcome);
     const snippet = stripThinkingForPreview(rawOutcome.responseText).slice(0, 110);
     const noteText = rawOutcome.errorMessage
       ? rawOutcome.errorMessage.slice(0, 140)

@@ -232,14 +232,51 @@ const ThemeLivePreview: React.FC<{
             }
             : { borderRadius: Math.max(4, cardRadius) }),
           borderColor:
-            cardFrame === 'neon_frame' || cardFrame === 'hud_dual_edge'
-              ? rgbaAccent(0.6)
-              : rgbaAccent(0.27),
+            packDetail?.surfaces?.cardBorderColor
+              ? packDetail.surfaces.cardBorderColor
+              : cardFrame === 'neo_brutal'
+                ? '#000000'
+                : cardFrame === 'neon_frame' || cardFrame === 'hud_dual_edge'
+                  ? rgbaAccent(0.6)
+                  : rgbaAccent(0.27),
           ...(cardFrame === 'hud_dual_edge'
             ? { borderTopWidth: 2, borderBottomWidth: 2, borderTopColor: accent, borderBottomColor: rgbaAccent(0.6) }
             : cardFrame === 'accent_left'
               ? { borderLeftWidth: 3.5, borderLeftColor: accent }
-              : null),
+              : cardFrame === 'neo_brutal'
+                ? {
+                    borderWidth: 2,
+                    borderRightWidth: 3.5,
+                    borderBottomWidth: 3.5,
+                    shadowColor: packDetail?.surfaces?.cardShadowColor || '#000000',
+                    shadowOffset: { width: 3, height: 3 },
+                    shadowOpacity: 1,
+                    shadowRadius: 0,
+                  }
+                : cardFrame === 'win95_bevel'
+                  ? {
+                      borderWidth: 2,
+                      borderTopColor: 'rgba(255,255,255,0.85)',
+                      borderLeftColor: 'rgba(255,255,255,0.85)',
+                      borderRightColor: 'rgba(0,0,0,0.72)',
+                      borderBottomColor: 'rgba(0,0,0,0.72)',
+                    }
+                  : cardFrame === 'mac_classic'
+                    ? {
+                        borderWidth: 1.5,
+                        shadowColor: '#000000',
+                        shadowOffset: { width: 2, height: 2 },
+                        shadowOpacity: 0.85,
+                        shadowRadius: 0,
+                      }
+                    : cardFrame === 'neumorphic'
+                      ? {
+                          shadowColor: packDetail?.surfaces?.cardShadowColor || '#000000',
+                          shadowOffset: { width: 4, height: 4 },
+                          shadowOpacity: 0.45,
+                          shadowRadius: 10,
+                        }
+                      : null),
         },
       ]}
     >
@@ -393,7 +430,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
   onApplyColorScheme,
   onPackUninstalled,
 }) => {
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
   const [catalog, setCatalog] = useState<ThemePackManifestItem[]>(() => getCatalogSync());
   const [installedPacks, setInstalledPacks] = useState<NekoThemePack[]>(() =>
     getInstalledThemePacksSync()
@@ -677,10 +714,10 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
 
   const renderSectionDivider = (label: string, count: number) => (
     <View style={styles.sectionDividerRow}>
-      <Text style={styles.sectionDividerLabel}>{label}</Text>
-      <View style={styles.sectionDividerLine} />
+      <Text style={[styles.sectionDividerLabel, { color: contrast.textMuted }]}>{label}</Text>
+      <View style={[styles.sectionDividerLine, { backgroundColor: contrast.borderSubtle }]} />
       <View style={[styles.sectionCountBadge, { backgroundColor: palette.bgSurfaceSubtle }]}>
-        <Text style={styles.sectionCountText}>{count}</Text>
+        <Text style={[styles.sectionCountText, { color: contrast.textSecondary }]}>{count}</Text>
       </View>
     </View>
   );
@@ -701,7 +738,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
           {
             backgroundColor: palette.bgSurface,
             borderRadius: skin.cardRadius,
-            borderColor: isActive ? palette.accent : 'rgba(255, 255, 255, 0.1)',
+            borderColor: isActive ? palette.accent : contrast.borderSubtle,
           },
         ]}
       >
@@ -709,21 +746,21 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
 
         <View style={styles.cardBody}>
           <View style={styles.cardTitleRow}>
-            <Text style={styles.cardTitle} numberOfLines={1}>
+            <Text style={[styles.cardTitle, { color: contrast.textPrimary }]} numberOfLines={1}>
               {item.name}
             </Text>
             <View style={[styles.skinPill, { backgroundColor: palette.bgSurfaceSubtle }]}>
-              <Text style={styles.skinPillText}>
+              <Text style={[styles.skinPillText, { color: contrast.textSecondary }]}>
                 {BASE_SKIN_LABELS[item.baseSkin] || item.baseSkin}
               </Text>
             </View>
           </View>
 
-          <Text style={styles.cardDesc} numberOfLines={2}>
+          <Text style={[styles.cardDesc, { color: contrast.textSecondary }]} numberOfLines={2}>
             {item.description}
           </Text>
 
-          <View style={styles.cardDivider} />
+          <View style={[styles.cardDivider, { backgroundColor: contrast.borderSubtle }]} />
 
           <View style={styles.cardFooterRow}>
             <View style={{ flex: 1 }}>
@@ -734,7 +771,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                     style={[styles.swatchDot, { backgroundColor: hex }]}
                   />
                 ))}
-                <Text style={styles.motionText} numberOfLines={1}>
+                <Text style={[styles.motionText, { color: contrast.textMuted }]} numberOfLines={1}>
                   {item.motionSummary}
                 </Text>
               </View>
@@ -775,7 +812,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                   </Text>
                 </>
               ) : isInstalled ? (
-                <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>Apply</Text>
+                <Text style={[styles.actionBtnText, { color: contrast.onAccent }]}>Apply</Text>
               ) : (
                 <>
                   <Download size={13} color="#0A0D12" />
@@ -850,10 +887,10 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
 
         <View style={styles.colorCardBody}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.cardTitle} numberOfLines={1}>
+            <Text style={[styles.cardTitle, { color: contrast.textPrimary }]} numberOfLines={1}>
               {entry.name}
             </Text>
-            <Text style={styles.colorPackMeta} numberOfLines={1}>
+            <Text style={[styles.colorPackMeta, { color: contrast.textMuted }]} numberOfLines={1}>
               from {entry.packItem.name} • #{entry.packItem.tags[0] || 'Theme'}
             </Text>
             <View style={[styles.swatchesRow, { marginTop: 8 }]}>
@@ -895,7 +932,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                 <Text style={[styles.actionBtnText, { color: palette.accent }]}>Active</Text>
               </>
             ) : isPackInstalled ? (
-              <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]}>Apply</Text>
+              <Text style={[styles.actionBtnText, { color: contrast.textPrimary }]}>Apply</Text>
             ) : (
               <>
                 <Download size={13} color="#0A0D12" />
@@ -932,10 +969,10 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
         )}
 
         <View style={{ flex: 1, marginHorizontal: 10 }}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
+          <Text style={[styles.headerTitle, { color: contrast.textPrimary }]} numberOfLines={1}>
             {selectedItem ? selectedItem.name : 'Theme Store'}
           </Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>
+          <Text style={[styles.headerSubtitle, { color: contrast.textMuted }]} numberOfLines={1}>
             {selectedItem
               ? `by @${selectedItem.author} • v${selectedItem.version}`
               : storeTab === 'full_pack'
@@ -1084,7 +1121,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
               })}
             </View>
 
-            <View style={styles.headerDivider} />
+            <View style={[styles.headerDivider, { backgroundColor: contrast.borderSubtle }]} />
 
             {showImportBox && (
               <View
@@ -1097,10 +1134,10 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                   borderColor: `rgba(${palette.accentRgb}, 0.3)`,
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', marginBottom: 4 }}>
+                <Text style={{ color: contrast.textPrimary, fontSize: 13, fontWeight: '700', marginBottom: 4 }}>
                   Import Theme Pack (JSON / JSONC)
                 </Text>
-                <Text style={{ color: '#94A3B8', fontSize: 11.5, marginBottom: 8 }}>
+                <Text style={{ color: contrast.textSecondary, fontSize: 11.5, marginBottom: 8 }}>
                   Pick a theme file from device or paste JSON/JSONC below
                 </Text>
                 <TouchableOpacity
@@ -1120,19 +1157,19 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                     borderColor: `rgba(${palette.accentRgb}, 0.4)`,
                   }}
                 >
-                  <FolderOpen size={14} color={palette.accent} />
-                  <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
+                  <FolderOpen size={14} color={contrast.accentText} />
+                  <Text style={{ color: contrast.accentText, fontSize: 12.5, fontWeight: '700' }}>
                     Choose .json / .jsonc File
                   </Text>
                 </TouchableOpacity>
                 <BottomSheetGestureLock>
                   <TextInput
                     style={{
-                      backgroundColor: 'rgba(255,255,255,0.05)',
-                      color: '#FFFFFF',
+                      backgroundColor: contrast.surfaceSubtle,
+                      color: contrast.textPrimary,
                       borderRadius: 10,
                       borderWidth: 1,
-                      borderColor: 'rgba(255,255,255,0.12)',
+                      borderColor: contrast.borderSubtle,
                       padding: 10,
                       height: 88,
                       fontSize: 12,
@@ -1172,8 +1209,8 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                 {storeTab === 'full_pack' ? (
                   filteredCatalog.length === 0 ? (
                     <View style={[styles.emptyBox, { backgroundColor: palette.bgSurface }]}>
-                      <Text style={styles.emptyTitle}>No themes in &ldquo;{selectedFilter}&rdquo;</Text>
-                      <Text style={styles.emptyDesc}>
+                      <Text style={[styles.emptyTitle, { color: contrast.textPrimary }]}>No themes in &ldquo;{selectedFilter}&rdquo;</Text>
+                      <Text style={[styles.emptyDesc, { color: contrast.textSecondary }]}>
                         Tap All to browse every theme pack or install one to see it here.
                       </Text>
                     </View>
@@ -1196,8 +1233,8 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                   )
                 ) : colorSchemeEntries.length === 0 ? (
                   <View style={[styles.emptyBox, { backgroundColor: palette.bgSurface }]}>
-                    <Text style={styles.emptyTitle}>No color schemes in &ldquo;{selectedFilter}&rdquo;</Text>
-                    <Text style={styles.emptyDesc}>
+                    <Text style={[styles.emptyTitle, { color: contrast.textPrimary }]}>No color schemes in &ldquo;{selectedFilter}&rdquo;</Text>
+                    <Text style={[styles.emptyDesc, { color: contrast.textSecondary }]}>
                       Tap All to browse every standalone color scheme from the catalog.
                     </Text>
                   </View>
@@ -1230,15 +1267,15 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.headerDivider} />
+            <View style={[styles.headerDivider, { backgroundColor: contrast.borderSubtle }]} />
             <ThemeLivePreview item={selectedItem} packDetail={detailPack} large />
 
-            <View style={[styles.detailCard, { backgroundColor: palette.bgSurface, borderRadius: skin.cardRadius }]}>
-              <Text style={styles.detailDesc}>{selectedItem.description}</Text>
+            <View style={[styles.detailCard, { backgroundColor: palette.bgSurface, borderRadius: skin.cardRadius, borderColor: contrast.borderSubtle }]}>
+              <Text style={[styles.detailDesc, { color: contrast.textPrimary }]}>{selectedItem.description}</Text>
 
               <View style={styles.tagRow}>
                 <View style={[styles.metaChip, { backgroundColor: palette.bgSurfaceSubtle }]}>
-                  <Text style={styles.metaChipText}>
+                  <Text style={[styles.metaChipText, { color: contrast.textSecondary }]}>
                     Base: {BASE_SKIN_LABELS[selectedItem.baseSkin] || selectedItem.baseSkin}
                   </Text>
                 </View>
@@ -1247,19 +1284,19 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                     key={tag}
                     style={[styles.metaChip, { backgroundColor: `rgba(${palette.accentRgb}, 0.14)` }]}
                   >
-                    <Text style={[styles.metaChipText, { color: palette.accent }]}>#{tag}</Text>
+                    <Text style={[styles.metaChipText, { color: contrast.accentText }]}>#{tag}</Text>
                   </View>
                 ))}
               </View>
 
-              <View style={styles.detailDivider} />
+              <View style={[styles.detailDivider, { backgroundColor: contrast.borderSubtle }]} />
 
               {/* Specs Grid */}
               <View style={styles.specsGrid}>
                 <View style={[styles.specCell, { backgroundColor: palette.bgSurfaceSubtle }]}>
-                  <Text style={styles.specLabel}>ANIMATION</Text>
-                  <Text style={styles.specValue}>{selectedItem.motionSummary}</Text>
-                  <Text style={styles.specSub}>
+                  <Text style={[styles.specLabel, { color: contrast.textMuted }]}>ANIMATION</Text>
+                  <Text style={[styles.specValue, { color: contrast.textPrimary }]}>{selectedItem.motionSummary}</Text>
+                  <Text style={[styles.specSub, { color: contrast.textSecondary }]}>
                     Mode: {detailPack?.animation?.mode || 'spring'} • Easing:{' '}
                     {Array.isArray(detailPack?.animation?.easing)
                       ? 'custom bezier'
@@ -1268,14 +1305,14 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                 </View>
 
                 <View style={[styles.specCell, { backgroundColor: palette.bgSurfaceSubtle }]}>
-                  <Text style={styles.specLabel}>GEOMETRY & DOCK</Text>
-                  <Text style={styles.specValue}>
+                  <Text style={[styles.specLabel, { color: contrast.textMuted }]}>GEOMETRY & DOCK</Text>
+                  <Text style={[styles.specValue, { color: contrast.textPrimary }]}>
                     {detailPack?.geometry?.cardCornerRadii
                       ? `Corners [${detailPack.geometry.cardCornerRadii.join('/')}]`
                       : `Card ${detailPack?.geometry?.cardRadius ?? 20}px`}{' '}
                     • Cards: {detailPack?.layout?.cardLayout || 'default'}
                   </Text>
-                  <Text style={styles.specSub}>
+                  <Text style={[styles.specSub, { color: contrast.textSecondary }]}>
                     Frame: {detailPack?.surfaces?.cardFrameStyle || 'default'} • Dock:{' '}
                     {detailPack?.dock
                       ? `${detailPack.dock.shape || detailPack.dock.placement || 'custom'}${detailPack.dock.cornerRadii ? ` [${detailPack.dock.cornerRadii.join('/')}]` : ''} (${detailPack.dock.indicatorStyle || 'pill'})`
@@ -1285,10 +1322,10 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
               </View>
 
               {/* Bundled Color Schemes & Swatches */}
-              <View style={styles.detailDivider} />
+              <View style={[styles.detailDivider, { backgroundColor: contrast.borderSubtle }]} />
               {detailPack && detailPack.palettes.length > 0 ? (
                 <>
-                  <Text style={[styles.specLabel, { marginTop: 14, marginBottom: 8 }]}>
+                  <Text style={[styles.specLabel, { color: contrast.textMuted, marginTop: 14, marginBottom: 8 }]}>
                     INCLUDED COLOR SCHEMES ({detailPack.palettes.length})
                   </Text>
                   <View style={{ gap: 6 }}>
@@ -1317,7 +1354,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                             <View style={[styles.detailSwatchColor, { backgroundColor: pal.bgDark }]} />
                             <View style={[styles.detailSwatchColor, { backgroundColor: pal.bgSurface }]} />
                             <View style={[styles.detailSwatchColor, { backgroundColor: pal.accent }]} />
-                            <Text style={[styles.detailSwatchHex, { fontWeight: '700' }]} numberOfLines={1}>
+                            <Text style={[styles.detailSwatchHex, { color: contrast.textPrimary, fontWeight: '700' }]} numberOfLines={1}>
                               {pal.name}
                             </Text>
                           </View>
@@ -1331,12 +1368,12 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                 </>
               ) : (
                 <>
-                  <Text style={[styles.specLabel, { marginTop: 14, marginBottom: 8 }]}>PALETTE SWATCHES</Text>
+                  <Text style={[styles.specLabel, { color: contrast.textMuted, marginTop: 14, marginBottom: 8 }]}>PALETTE SWATCHES</Text>
                   <View style={styles.detailSwatches}>
                     {selectedItem.previewSwatches.map((hex, i) => (
                       <View key={`d-sw-${i}`} style={[styles.detailSwatchItem, { backgroundColor: palette.bgSurfaceSubtle }]}>
                         <View style={[styles.detailSwatchColor, { backgroundColor: hex }]} />
-                        <Text style={styles.detailSwatchHex}>{hex}</Text>
+                        <Text style={[styles.detailSwatchHex, { color: contrast.textPrimary }]}>{hex}</Text>
                       </View>
                     ))}
                   </View>
@@ -1422,10 +1459,11 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                   {
                     borderRadius: skin.buttonRadius,
                     backgroundColor: palette.bgSurfaceSubtle,
+                    borderColor: contrast.borderSubtle,
                   },
                 ]}
               >
-                <Text style={styles.skinOnlyBtnText}>
+                <Text style={[styles.skinOnlyBtnText, { color: contrast.textPrimary }]}>
                   Use Skin & Animations Only (Keep My Color Scheme)
                 </Text>
               </TouchableOpacity>

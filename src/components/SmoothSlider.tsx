@@ -37,7 +37,7 @@ export const SmoothSlider: React.FC<SmoothSliderProps> = ({
   minLabel,
   maxLabel,
 }) => {
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
   const isIosGlass = skin.id === 'ios';
   const isM3 = skin.id === 'material';
   const isNeko = skin.id === 'bento';
@@ -236,21 +236,22 @@ export const SmoothSlider: React.FC<SmoothSliderProps> = ({
             <View
               style={[
                 styles.trackBg,
+                { backgroundColor: contrast.surfaceSubtle },
                 isIosGlass && {
                   height: 7,
                   borderRadius: 3.5,
-                  backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                  backgroundColor: contrast.isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.14)',
                   borderWidth: 0.75,
-                  borderColor: 'rgba(255, 255, 255, 0.18)',
+                  borderColor: contrast.borderSubtle,
                 },
                 isNeko && {
                   height: 10,
                   borderRadius: 5,
-                  backgroundColor: 'rgba(255, 255, 255, 0.09)',
+                  backgroundColor: contrast.surfaceSubtle,
                   borderWidth: 1,
-                  borderColor: 'rgba(255, 255, 255, 0.10)',
+                  borderColor: contrast.borderSubtle,
                   borderBottomWidth: 2,
-                  borderBottomColor: 'rgba(0, 0, 0, 0.45)',
+                  borderBottomColor: contrast.isLight ? 'rgba(0, 0, 0, 0.25)' : 'rgba(0, 0, 0, 0.45)',
                 },
               ]}
             >
@@ -297,7 +298,7 @@ export const SmoothSlider: React.FC<SmoothSliderProps> = ({
                   left: Math.max(0, Math.min(trackWidth - 24, thumbLeft - 12)),
                   backgroundColor: resolvedAccent,
                   borderWidth: 2,
-                  borderColor: '#FFFFFF',
+                  borderColor: contrast.isLight ? contrast.textPrimary : '#FFFFFF',
                   borderBottomWidth: 3.5,
                   borderBottomColor: 'rgba(0, 0, 0, 0.42)',
                   justifyContent: 'center',
@@ -311,7 +312,7 @@ export const SmoothSlider: React.FC<SmoothSliderProps> = ({
                     width: 6,
                     height: 6,
                     borderRadius: 3,
-                    backgroundColor: palette.bgDark,
+                    backgroundColor: contrast.onAccent,
                   }}
                 />
               </Animated.View>
@@ -337,8 +338,8 @@ export const SmoothSlider: React.FC<SmoothSliderProps> = ({
 
       {(minLabel || maxLabel) && (
         <View style={styles.labelsRow}>
-          <Text style={styles.rangeLabel}>{minLabel || ''}</Text>
-          <Text style={styles.rangeLabel}>{maxLabel || ''}</Text>
+          <Text style={[styles.rangeLabel, { color: contrast.textMuted }]}>{minLabel || ''}</Text>
+          <Text style={[styles.rangeLabel, { color: contrast.textMuted }]}>{maxLabel || ''}</Text>
         </View>
       )}
     </View>

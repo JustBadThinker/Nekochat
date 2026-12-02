@@ -10,6 +10,7 @@ import {
 import { Bell, CheckCheck, RefreshCw, Settings, Sparkles, Trash2, X } from 'lucide-react-native';
 import type { CreatorDropNotificationItem } from '../types';
 import { useTheme } from '../theme/ThemeContext';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 import { getSubtleSurfaceBg, getSurfaceBg } from '../theme/skins';
 import { BottomSheetModal, BottomSheetScrollView } from './BottomSheetModal';
 
@@ -46,7 +47,8 @@ export const ActivityInboxModal: React.FC<ActivityInboxModalProps> = ({
   onOpenDrop,
   onOpenNotificationSettings,
 }) => {
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
+  const styles = React.useMemo(() => createStyles(palette), [palette]);
   const surfaceBg = getSurfaceBg(palette, skin);
   const subtleBg = getSubtleSurfaceBg(palette, skin);
   const unreadCount = drops.filter(d => !d.read).length;
@@ -58,7 +60,7 @@ export const ActivityInboxModal: React.FC<ActivityInboxModalProps> = ({
       sheetStyle={{ paddingHorizontal: 0, paddingBottom: 0, height: '78%', maxHeight: '82%' }}
     >
       {/* Header */}
-      <View style={[styles.header, { borderBottomColor: 'rgba(255, 255, 255, 0.08)' }]}>
+      <View style={[styles.header, { borderBottomColor: contrast.borderSubtle }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
           <View
             style={{
@@ -142,7 +144,7 @@ export const ActivityInboxModal: React.FC<ActivityInboxModalProps> = ({
             ]}
           >
             <CheckCheck size={13} color="#cbd5e1" />
-            <Text style={[styles.toolbarBtnText, { color: '#cbd5e1' }]}>Mark all read</Text>
+            <Text style={[styles.toolbarBtnText, { color: contrast.textPrimary }]}>Mark all read</Text>
           </TouchableOpacity>
         )}
 
@@ -246,7 +248,9 @@ export const ActivityInboxModal: React.FC<ActivityInboxModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (palette: ThemePalette) => {
+  const c = getThemeContrastColors(palette);
+  return StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -255,8 +259,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderBottomWidth: 1,
   },
-  title: { color: '#f8fafc', fontSize: 16, fontWeight: '800' },
-  subtitle: { color: '#94a3b8', fontSize: 11.5, marginTop: 2 },
+  title: { color: c.textPrimary, fontSize: 16, fontWeight: '800' },
+  subtitle: { color: c.textSecondary, fontSize: 11.5, marginTop: 2 },
   iconBtn: {
     width: 34,
     height: 34,
@@ -286,9 +290,9 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 12,
   },
-  emptyTitle: { color: '#f8fafc', fontSize: 15, fontWeight: '700', marginTop: 4 },
+  emptyTitle: { color: c.textPrimary, fontSize: 15, fontWeight: '700', marginTop: 4 },
   emptyBody: {
-    color: '#94a3b8',
+    color: c.textSecondary,
     fontSize: 12.5,
     lineHeight: 18,
     textAlign: 'center',
@@ -304,7 +308,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 12,
-    backgroundColor: '#1e1e24',
+    backgroundColor: palette.bgSurfaceSubtle,
   },
   avatarPlaceholder: {
     width: 52,
@@ -320,7 +324,7 @@ const styles = StyleSheet.create({
   },
   dropTitle: {
     flex: 1,
-    color: '#f8fafc',
+    color: c.textPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -335,9 +339,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   taglineText: {
-    color: '#94a3b8',
+    color: c.textSecondary,
     fontSize: 11.5,
     lineHeight: 16,
     marginTop: 3,
   },
-});
+  });
+};

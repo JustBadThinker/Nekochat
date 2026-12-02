@@ -1,5 +1,5 @@
 import { Platform, type ViewStyle } from 'react-native';
-import { THEME_PALETTES, getThemePalette, type ThemeId, type ThemePalette } from '../colors';
+import { THEME_PALETTES, getThemePalette, isLightColor, type ThemeId, type ThemePalette } from '../colors';
 import { resolveEasing } from '../animations';
 import type { NekoThemePack, ThemePackNamedPalette } from '../themePackSchema';
 import type { UiSkinId, UiSkinTokens } from './types';
@@ -157,12 +157,26 @@ export function resolveSkinWithPack(
     (s.cardFrameStyle !== undefined ||
       s.keycapLipWidth !== undefined ||
       s.specularRimOpacity !== undefined ||
+      s.cardBorderColor !== undefined ||
+      s.cardShadowColor !== undefined ||
+      s.cardShadowOffsetX !== undefined ||
+      s.cardShadowOffsetY !== undefined ||
+      s.cardShadowOpacity !== undefined ||
+      s.cardShadowRadius !== undefined ||
+      s.cardElevation !== undefined ||
       (applyBubbleColors && (s.userBubbleBg || s.aiBubbleBg)))
       ? {
           surfaceOverrides: {
             ...(s.cardFrameStyle !== undefined ? { cardFrameStyle: s.cardFrameStyle } : {}),
             ...(s.keycapLipWidth !== undefined ? { keycapLipWidth: s.keycapLipWidth } : {}),
             ...(s.specularRimOpacity !== undefined ? { specularRimOpacity: s.specularRimOpacity } : {}),
+            ...(s.cardBorderColor !== undefined ? { cardBorderColor: s.cardBorderColor } : {}),
+            ...(s.cardShadowColor !== undefined ? { cardShadowColor: s.cardShadowColor } : {}),
+            ...(s.cardShadowOffsetX !== undefined ? { cardShadowOffsetX: s.cardShadowOffsetX } : {}),
+            ...(s.cardShadowOffsetY !== undefined ? { cardShadowOffsetY: s.cardShadowOffsetY } : {}),
+            ...(s.cardShadowOpacity !== undefined ? { cardShadowOpacity: s.cardShadowOpacity } : {}),
+            ...(s.cardShadowRadius !== undefined ? { cardShadowRadius: s.cardShadowRadius } : {}),
+            ...(s.cardElevation !== undefined ? { cardElevation: s.cardElevation } : {}),
             ...(applyBubbleColors && s.userBubbleBg ? { userBubbleBg: s.userBubbleBg } : {}),
             ...(applyBubbleColors && s.aiBubbleBg ? { aiBubbleBg: s.aiBubbleBg } : {}),
           },
@@ -253,14 +267,16 @@ export function getSubtleSurfaceBg(palette: ThemePalette, skin: UiSkinTokens): s
 }
 
 export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): ViewStyle {
+  const backgroundColor = getSurfaceBg(palette, skin);
+  const surfaceIsLight = isLightColor(backgroundColor);
   const borderColor =
     skin.cardBorderAccentMix > 0
       ? `rgba(${palette.accentRgb}, ${skin.cardBorderAccentMix})`
-      : skin.id === 'ios'
-        ? 'rgba(255, 255, 255, 0.22)'
-        : 'rgba(255, 255, 255, 0.08)';
-
-  const backgroundColor = getSurfaceBg(palette, skin);
+      : surfaceIsLight
+        ? 'rgba(15, 23, 42, 0.14)'
+        : skin.id === 'ios'
+          ? 'rgba(255, 255, 255, 0.22)'
+          : 'rgba(255, 255, 255, 0.08)';
   const radiiStyle: ViewStyle = skin.cardCornerRadii
     ? {
         borderTopLeftRadius: skin.cardCornerRadii[0],
@@ -327,6 +343,59 @@ export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): 
           borderBottomColor: `rgba(${palette.accentRgb}, 0.48)`,
         };
         break;
+      case 'neo_brutal':
+        frameOverrides = {
+          borderWidth: skin.cardBorderWidth || 2.5,
+          borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
+          borderRightWidth: Math.max(3, (skin.cardBorderWidth || 2.5) + 1.5),
+          borderBottomWidth: Math.max(3, (skin.cardBorderWidth || 2.5) + 1.5),
+          shadowColor: skin.surfaceOverrides?.cardShadowColor || '#000000',
+          shadowOffset: { width: 4, height: 4 },
+          shadowOpacity: 1,
+          shadowRadius: 0,
+          elevation: 6,
+        };
+        break;
+      case 'win95_bevel':
+        frameOverrides = {
+          borderWidth: skin.cardBorderWidth || 2,
+          borderTopColor: 'rgba(255, 255, 255, 0.85)',
+          borderLeftColor: 'rgba(255, 255, 255, 0.85)',
+          borderRightColor: 'rgba(0, 0, 0, 0.72)',
+          borderBottomColor: 'rgba(0, 0, 0, 0.72)',
+          shadowColor: '#000000',
+          shadowOffset: { width: 2, height: 2 },
+          shadowOpacity: 0.45,
+          shadowRadius: 0,
+          elevation: 4,
+        };
+        break;
+      case 'mac_classic':
+        frameOverrides = {
+          borderWidth: skin.cardBorderWidth || 1.5,
+          borderColor: skin.surfaceOverrides?.cardBorderColor || 'rgba(255, 255, 255, 0.25)',
+          borderTopColor: 'rgba(255, 255, 255, 0.45)',
+          borderLeftColor: 'rgba(255, 255, 255, 0.35)',
+          shadowColor: skin.surfaceOverrides?.cardShadowColor || '#000000',
+          shadowOffset: { width: 2, height: 2 },
+          shadowOpacity: 0.85,
+          shadowRadius: 0,
+          elevation: 4,
+        };
+        break;
+      case 'neumorphic':
+        frameOverrides = {
+          borderWidth: 1,
+          borderColor: 'rgba(255, 255, 255, 0.06)',
+          borderTopColor: 'rgba(255, 255, 255, 0.14)',
+          borderLeftColor: 'rgba(255, 255, 255, 0.10)',
+          shadowColor: skin.surfaceOverrides?.cardShadowColor || '#000000',
+          shadowOffset: { width: 6, height: 6 },
+          shadowOpacity: 0.48,
+          shadowRadius: 14,
+          elevation: 8,
+        };
+        break;
     }
   } else {
     frameOverrides = {
@@ -355,9 +424,19 @@ export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): 
     };
   }
 
+  const so = skin.surfaceOverrides;
+  const hasExplicitShadow =
+    so?.cardShadowColor !== undefined ||
+    so?.cardShadowOffsetX !== undefined ||
+    so?.cardShadowOffsetY !== undefined ||
+    so?.cardShadowOpacity !== undefined ||
+    so?.cardShadowRadius !== undefined ||
+    so?.cardElevation !== undefined;
+
   return {
     ...radiiStyle,
     ...frameOverrides,
+    ...(so?.cardBorderColor ? { borderColor: so.cardBorderColor } : {}),
     backgroundColor,
     ...(skin.cardGlowOpacity > 0
       ? {
@@ -368,6 +447,159 @@ export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): 
           elevation: 6,
         }
       : {}),
+    ...(hasExplicitShadow
+      ? {
+          shadowColor: so?.cardShadowColor ?? (frameOverrides as ViewStyle).shadowColor ?? '#000000',
+          shadowOffset: {
+            width: so?.cardShadowOffsetX ?? ((frameOverrides as ViewStyle).shadowOffset?.width ?? 0),
+            height: so?.cardShadowOffsetY ?? ((frameOverrides as ViewStyle).shadowOffset?.height ?? 4),
+          },
+          shadowOpacity: so?.cardShadowOpacity ?? (frameOverrides as ViewStyle).shadowOpacity ?? 0.45,
+          shadowRadius: so?.cardShadowRadius ?? (frameOverrides as ViewStyle).shadowRadius ?? 10,
+          elevation: so?.cardElevation ?? (frameOverrides as ViewStyle).elevation ?? 6,
+        }
+      : {}),
+  };
+}
+
+/**
+ * Theme-aware surface styling for buttons (honoring `skin.buttonRadius`, borders, and frame shadows).
+ */
+export function getButtonSurfaceStyle(
+  palette: ThemePalette,
+  skin: UiSkinTokens,
+  active = false
+): ViewStyle {
+  const bg = active ? palette.accent : getSubtleSurfaceBg(palette, skin);
+  const isLight = isLightColor(getSurfaceBg(palette, skin));
+  const subtleBorder = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.12)';
+  const frameStyle = skin.surfaceOverrides?.cardFrameStyle;
+
+  if (frameStyle === 'neo_brutal') {
+    return {
+      borderRadius: skin.buttonRadius,
+      backgroundColor: bg,
+      borderWidth: Math.max(1.5, skin.cardBorderWidth ? skin.cardBorderWidth - 0.5 : 2),
+      borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
+      shadowColor: skin.surfaceOverrides?.cardShadowColor || '#000000',
+      shadowOffset: { width: 2, height: 2 },
+      shadowOpacity: 1,
+      shadowRadius: 0,
+      elevation: 3,
+    };
+  }
+
+  if (frameStyle === 'win95_bevel') {
+    return {
+      borderRadius: skin.buttonRadius,
+      backgroundColor: bg,
+      borderWidth: 1.5,
+      borderTopColor: 'rgba(255, 255, 255, 0.85)',
+      borderLeftColor: 'rgba(255, 255, 255, 0.85)',
+      borderRightColor: 'rgba(0, 0, 0, 0.72)',
+      borderBottomColor: 'rgba(0, 0, 0, 0.72)',
+    };
+  }
+
+  if (frameStyle === 'mac_classic') {
+    return {
+      borderRadius: skin.buttonRadius,
+      backgroundColor: bg,
+      borderWidth: 1.25,
+      borderColor: skin.surfaceOverrides?.cardBorderColor || subtleBorder,
+      shadowColor: '#000000',
+      shadowOffset: { width: 1, height: 1 },
+      shadowOpacity: 0.7,
+      shadowRadius: 0,
+      elevation: 2,
+    };
+  }
+
+  return {
+    borderRadius: skin.buttonRadius,
+    backgroundColor: bg,
+    borderWidth: skin.id === 'material' ? 0 : 1,
+    borderColor: active ? palette.accent : subtleBorder,
+  };
+}
+
+/**
+ * Theme-aware surface styling for chips, tags, and segmented pills (`skin.pillRadius` + frame style).
+ */
+export function getPillSurfaceStyle(
+  palette: ThemePalette,
+  skin: UiSkinTokens,
+  active = false
+): ViewStyle {
+  const bg = active ? palette.accent : getSubtleSurfaceBg(palette, skin);
+  const isLight = isLightColor(getSurfaceBg(palette, skin));
+  const subtleBorder = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.12)';
+  const frameStyle = skin.surfaceOverrides?.cardFrameStyle;
+
+  if (frameStyle === 'neo_brutal') {
+    return {
+      borderRadius: skin.pillRadius,
+      backgroundColor: bg,
+      borderWidth: 1.5,
+      borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
+    };
+  }
+
+  if (frameStyle === 'win95_bevel') {
+    return {
+      borderRadius: skin.pillRadius,
+      backgroundColor: bg,
+      borderWidth: 1.25,
+      borderTopColor: active ? 'rgba(0, 0, 0, 0.6)' : 'rgba(255, 255, 255, 0.8)',
+      borderLeftColor: active ? 'rgba(0, 0, 0, 0.6)' : 'rgba(255, 255, 255, 0.8)',
+      borderRightColor: active ? 'rgba(255, 255, 255, 0.7)' : 'rgba(0, 0, 0, 0.65)',
+      borderBottomColor: active ? 'rgba(255, 255, 255, 0.7)' : 'rgba(0, 0, 0, 0.65)',
+    };
+  }
+
+  return {
+    borderRadius: skin.pillRadius,
+    backgroundColor: bg,
+    borderWidth: skin.id === 'material' ? 0 : 1,
+    borderColor: active ? palette.accent : subtleBorder,
+  };
+}
+
+/**
+ * Theme-aware surface styling for text inputs and search bars (`skin.inputRadius` + frame style).
+ */
+export function getInputSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): ViewStyle {
+  const bg = getSubtleSurfaceBg(palette, skin);
+  const isLight = isLightColor(getSurfaceBg(palette, skin));
+  const subtleBorder = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.12)';
+  const frameStyle = skin.surfaceOverrides?.cardFrameStyle;
+
+  if (frameStyle === 'neo_brutal') {
+    return {
+      borderRadius: skin.inputRadius,
+      backgroundColor: bg,
+      borderWidth: 2,
+      borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
+    };
+  }
+
+  if (frameStyle === 'win95_bevel') {
+    return {
+      borderRadius: skin.inputRadius,
+      backgroundColor: bg,
+      borderWidth: 1.5,
+      borderTopColor: 'rgba(0, 0, 0, 0.72)',
+      borderLeftColor: 'rgba(0, 0, 0, 0.72)',
+      borderRightColor: 'rgba(255, 255, 255, 0.85)',
+      borderBottomColor: 'rgba(255, 255, 255, 0.85)',
+    };
+  }
+
+  return {
+    borderRadius: skin.inputRadius,
+    backgroundColor: bg,
+    borderWidth: skin.id === 'material' ? 0 : 1,
+    borderColor: subtleBorder,
   };
 }
 
@@ -451,11 +683,55 @@ export function getBubbleSurfaceStyle(
     paletteBubbleBg ||
     (isUser ? skin.surfaceOverrides?.userBubbleBg : skin.surfaceOverrides?.aiBubbleBg);
 
+  const so = skin.surfaceOverrides;
+  const frameStyle = so?.cardFrameStyle;
+  const frameBubbleStyle: ViewStyle =
+    frameStyle === 'neo_brutal'
+      ? {
+          borderWidth: 2,
+          borderColor: so?.cardBorderColor || '#000000',
+          shadowColor: so?.cardShadowColor || '#000000',
+          shadowOffset: { width: so?.cardShadowOffsetX ?? 3, height: so?.cardShadowOffsetY ?? 3 },
+          shadowOpacity: so?.cardShadowOpacity ?? 1,
+          shadowRadius: so?.cardShadowRadius ?? 0,
+          elevation: so?.cardElevation ?? 4,
+        }
+      : frameStyle === 'win95_bevel'
+        ? {
+            borderWidth: 2,
+            borderTopColor: 'rgba(255, 255, 255, 0.85)',
+            borderLeftColor: 'rgba(255, 255, 255, 0.85)',
+            borderRightColor: 'rgba(0, 0, 0, 0.72)',
+            borderBottomColor: 'rgba(0, 0, 0, 0.72)',
+          }
+        : frameStyle === 'mac_classic'
+          ? {
+              borderWidth: 1.5,
+              borderColor: so?.cardBorderColor || 'rgba(255, 255, 255, 0.25)',
+              shadowColor: so?.cardShadowColor || '#000000',
+              shadowOffset: { width: 2, height: 2 },
+              shadowOpacity: 0.8,
+              shadowRadius: 0,
+            }
+          : frameStyle === 'neumorphic'
+            ? {
+                borderWidth: 1,
+                borderTopColor: 'rgba(255, 255, 255, 0.14)',
+                borderLeftColor: 'rgba(255, 255, 255, 0.10)',
+                shadowColor: so?.cardShadowColor || '#000000',
+                shadowOffset: { width: 4, height: 4 },
+                shadowOpacity: 0.42,
+                shadowRadius: 10,
+                elevation: 5,
+              }
+            : {};
+
   return {
     ...cornerRadii,
     borderWidth: skin.bubbleBorderWidth,
     borderColor: skin.bubbleBorderWidth > 0 ? borderColor : 'transparent',
     ...backgroundOverride,
+    ...frameBubbleStyle,
     ...(customBubbleBg ? { backgroundColor: customBubbleBg } : null),
   };
 }

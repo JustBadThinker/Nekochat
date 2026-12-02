@@ -285,3 +285,90 @@ test('v0.2.6 mobile model dropdown & live chat NSFW refusal flag are wired', asy
   assert.match(chatRoomSrc, /isModelRefusalText\(/);
   assert.match(chatRoomSrc, /recordManualCapabilityResult\(/);
 });
+
+test('v0.2.6+ ThemePack shadow & frame styles (neo_brutal, win95_bevel, mac_classic, neumorphic) validate and render', async () => {
+  const { getBubbleSurfaceStyle } = await import('../src/theme/themes/index.ts');
+  const brutalPack = validateThemePack({
+    schemaVersion: 1,
+    id: 'neo-brutal-test',
+    name: 'Neo Brutal Test',
+    baseSkin: 'bento',
+    surfaces: {
+      surfaceMode: 'oled',
+      cardFrameStyle: 'neo_brutal',
+      cardBorderColor: '#000000',
+      cardShadowColor: '#000000',
+      cardShadowOffsetX: 5,
+      cardShadowOffsetY: 5,
+      cardShadowOpacity: 1,
+      cardShadowRadius: 0,
+      cardElevation: 8,
+    },
+    palette: {
+      accent: '#FFDE59',
+      bgDark: '#FFFDF7',
+      bgSurface: '#FFFFFF',
+      bgSurfaceSubtle: '#F3EFE0',
+      dockBg: '#FFFFFF',
+    },
+  });
+  assert.ok(brutalPack);
+  assert.equal(brutalPack.surfaces?.cardFrameStyle, 'neo_brutal');
+  assert.equal(brutalPack.surfaces?.cardShadowOffsetX, 5);
+  assert.equal(brutalPack.surfaces?.cardShadowRadius, 0);
+
+  const pal = resolvePaletteWithPack('neo-brutal-test', brutalPack);
+  const skin = resolveSkinWithPack('bento', brutalPack, pal.id);
+  const cardStyle = getCardSurfaceStyle(pal, skin);
+  assert.equal(cardStyle.shadowColor, '#000000');
+  assert.deepEqual(cardStyle.shadowOffset, { width: 5, height: 5 });
+  assert.equal(cardStyle.shadowOpacity, 1);
+  assert.equal(cardStyle.shadowRadius, 0);
+  assert.equal(cardStyle.borderColor, '#000000');
+
+  const bubbleStyle = getBubbleSurfaceStyle(pal, skin, true);
+  assert.equal(bubbleStyle.shadowColor, '#000000');
+  assert.equal(bubbleStyle.shadowRadius, 0);
+
+  for (const frame of ['win95_bevel', 'mac_classic', 'neumorphic']) {
+    const p = validateThemePack({
+      schemaVersion: 1,
+      id: `${frame}-test`,
+      name: frame,
+      baseSkin: 'janitor',
+      surfaces: { cardFrameStyle: frame },
+    });
+    assert.ok(p, `${frame} should validate`);
+    assert.equal(p.surfaces?.cardFrameStyle, frame);
+  }
+});
+
+test('Auto light-theme detection provides dark text on white/light palettes and light text on dark palettes', async () => {
+  const { isLightColor, getThemeContrastColors } = await import('../src/theme/colors.ts');
+
+  assert.equal(isLightColor('#FFFFFF'), true);
+  assert.equal(isLightColor('#FFFDF7'), true);
+  assert.equal(isLightColor('#C0C0C0'), true);
+  assert.equal(isLightColor('#0c0e14'), false);
+
+  const lightContrast = getThemeContrastColors({
+    bgDark: '#FFFDF7',
+    bgSurface: '#FFFFFF',
+    accent: '#FFDE59',
+    accentMuted: '#CA8A04',
+  });
+  assert.equal(lightContrast.isLight, true);
+  assert.equal(lightContrast.textPrimary, '#0F172A');
+  assert.equal(lightContrast.onAccent, '#0B0D12');
+  assert.equal(lightContrast.accentText, '#CA8A04');
+
+  const darkContrast = getThemeContrastColors({
+    bgDark: '#0c0e14',
+    bgSurface: '#12151e',
+    accent: '#D4FF00',
+    accentMuted: '#99CC00',
+  });
+  assert.equal(darkContrast.isLight, false);
+  assert.equal(darkContrast.textPrimary, '#F8FAFC');
+  assert.equal(darkContrast.accentText, '#D4FF00');
+});

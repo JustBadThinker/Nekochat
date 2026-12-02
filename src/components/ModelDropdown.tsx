@@ -15,6 +15,8 @@ import {
 import { ChevronDown, Check, Cpu } from 'lucide-react-native';
 import { GLASS } from '../theme/glassTheme';
 import { useTheme } from '../theme/ThemeContext';
+import { ThemePalette, getThemeContrastColors } from '../theme/colors';
+import { UiSkinTokens, getCardSurfaceStyle, getInputSurfaceStyle } from '../theme/skins';
 import { runToggleAnimation } from '../theme/animations';
 
 export interface ModelOption {
@@ -37,6 +39,7 @@ export const ModelDropdown: React.FC<ModelDropdownProps> = ({
   onSelect,
 }) => {
   const { palette, skin } = useTheme();
+  const styles = React.useMemo(() => createStyles(palette, skin), [palette, skin]);
   const [open, setOpen] = useState(false);
   const [anim] = useState(() => new Animated.Value(0));
 
@@ -142,7 +145,9 @@ export const ModelDropdown: React.FC<ModelDropdownProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
+  const c = getThemeContrastColors(palette);
+  return StyleSheet.create({
   container: {
     width: '100%',
     marginBottom: 14,
@@ -152,16 +157,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: GLASS.bgSubtle,
-    borderWidth: 1,
-    borderColor: GLASS.border,
-    borderRadius: 14,
+    ...getInputSurfaceStyle(palette, skin),
     paddingHorizontal: 14,
     paddingVertical: 12,
     ...GLASS.backdrop,
   },
   triggerOpen: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: c.surfaceSubtle,
   },
   triggerLeft: {
     flexDirection: 'row',
@@ -170,20 +172,16 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   triggerText: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontSize: 13,
     fontWeight: '600',
     flex: 1,
   },
   dropdownMenu: {
     marginTop: 6,
-    backgroundColor: GLASS.bgModal,
-    borderWidth: 1,
-    borderColor: GLASS.borderBright,
-    borderRadius: 14,
+    ...getCardSurfaceStyle(palette, skin),
     overflow: 'hidden',
     ...GLASS.backdropStrong,
-    ...GLASS.shadow,
   },
   scrollList: {
     maxHeight: 200,
@@ -195,20 +193,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+    borderBottomColor: c.borderSubtle,
   },
   optionRowActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: c.surfaceSubtle,
   },
   optionText: {
-    color: '#cbd5e1',
+    color: c.textSecondary,
     fontSize: 12.5,
     fontWeight: '500',
     flex: 1,
     marginRight: 8,
   },
   optionTextActive: {
-    color: '#FFFFFF',
+    color: c.textPrimary,
     fontWeight: '700',
   },
-});
+  });
+};

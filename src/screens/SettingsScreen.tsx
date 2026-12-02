@@ -64,13 +64,15 @@ import { tokenPriceService, getCurrencyMeta } from '../services/tokenPriceServic
 import { wardenVaultService } from '../services/wardenVaultService';
 import { ttsService, VOICE_PROFILES, TtsConfig, DEFAULT_TTS_CONFIG } from '../services/ttsService';
 import { imageGenService, IMAGE_STYLE_OPTIONS, ImageGenConfig, DEFAULT_IMAGE_GEN_CONFIG } from '../services/imageGenService';
-import { colors, applyThemePalette, ThemePalette, THEME_PALETTES } from '../theme/colors';
+import { colors, applyThemePalette, ThemePalette, THEME_PALETTES, getThemeContrastColors } from '../theme/colors';
 import {
   UI_SKINS,
   UiSkinId,
   UiSkinTokens,
+  getButtonSurfaceStyle,
   getCardSurfaceStyle,
   getM3TonalContainer,
+  getPillSurfaceStyle,
   getScreenBg,
   getSubtleSurfaceBg,
   getSurfaceBg,
@@ -131,7 +133,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onVaultImported,
 }) => {
   const lastScrollYRef = useRef(0);
-  const { palette, skin, activePack } = useTheme();
+  const { palette, skin, activePack, contrast } = useTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
   // Modal Visibility State
@@ -1380,12 +1382,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         <IconComp size={16} color={item.accentBadge ? '#000000' : palette.accent} />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '500' }}>{item.title}</Text>
-                        <Text style={{ color: 'rgba(235, 235, 245, 0.55)', fontSize: 12, marginTop: 1 }} numberOfLines={1}>
+                        <Text style={{ color: contrast.textPrimary, fontSize: 15, fontWeight: '500' }}>{item.title}</Text>
+                        <Text style={{ color: contrast.textSecondary, fontSize: 12, marginTop: 1 }} numberOfLines={1}>
                           {item.subtitle}
                         </Text>
                       </View>
-                      <Text style={{ color: 'rgba(235, 235, 245, 0.5)', fontSize: 13, marginRight: 2 }} numberOfLines={1}>
+                      <Text style={{ color: contrast.textSecondary, fontSize: 13, marginRight: 2 }} numberOfLines={1}>
                         {item.badge}
                       </Text>
                       <ChevronRight size={16} color="rgba(235, 235, 245, 0.35)" />
@@ -1439,8 +1441,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600' }}>{item.title}</Text>
-                        <Text style={{ color: '#94a3b8', fontSize: 12.5, marginTop: 2 }} numberOfLines={1}>
+                        <Text style={{ color: contrast.textPrimary, fontSize: 15, fontWeight: '600' }}>{item.title}</Text>
+                        <Text style={{ color: contrast.textSecondary, fontSize: 12.5, marginTop: 2 }} numberOfLines={1}>
                           {item.subtitle}
                         </Text>
                       </View>
@@ -1678,11 +1680,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   borderRadius: Math.max(10, skin.buttonRadius),
                   backgroundColor: getSubtleSurfaceBg(palette, skin),
                   borderWidth: skin.id === 'material' ? 0 : 1,
-                  borderColor: 'rgba(255, 255, 255, 0.1)',
+                  borderColor: contrast.borderSubtle,
                 }}
               >
-                <Brain size={14} color="#e2e8f0" />
-                <Text style={{ color: '#e2e8f0', fontSize: 12.5, fontWeight: '700' }}>
+                <Brain size={14} color={contrast.textPrimary} />
+                <Text style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '700' }}>
                   Recall Lab
                 </Text>
               </TouchableOpacity>
@@ -1844,7 +1846,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         paddingVertical: 10,
                       }}
                     >
-                      <Text style={{ color: '#e2e8f0', fontSize: 12, fontWeight: '600', flex: 1 }} numberOfLines={1}>
+                      <Text style={{ color: contrast.textPrimary, fontSize: 12, fontWeight: '600', flex: 1 }} numberOfLines={1}>
                         Select from fetched models ({availableModels.length})
                       </Text>
                       <ChevronRight
@@ -1860,8 +1862,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           marginTop: 6,
                           borderRadius: 10,
                           borderWidth: 1,
-                          borderColor: 'rgba(255, 255, 255, 0.12)',
-                          backgroundColor: 'rgba(12, 16, 26, 0.96)',
+                          borderColor: contrast.borderSubtle,
+                          backgroundColor: palette.bgSurface,
                           overflow: 'hidden',
                         }}
                       >
@@ -1874,10 +1876,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           style={{
                             paddingHorizontal: 12,
                             paddingVertical: 8,
-                            color: '#fff',
+                            color: contrast.textPrimary,
                             fontSize: 12,
                             borderBottomWidth: 1,
-                            borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+                            borderBottomColor: contrast.borderSubtle,
                           }}
                         />
                         <BottomSheetGestureLock>
@@ -2002,7 +2004,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onPress={() => setActiveModal('matrix')}
                   activeOpacity={0.8}
                 >
-                  <Text style={[styles.autoTestBtnText, { color: colors.textPrimary }]}>
+                  <Text style={[styles.autoTestBtnText, { color: contrast.textPrimary }]}>
                     🛡️ Compatibility Matrix (All Categories)
                   </Text>
                 </TouchableOpacity>
@@ -2725,20 +2727,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             {/* Auto-add language prompt toggle */}
             <View
               style={{
-                backgroundColor: 'rgba(255,255,255,0.04)',
+                backgroundColor: contrast.surfaceSubtle,
                 borderRadius: 14,
                 padding: 14,
                 borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.08)',
+                borderColor: contrast.borderSubtle,
                 marginBottom: 14,
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: '#f8fafc', fontSize: 13.5, fontWeight: '700' }}>
+                  <Text style={{ color: contrast.textPrimary, fontSize: 13.5, fontWeight: '700' }}>
                     {t('settings.autoPromptLabel')}
                   </Text>
-                  <Text style={{ color: '#94a3b8', fontSize: 11.5, marginTop: 3, lineHeight: 16 }}>
+                  <Text style={{ color: contrast.textSecondary, fontSize: 11.5, marginTop: 3, lineHeight: 16 }}>
                     {t('settings.autoPromptHint')}
                   </Text>
                 </View>
@@ -2813,20 +2815,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <BottomSheetScrollView style={styles.modalBody} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View
               style={{
-                backgroundColor: 'rgba(255,255,255,0.04)',
+                backgroundColor: contrast.surfaceSubtle,
                 borderRadius: 14,
                 padding: 14,
                 borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.08)',
+                borderColor: contrast.borderSubtle,
                 marginBottom: 14,
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: '#f8fafc', fontSize: 13.5, fontWeight: '700' }}>
+                  <Text style={{ color: contrast.textPrimary, fontSize: 13.5, fontWeight: '700' }}>
                     Require 4-Digit Passcode
                   </Text>
-                  <Text style={{ color: '#94a3b8', fontSize: 11.5, marginTop: 3 }}>
+                  <Text style={{ color: contrast.textSecondary, fontSize: 11.5, marginTop: 3 }}>
                     Lock NekoChat on launch with a local PIN.
                   </Text>
                 </View>
@@ -3192,7 +3194,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: customPricingEnabled ? 10 : 0 }}>
                 <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>
+                  <Text style={{ color: contrast.textPrimary, fontSize: 13, fontWeight: '700' }}>
                     Custom Token Pricing
                   </Text>
                   <Text style={{ color: '#94A3B8', fontSize: 11, marginTop: 1 }}>
@@ -3586,8 +3588,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onPress={() => openSafeExternalUrl(GITHUB_REPO_URL)}
                   activeOpacity={0.8}
                 >
-                  <ExternalLink size={13} color={palette.accent} style={{ marginRight: 5 }} />
-                  <Text style={{ color: '#e2e8f0', fontSize: 11, fontWeight: '700' }}>
+                  <ExternalLink size={13} color={contrast.accentText} style={{ marginRight: 5 }} />
+                  <Text style={{ color: contrast.textPrimary, fontSize: 11, fontWeight: '700' }}>
                     Source Code
                   </Text>
                 </TouchableOpacity>
@@ -3618,7 +3620,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       </Text>
                       {Boolean(updateResult.releaseNotes) && (
                         <Text
-                          style={{ color: '#cbd5e1', fontSize: 11, lineHeight: 15, marginTop: 4 }}
+                          style={{ color: contrast.textSecondary, fontSize: 11, lineHeight: 15, marginTop: 4 }}
                           numberOfLines={4}
                         >
                           {updateResult.releaseNotes}
@@ -3631,7 +3633,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                             onPress={() => openSafeExternalUrl(updateResult.apkAsset?.downloadUrl)}
                             activeOpacity={0.8}
                           >
-                            <Download size={12} color="#000000" style={{ marginRight: 5 }} />
+                            <Download size={12} color={contrast.onAccent} style={{ marginRight: 5 }} />
                             <Text style={styles.repoLinkBtnText}>Download APK</Text>
                           </TouchableOpacity>
                         )}
@@ -3643,8 +3645,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           onPress={() => openSafeExternalUrl(updateResult.releaseUrl)}
                           activeOpacity={0.8}
                         >
-                          <ExternalLink size={12} color={palette.accent} style={{ marginRight: 5 }} />
-                          <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '700' }}>
+                          <ExternalLink size={12} color={contrast.accentText} style={{ marginRight: 5 }} />
+                          <Text style={{ color: contrast.accentText, fontSize: 11, fontWeight: '700' }}>
                             View Release
                           </Text>
                         </TouchableOpacity>
@@ -3662,8 +3664,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       }}
                     >
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                        <Check size={14} color={palette.accent} />
-                        <Text style={{ color: '#e2e8f0', fontSize: 11.5, fontWeight: '600', flex: 1 }}>
+                        <Check size={14} color={contrast.accentText} />
+                        <Text style={{ color: contrast.textPrimary, fontSize: 11.5, fontWeight: '600', flex: 1 }}>
                           {updateResult.status === 'up_to_date'
                             ? `You're up to date (v${updateResult.latestVersion})`
                             : `Local build (${APP_VERSION_LABEL}) is ahead of latest release (v${updateResult.latestVersion})`}
@@ -3673,7 +3675,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         onPress={() => openSafeExternalUrl(updateResult.releaseUrl)}
                         activeOpacity={0.75}
                       >
-                        <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '700' }}>
+                        <Text style={{ color: contrast.accentText, fontSize: 11, fontWeight: '700' }}>
                           Releases
                         </Text>
                       </TouchableOpacity>
@@ -3689,7 +3691,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         gap: 8,
                       }}
                     >
-                      <Text style={{ color: '#cbd5e1', fontSize: 11, flex: 1 }}>
+                      <Text style={{ color: contrast.textSecondary, fontSize: 11, flex: 1 }}>
                         {updateResult.errorMessage || 'Could not check releases.'}
                       </Text>
                       <TouchableOpacity
@@ -3750,7 +3752,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     }}
                   >
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                      <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>{credit.title}</Text>
+                      <Text style={{ color: contrast.textPrimary, fontSize: 13, fontWeight: '700' }}>{credit.title}</Text>
                       <View style={{ backgroundColor: `rgba(${palette.accentRgb}, 0.12)`, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
                         <Text style={{ color: palette.accent, fontSize: 9.5, fontWeight: '800' }}>{credit.badge}</Text>
                       </View>
@@ -3889,7 +3891,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={{ color: '#e2e8f0', fontSize: 11.5, fontWeight: '700' }}>
+                <Text style={{ color: contrast.textPrimary, fontSize: 11.5, fontWeight: '700' }}>
                   {checkingCreatorsNow ? 'Checking...' : 'Check Creators Now'}
                 </Text>
               </TouchableOpacity>
@@ -3914,7 +3916,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
+                <Text style={{ color: contrast.accentText, fontSize: 11.5, fontWeight: '700' }}>
                   Test Notification
                 </Text>
               </TouchableOpacity>
@@ -4117,32 +4119,32 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     }}
                     activeOpacity={0.75}
                   >
-                    <Text
-                      style={[
-                        styles.radioChipText,
-                        item.pinned ? styles.radioChipTextActive : { color: '#e2e8f0' },
-                      ]}
-                    >
-                      {item.pinned ? `★ #${item.tag}` : `#${item.tag}`}
-                    </Text>
-                    <X size={12} color={item.pinned ? palette.accent : '#94a3b8'} />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            ) : (
-              <Text style={[styles.sectionSub, { fontWeight: '500', marginBottom: 10 }]}>
-                No learned tags yet — heart characters, search, or boost tags below.
-              </Text>
-            )}
+                <Text
+                  style={[
+                    styles.radioChipText,
+                    item.pinned ? styles.radioChipTextActive : { color: contrast.textPrimary },
+                  ]}
+                >
+                  {item.pinned ? `★ #${item.tag}` : `#${item.tag}`}
+                </Text>
+                <X size={12} color={item.pinned ? contrast.accentText : '#94a3b8'} />
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : (
+          <Text style={[styles.sectionSub, { fontWeight: '500', marginBottom: 10 }]}>
+            No learned tags yet — heart characters, search, or boost tags below.
+          </Text>
+        )}
 
-            {/* Boost / Pin Tag Input */}
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-              <TextInput
-                style={[styles.inputBox, { flex: 1 }]}
-                value={newPinTagDraft}
-                onChangeText={setNewPinTagDraft}
-                placeholder="Boost a tag (e.g. fantasy, tsundere)..."
-                placeholderTextColor="rgba(255,255,255,0.38)"
+        {/* Boost / Pin Tag Input */}
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+          <TextInput
+            style={[styles.inputBox, { flex: 1 }]}
+            value={newPinTagDraft}
+            onChangeText={setNewPinTagDraft}
+            placeholder="Boost a tag (e.g. fantasy, tsundere)..."
+            placeholderTextColor={contrast.isLight ? '#64748b' : 'rgba(255,255,255,0.38)'}
                 returnKeyType="done"
                 onSubmitEditing={async () => {
                   if (!newPinTagDraft.trim()) return;
@@ -4220,7 +4222,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     }}
                     activeOpacity={0.75}
                   >
-                    <Text style={[styles.radioChipText, { color: '#fda4af' }]}>#{tag}</Text>
+                    <Text style={[styles.radioChipText, { color: contrast.isLight ? '#be123c' : '#fda4af' }]}>#{tag}</Text>
                     <X size={12} color="#fda4af" />
                   </TouchableOpacity>
                 ))}
@@ -4258,7 +4260,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={{ color: '#fda4af', fontSize: 11, fontWeight: '700' }}>Mute</Text>
+                <Text style={{ color: contrast.isLight ? '#be123c' : '#fda4af', fontSize: 11, fontWeight: '700' }}>Mute</Text>
               </TouchableOpacity>
             </View>
 
@@ -4284,7 +4286,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 activeOpacity={0.8}
               >
                 <Trash2 size={13} color="#fda4af" />
-                <Text style={{ color: '#fda4af', fontSize: 11.5, fontWeight: '700' }}>Reset Taste</Text>
+                <Text style={{ color: contrast.isLight ? '#be123c' : '#fda4af', fontSize: 11.5, fontWeight: '700' }}>Reset Taste</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -4328,6 +4330,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const screenBg = getScreenBg(palette, skin);
   const surfaceBg = getSurfaceBg(palette, skin);
   const subtleSurfaceBg = getSubtleSurfaceBg(palette, skin);
+  const c = getThemeContrastColors(palette, surfaceBg);
   return StyleSheet.create({
     container: {
       flex: 1,
@@ -4341,7 +4344,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor: surfaceBg,
       borderRadius: skin.cardRadius,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: c.borderSubtle,
       padding: 14,
       marginBottom: 18,
     },
@@ -4358,7 +4361,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     healthTitle: {
       fontSize: 13,
       fontWeight: '800',
-      color: '#FFFFFF',
+      color: c.textPrimary,
     },
     healthPingBtn: {
       flexDirection: 'row',
@@ -4371,17 +4374,17 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     healthPingBtnText: {
       fontSize: 10.5,
       fontWeight: '800',
-      color: '#000000',
+      color: c.onAccent,
     },
     healthGrid: {
       gap: 8,
     },
     healthItemBox: {
-      backgroundColor: skin.id === 'ios' ? 'rgba(255, 255, 255, 0.06)' : subtleSurfaceBg,
+      backgroundColor: skin.id === 'ios' ? c.surfaceSubtle : subtleSurfaceBg,
       borderRadius: skin.id === 'ios' ? 14 : 12,
       borderWidth: 1,
-      borderColor: skin.id === 'ios' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.1)',
-      ...(skin.id === 'ios' ? { borderTopColor: 'rgba(255, 255, 255, 0.24)' } : null),
+      borderColor: c.borderSubtle,
+      ...(skin.id === 'ios' && !c.isLight ? { borderTopColor: 'rgba(255, 255, 255, 0.24)' } : null),
       padding: 10,
     },
     healthItemTop: {
@@ -4413,13 +4416,13 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     healthItemName: {
       fontSize: 11.5,
       fontWeight: '700',
-      color: '#e2e8f0',
+      color: c.textPrimary,
       flex: 1,
     },
     latencyText: {
       fontSize: 14,
       fontWeight: '800',
-      color: palette.accent,
+      color: c.accentText,
       marginTop: 2,
     },
     latencyTextOffline: {
@@ -4448,24 +4451,20 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     },
     bentoTile: {
       width: '48.2%',
-      backgroundColor: GLASS.bg,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: GLASS.borderBright,
+      ...getCardSurfaceStyle(palette, skin),
       padding: 12,
       marginBottom: 2,
       justifyContent: 'space-between',
       ...GLASS.backdrop,
-      ...GLASS.shadow,
       minHeight: 120,
     },
     tileIconCircle: {
       width: 32,
       height: 32,
       borderRadius: 10,
-      backgroundColor: '#171c2b',
+      backgroundColor: subtleSurfaceBg,
       borderWidth: 1,
-      borderColor: '#242b3d',
+      borderColor: c.borderSubtle,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: 8,
@@ -4473,19 +4472,19 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     tileTitle: {
       fontSize: 12.5,
       fontWeight: '800',
-      color: '#FFFFFF',
+      color: c.textPrimary,
     },
     tileSubtitle: {
       fontSize: 10,
-      color: '#9ca3af',
+      color: c.textSecondary,
       lineHeight: 14,
       marginTop: 2,
     },
     tileBadgeLime: {
       alignSelf: 'flex-start',
-      backgroundColor: `rgba(${palette.accentRgb}, 0.15)`,
+      backgroundColor: c.isLight ? palette.accent : `rgba(${palette.accentRgb}, 0.15)`,
       borderWidth: 1,
-      borderColor: `rgba(${palette.accentRgb}, 0.4)`,
+      borderColor: c.isLight ? c.borderSubtle : `rgba(${palette.accentRgb}, 0.4)`,
       borderRadius: 6,
       paddingHorizontal: 6,
       paddingVertical: 2,
@@ -4494,13 +4493,13 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     tileBadgeLimeText: {
       fontSize: 9,
       fontWeight: '800',
-      color: palette.accent,
+      color: c.isLight ? c.onAccent : palette.accent,
     },
     tileBadge: {
       alignSelf: 'flex-start',
-      backgroundColor: '#171c2b',
+      backgroundColor: subtleSurfaceBg,
       borderWidth: 1,
-      borderColor: '#242b3d',
+      borderColor: c.borderSubtle,
       borderRadius: 6,
       paddingHorizontal: 6,
       paddingVertical: 2,
@@ -4509,7 +4508,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     tileBadgeText: {
       fontSize: 9,
       fontWeight: '700',
-      color: '#9ca3af',
+      color: c.textSecondary,
     },
     modalOverlay: {
       flex: 1,
@@ -4549,7 +4548,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     modalTitle: {
       fontSize: 13.5,
       fontWeight: '800',
-      color: '#FFFFFF',
+      color: c.textPrimary,
     },
     modalCloseBtn: {
       padding: 4,
@@ -4561,7 +4560,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     inputLabel: {
       fontSize: 10.5,
       fontWeight: '700',
-      color: '#9ca3af',
+      color: c.textSecondary,
       marginBottom: 5,
       marginTop: 8,
     },
@@ -4569,11 +4568,11 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor: subtleSurfaceBg,
       borderRadius: 10,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: c.borderSubtle,
       paddingHorizontal: 12,
       paddingVertical: 9,
       fontSize: 11.5,
-      color: '#FFFFFF',
+      color: c.textPrimary,
     },
     inputPasswordRow: {
       flexDirection: 'row',
@@ -4581,13 +4580,13 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor: subtleSurfaceBg,
       borderRadius: 10,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: c.borderSubtle,
       paddingHorizontal: 10,
     },
     inputPasswordText: {
       flex: 1,
       fontSize: 11.5,
-      color: '#FFFFFF',
+      color: c.textPrimary,
       paddingVertical: 9,
     },
     autoTestBtn: {
@@ -4656,10 +4655,10 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      backgroundColor: GLASS.bgSubtle,
+      backgroundColor: c.isLight ? c.surfaceSubtle : GLASS.bgSubtle,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: GLASS.border,
+      borderColor: c.borderSubtle,
       padding: 12,
       ...GLASS.backdrop,
       marginBottom: 8,
@@ -4671,17 +4670,17 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     themeOptionName: {
       fontSize: 12.5,
       fontWeight: '700',
-      color: '#FFFFFF',
+      color: c.textPrimary,
     },
     themeOptionDesc: {
       fontSize: 10,
-      color: '#9ca3af',
+      color: c.textSecondary,
       marginTop: 2,
     },
     vaultInfoText: {
       fontSize: 11,
       lineHeight: 16,
-      color: '#9ca3af',
+      color: c.textSecondary,
       marginBottom: 12,
     },
     exportBtn: {
@@ -4696,13 +4695,13 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     exportBtnText: {
       fontSize: 11.5,
       fontWeight: '800',
-      color: '#000000',
+      color: c.onAccent,
     },
     vaultSnippetBox: {
       backgroundColor: subtleSurfaceBg,
       borderRadius: 10,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: c.borderSubtle,
       padding: 10,
       marginBottom: 10,
     },
@@ -4710,7 +4709,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'flex-end',
-      backgroundColor: '#1c2232',
+      backgroundColor: c.surfaceSubtle,
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: 6,
@@ -4719,28 +4718,26 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     copySnippetText: {
       fontSize: 9.5,
       fontWeight: '700',
-      color: palette.accent,
+      color: c.accentText,
     },
     vaultSnippetText: {
       fontSize: 10,
       fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-      color: '#9ca3af',
+      color: c.textSecondary,
     },
     importActionBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: '#171c2b',
-      borderWidth: 1,
+      ...getButtonSurfaceStyle(palette, skin),
       borderColor: `rgba(${palette.accentRgb}, 0.4)`,
-      borderRadius: 10,
       paddingVertical: 10,
       marginTop: 8,
     },
     importActionBtnText: {
       fontSize: 11.5,
       fontWeight: '800',
-      color: palette.accent,
+      color: c.accentText,
     },
     vaultNoticeText: {
       fontSize: 11,
@@ -4755,10 +4752,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       flexWrap: 'wrap',
     },
     tokenPill: {
-      backgroundColor: subtleSurfaceBg,
-      borderRadius: 8,
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      ...getPillSurfaceStyle(palette, skin),
       paddingHorizontal: 12,
       paddingVertical: 7,
     },
@@ -4769,16 +4763,14 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     tokenPillText: {
       fontSize: 11,
       fontWeight: '700',
-      color: '#9ca3af',
+      color: c.textSecondary,
     },
     tokenPillTextActive: {
-      color: '#000000',
+      color: c.onAccent,
     },
     aboutCard: {
-      backgroundColor: GLASS.bgSubtle,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: GLASS.border,
+      ...getCardSurfaceStyle(palette, skin),
+      backgroundColor: subtleSurfaceBg,
       padding: 14,
       alignItems: 'center',
       ...GLASS.backdrop,
@@ -4786,19 +4778,19 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     aboutTitle: {
       fontSize: 18,
       fontWeight: '800',
-      color: palette.accent,
+      color: c.accentText,
     },
     aboutVersion: {
       fontSize: 11,
       fontWeight: '600',
-      color: '#9ca3af',
+      color: c.textSecondary,
       marginTop: 2,
       marginBottom: 8,
     },
     aboutDesc: {
       fontSize: 11,
       lineHeight: 16,
-      color: '#e2e8f0',
+      color: c.textPrimary,
       textAlign: 'center',
       marginBottom: 14,
     },
@@ -4813,7 +4805,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     repoLinkBtnText: {
       fontSize: 11,
       fontWeight: '800',
-      color: '#000000',
+      color: c.onAccent,
     },
     toggleRow: {
       flexDirection: 'row',
@@ -4822,17 +4814,17 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor: subtleSurfaceBg,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: c.borderSubtle,
       padding: 12,
       marginBottom: 10,
     },
     toggleTitle: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 13,
       fontWeight: '700',
     },
     toggleDesc: {
-      color: 'rgba(255, 255, 255, 0.5)',
+      color: c.textSecondary,
       fontSize: 11,
       marginTop: 2,
     },
@@ -4863,63 +4855,63 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       borderRadius: 16,
       backgroundColor: subtleSurfaceBg,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: c.borderSubtle,
     },
     radioChipActive: {
       borderColor: palette.accent,
-      backgroundColor: `rgba(${palette.accentRgb}, 0.12)`,
+      backgroundColor: c.isLight ? palette.accent : `rgba(${palette.accentRgb}, 0.12)`,
     },
     radioChipText: {
-      color: '#9ca3af',
+      color: c.textSecondary,
       fontSize: 12,
       fontWeight: '600',
     },
     radioChipTextActive: {
-      color: palette.accent,
+      color: c.isLight ? c.onAccent : palette.accent,
     },
     voiceItemCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: GLASS.bgSubtle,
+      backgroundColor: c.isLight ? c.surfaceSubtle : GLASS.bgSubtle,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: GLASS.border,
+      borderColor: c.borderSubtle,
       padding: 12,
       ...GLASS.backdrop,
     },
     voiceItemCardActive: {
       borderColor: palette.accent,
-      backgroundColor: `rgba(${palette.accentRgb}, 0.06)`,
+      backgroundColor: `rgba(${palette.accentRgb}, 0.08)`,
     },
     voiceItemName: {
-      color: '#FFFFFF',
+      color: c.textPrimary,
       fontSize: 14,
       fontWeight: '700',
     },
     voiceGenderBadge: {
-      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+      backgroundColor: c.surfaceSubtle,
       paddingHorizontal: 6,
       paddingVertical: 2,
       borderRadius: 6,
     },
     voiceGenderBadgeText: {
-      color: 'rgba(255, 255, 255, 0.6)',
+      color: c.textSecondary,
       fontSize: 10,
       textTransform: 'uppercase',
     },
     voiceArchetype: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 11,
       fontWeight: '600',
       marginTop: 2,
     },
     voiceDesc: {
-      color: 'rgba(255, 255, 255, 0.5)',
+      color: c.textSecondary,
       fontSize: 11,
       marginTop: 2,
     },
     themingHeaderSubtitle: {
-      color: '#94A3B8',
+      color: c.textSecondary,
       fontSize: 11.5,
       fontWeight: '600',
       marginTop: 3,
@@ -4935,7 +4927,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       marginTop: 12,
       marginBottom: 4,
       borderWidth: skin.id === 'material' ? 0 : 1,
-      borderColor: 'rgba(255, 255, 255, 0.08)',
+      borderColor: c.borderSubtle,
     },
     themingTabBtn: {
       flex: 1,
@@ -4950,7 +4942,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       borderColor: `rgba(${palette.accentRgb}, 0.42)`,
     },
     themingTabBtnText: {
-      color: '#94A3B8',
+      color: c.textSecondary,
       fontSize: 12,
       fontWeight: '600',
     },
@@ -4962,7 +4954,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       marginBottom: 10,
     },
     themingSectionDividerLabel: {
-      color: '#94A3B8',
+      color: c.textMuted,
       fontSize: 10,
       fontWeight: '800',
       letterSpacing: 1.1,
@@ -4970,7 +4962,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     themingSectionDividerLine: {
       flex: 1,
       height: 1,
-      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+      backgroundColor: c.borderSubtle,
     },
     themingSectionCountText: {
       color: '#64748B',
@@ -4991,7 +4983,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
     },
     storeBrowseBadgeText: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 11,
       fontWeight: '800',
     },
@@ -5002,7 +4994,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor: `rgba(${palette.accentRgb}, 0.16)`,
     },
     packTagText: {
-      color: palette.accent,
+      color: c.accentText,
       fontSize: 9.5,
       fontWeight: '800',
       letterSpacing: 0.5,
@@ -5055,12 +5047,12 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       justifyContent: 'center',
     },
     colorSchemeName: {
-      color: '#F8FAFC',
+      color: c.textPrimary,
       fontSize: 13,
       fontWeight: '700',
     },
     colorSchemeMeta: {
-      color: '#94A3B8',
+      color: c.textSecondary,
       fontSize: 10.5,
       fontWeight: '500',
       marginTop: 2,
@@ -5073,14 +5065,14 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
       backgroundColor: subtleSurfaceBg,
       borderRadius: skin.buttonRadius,
       borderWidth: skin.id === 'material' ? 0 : 1,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: c.borderSubtle,
       paddingVertical: 11,
       alignItems: 'center',
     },
     themingDoneBtnText: {
       fontSize: 12.5,
       fontWeight: '700',
-      color: '#F1F5F9',
+      color: c.textPrimary,
     },
   });
 };

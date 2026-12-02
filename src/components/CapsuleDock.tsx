@@ -11,6 +11,7 @@ import { SafeBlurView } from './SafeBlurView';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MessageSquare, Compass, User, Settings } from 'lucide-react-native';
 import { useTheme } from '../theme/ThemeContext';
+import { isLightColor } from '../theme/colors';
 import { getM3TonalContainer } from '../theme/skins';
 import { runDockIconScale, runDockSlideAnimation } from '../theme/animations';
 import { useTranslation } from '../i18n/LanguageContext';
@@ -43,7 +44,12 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
   visible = true,
 }) => {
   const insets = useSafeAreaInsets();
-  const { palette, skin } = useTheme();
+  const { palette, skin, contrast } = useTheme();
+  const dockIsLight = isLightColor(palette.dockBg) || contrast.isLight;
+  const dockInactiveColor = dockIsLight ? 'rgba(15, 23, 42, 0.58)' : 'rgba(255, 255, 255, 0.56)';
+  const dockActiveTextColor = dockIsLight ? '#0F172A' : '#FFFFFF';
+  const dockActiveAccent = dockIsLight ? contrast.accentText : palette.accent;
+  const dockOnAccent = contrast.onAccent;
   const { t } = useTranslation();
   const activeIdx = Math.max(0, TAB_ITEMS.findIndex(t => t.key === activeTab));
   const [slideAnim] = useState(() => new Animated.Value(activeIdx * STEP_WIDTH));
@@ -251,9 +257,9 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                         color={
                           isActive
                             ? isFilledBlock
-                              ? '#06080D'
-                              : palette.accent
-                            : 'rgba(255, 255, 255, 0.56)'
+                              ? dockOnAccent
+                              : dockActiveAccent
+                            : dockInactiveColor
                         }
                       />
                     </View>
@@ -267,9 +273,9 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           marginTop: 2,
                           color: isActive
                             ? isFilledBlock
-                              ? '#06080D'
-                              : '#FFFFFF'
-                            : 'rgba(255, 255, 255, 0.56)',
+                              ? dockOnAccent
+                              : dockActiveTextColor
+                            : dockInactiveColor,
                         }}
                       >
                         {labelText}
@@ -465,9 +471,9 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                       color={
                         isActive
                           ? isFilledBlock
-                            ? '#06080D'
-                            : palette.accent
-                          : 'rgba(255, 255, 255, 0.56)'
+                            ? dockOnAccent
+                            : dockActiveAccent
+                          : dockInactiveColor
                       }
                     />
                     {showLabel && (
@@ -480,9 +486,9 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           marginTop: 2,
                           color: isActive
                             ? isFilledBlock
-                              ? '#06080D'
-                              : '#FFFFFF'
-                            : 'rgba(255, 255, 255, 0.56)',
+                              ? dockOnAccent
+                              : dockActiveTextColor
+                            : dockInactiveColor,
                         }}
                       >
                         {labelText}
@@ -569,8 +575,8 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                   />
                   <Icon
                     size={20}
-                    color={isActive ? palette.accent : '#cbd5e1'}
-                    style={{ opacity: isActive ? 1 : 0.72 }}
+                    color={isActive ? dockActiveAccent : dockInactiveColor}
+                    style={{ opacity: isActive ? 1 : 0.85 }}
                   />
                 </View>
                 <Text
@@ -579,7 +585,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                     {
                       fontSize: 11.5,
                       letterSpacing: 0.2,
-                      color: isActive ? '#FFFFFF' : '#94a3b8',
+                      color: isActive ? dockActiveTextColor : dockInactiveColor,
                       fontWeight: isActive ? '700' : '500',
                     },
                   ]}
@@ -756,13 +762,13 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                   <Animated.View style={{ transform: [{ scale: scaleAnims[idx] }], alignItems: 'center' }}>
                     <Icon
                       size={21}
-                      color={isActive ? palette.accent : 'rgba(255, 255, 255, 0.65)'}
+                      color={isActive ? dockActiveAccent : dockInactiveColor}
                     />
                     <Text
                       style={[
                         styles.iosLabel,
                         {
-                          color: isActive ? palette.accent : 'rgba(255, 255, 255, 0.65)',
+                          color: isActive ? dockActiveAccent : dockInactiveColor,
                           fontWeight: isActive ? '600' : '500',
                         },
                       ]}
@@ -872,10 +878,10 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               <Animated.View style={{ transform: [{ scale: scaleAnims[idx] }], alignItems: 'center' }}>
                 <Icon
                   size={19}
-                  color={isActive ? palette.accent : '#FFFFFF'}
-                  style={{ opacity: isActive ? 1 : 0.45 }}
+                  color={isActive ? dockActiveAccent : dockInactiveColor}
+                  style={{ opacity: isActive ? 1 : 0.85 }}
                 />
-                <Text style={[isActive ? styles.dockLabelActive : styles.dockLabelInactive, isActive && { color: palette.accent }]}>
+                <Text style={[isActive ? styles.dockLabelActive : styles.dockLabelInactive, { color: isActive ? dockActiveAccent : dockInactiveColor }]}>
                   {t(labelKey)}
                 </Text>
                 <View style={[styles.activeDot, { backgroundColor: palette.accent, opacity: isActive ? 1 : 0 }]} />
