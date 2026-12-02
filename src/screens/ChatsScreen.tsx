@@ -20,7 +20,6 @@ import {
   UIManager,
   Animated,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -590,7 +589,7 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
   const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: getScreenBg(palette, skin) }]}>
+    <View style={[styles.safeArea, { backgroundColor: getScreenBg(palette, skin) }]}>
       <StatusBar style={contrast.isLight ? 'dark' : 'light'} />
 
       {/* Screen Header */}
@@ -1376,7 +1375,7 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
               </>
             )}
       </BottomSheetModal>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -1394,7 +1393,7 @@ const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 10,
     paddingBottom: 12,
   },
   appTitle: {
