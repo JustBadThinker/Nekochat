@@ -33,7 +33,7 @@
       border-bottom: 1px solid var(--border);
     }
     .nav-wrap {
-      max-width: 1200px;
+      max-width: 1220px;
       margin: 0 auto;
       padding: 12px 20px;
       display: flex;
@@ -77,14 +77,14 @@
       border-color: rgba(212, 255, 0, 0.45);
     }
     main {
-      max-width: 1200px;
+      max-width: 1220px;
       margin: 0 auto;
       padding: 24px 20px 64px;
     }
     .hidden { display: none !important; }
     .studio-grid {
       display: grid;
-      grid-template-columns: minmax(320px, 1.12fr) minmax(320px, 0.88fr);
+      grid-template-columns: minmax(320px, 1.15fr) minmax(320px, 0.85fr);
       gap: 26px;
       align-items: start;
     }
@@ -132,19 +132,47 @@
       margin: 14px 0 8px;
       display: block;
     }
+    .template-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      gap: 8px;
+    }
+    .tpl-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--subtle);
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .tpl-btn:hover { border-color: rgba(255, 255, 255, 0.25); }
+    .tpl-btn.active { border-color: var(--accent); background: rgba(212, 255, 0, 0.1); }
+
     .choice-grid-4 {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
     }
-    @media (max-width: 520px) {
-      .choice-grid-4 { grid-template-columns: repeat(2, 1fr); }
+    .choice-grid-5 {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 560px) {
+      .choice-grid-4, .choice-grid-5 { grid-template-columns: repeat(2, 1fr); }
     }
     .choice-card {
       background: var(--subtle);
       border: 1.5px solid var(--border);
       border-radius: 12px;
-      padding: 10px 8px;
+      padding: 9px 6px;
       text-align: center;
       cursor: pointer;
       color: var(--text);
@@ -155,8 +183,8 @@
       border-color: var(--accent);
       background: rgba(212, 255, 0, 0.1);
     }
-    .choice-card .emoji { font-size: 18px; display: block; margin-bottom: 2px; }
-    .choice-card .title { font-size: 12px; font-weight: 700; display: block; }
+    .choice-card .emoji { font-size: 17px; display: block; margin-bottom: 2px; }
+    .choice-card .title { font-size: 11.5px; font-weight: 700; display: block; }
     .choice-card .desc { font-size: 10px; color: var(--muted); display: block; }
 
     .palette-grid {
@@ -179,7 +207,6 @@
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.15s ease;
     }
     .pal-chip.active { border-color: var(--accent); background: rgba(255, 255, 255, 0.06); }
     .pal-dot {
@@ -192,28 +219,28 @@
 
     .simple-colors {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
     }
-    @media (max-width: 520px) {
+    @media (max-width: 600px) {
       .simple-colors { grid-template-columns: repeat(2, 1fr); }
     }
     .swatch-btn {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       background: var(--subtle);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 6px 8px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
     }
     .swatch-btn input[type="color"] {
-      width: 28px;
-      height: 28px;
+      width: 24px;
+      height: 24px;
       border: none;
-      border-radius: 7px;
+      border-radius: 6px;
       padding: 0;
       background: transparent;
       cursor: pointer;
@@ -221,15 +248,11 @@
 
     .fields {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
       gap: 10px;
     }
     .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--muted);
-    }
+    .field label { font-size: 11px; font-weight: 600; color: var(--muted); }
     .field input[type="text"],
     .field input[type="range"],
     .field select {
@@ -244,12 +267,7 @@
     }
     .field input[type="range"] { padding: 4px 0; border: none; background: transparent; }
 
-    .actions-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 14px;
-    }
+    .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
     .btn {
       background: var(--subtle);
       color: var(--text);
@@ -289,7 +307,7 @@
       padding: 12px;
       font-size: 11.5px;
       overflow: auto;
-      max-height: 220px;
+      max-height: 240px;
       margin: 12px 0 0;
       color: #cbd5e1;
     }
@@ -313,10 +331,9 @@
       box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62);
       display: flex;
       flex-direction: column;
-      min-height: 610px;
-      transition: background 0.25s ease;
+      min-height: 615px;
+      transition: background 0.2s ease, color 0.2s ease;
     }
-    /* Ambient blobs visible when Glassy / Frosted mode is active */
     .ambient-bg {
       position: absolute;
       inset: 0;
@@ -363,16 +380,16 @@
       padding: 10px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
       position: relative;
       transition: all 0.2s ease;
     }
     .char-art {
-      height: 106px;
-      border-radius: 10px;
+      height: 102px;
+      border-radius: 8px;
       display: grid;
       place-items: center;
-      font-size: 34px;
+      font-size: 32px;
       position: relative;
       overflow: hidden;
     }
@@ -386,7 +403,7 @@
       border-radius: 999px;
     }
     .char-name { font-size: 13px; font-weight: 700; }
-    .char-sub { font-size: 11px; color: #cbd5e1; opacity: 0.78; }
+    .char-sub { font-size: 11px; opacity: 0.78; }
     .tag-row { display: flex; gap: 4px; flex-wrap: wrap; }
     .mini-tag {
       font-size: 9.5px;
@@ -400,7 +417,6 @@
       padding: 10px 13px;
       font-size: 13px;
       line-height: 1.45;
-      border: 1px solid rgba(255, 255, 255, 0.1);
       transition: all 0.2s ease;
     }
     .bubble.ai { align-self: flex-start; }
@@ -408,27 +424,21 @@
     .chat-meta {
       font-size: 10.5px;
       font-weight: 700;
-      opacity: 0.7;
+      opacity: 0.72;
       margin-bottom: 3px;
     }
 
     .preview-composer {
       margin: 0 12px 10px;
       padding: 8px 10px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       font-size: 12px;
-      color: var(--muted);
       transition: all 0.2s ease;
     }
-    .macropad-keys {
-      display: flex;
-      gap: 5px;
-      align-items: center;
-    }
+    .macropad-keys { display: flex; gap: 5px; align-items: center; }
     .macro-key {
       width: 24px;
       height: 24px;
@@ -436,8 +446,8 @@
       display: grid;
       place-items: center;
       font-size: 11px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(128, 128, 128, 0.16);
+      border: 1px solid rgba(128, 128, 128, 0.25);
     }
 
     .preview-dock {
@@ -445,7 +455,6 @@
       justify-content: space-around;
       align-items: center;
       padding: 8px 10px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
       font-size: 10.5px;
       font-weight: 700;
       transition: all 0.2s ease;
@@ -503,17 +512,20 @@
   <main>
     <section id="tab-studio" class="studio-grid">
       <div>
-        <!-- STEP 1: STYLE & SURFACE -->
+        <!-- STEP 1: AESTHETIC TEMPLATES + SKIN + SURFACE + SHADOW -->
         <div class="panel">
           <div class="step-head">
-            <div class="step-title"><span class="step-num">1</span> Choose Style &amp; Glass Effect</div>
+            <div class="step-title"><span class="step-num">1</span> Pick a Look &amp; Feel (Synced with NekoChat)</div>
             <span id="statusToast" class="toast"></span>
           </div>
 
-          <span class="sub-label">App Skin</span>
+          <span class="sub-label">1-Click Aesthetic Templates</span>
+          <div class="template-grid" id="templateGrid"></div>
+
+          <span class="sub-label">Base Skin</span>
           <div class="choice-grid-4" id="skinChoices">
             <button class="choice-card active" data-skin="bento" onclick="selectSkin('bento')">
-              <span class="emoji">⚡</span><span class="title">Bento</span><span class="desc">Cyber &amp; Floating</span>
+              <span class="emoji">⚡</span><span class="title">Bento</span><span class="desc">Cyber Keycap</span>
             </button>
             <button class="choice-card" data-skin="janitor" onclick="selectSkin('janitor')">
               <span class="emoji">✨</span><span class="title">Janitor</span><span class="desc">Classic Bar</span>
@@ -522,42 +534,62 @@
               <span class="emoji">🎨</span><span class="title">Material</span><span class="desc">Tonal M3</span>
             </button>
             <button class="choice-card" data-skin="ios" onclick="selectSkin('ios')">
-              <span class="emoji">🫧</span><span class="title">iOS</span><span class="desc">Frosted Glass</span>
+              <span class="emoji">🫧</span><span class="title">iOS</span><span class="desc">Frosted</span>
             </button>
           </div>
 
-          <span class="sub-label">Surface Material (Try Glassy!)</span>
+          <span class="sub-label">Surface Material</span>
           <div class="choice-grid-4" id="surfaceChoices">
             <button class="choice-card active" data-surface="oled" onclick="selectSurface('oled')">
-              <span class="emoji">🌑</span><span class="title">OLED</span><span class="desc">Crisp Dark</span>
+              <span class="emoji">🌑</span><span class="title">OLED</span><span class="desc">Crisp Solid</span>
             </button>
             <button class="choice-card" data-surface="glass" onclick="selectSurface('glass')">
               <span class="emoji">🪟</span><span class="title">Glassy</span><span class="desc">Blur + Glow</span>
             </button>
             <button class="choice-card" data-surface="tonal" onclick="selectSurface('tonal')">
-              <span class="emoji">🧱</span><span class="title">Tonal</span><span class="desc">Soft Layered</span>
+              <span class="emoji">🧱</span><span class="title">Tonal</span><span class="desc">Soft Layer</span>
             </button>
             <button class="choice-card" data-surface="frosted" onclick="selectSurface('frosted')">
               <span class="emoji">❄️</span><span class="title">Frosted</span><span class="desc">Ice Blur</span>
             </button>
           </div>
+
+          <span class="sub-label">Shadow &amp; Depth</span>
+          <div class="choice-grid-5" id="shadowChoices">
+            <button class="choice-card active" data-shadow="none" onclick="selectShadowPreset('none')">
+              <span class="emoji">🧼</span><span class="title">None</span><span class="desc">Flat</span>
+            </button>
+            <button class="choice-card" data-shadow="soft" onclick="selectShadowPreset('soft')">
+              <span class="emoji">☁️</span><span class="title">Soft</span><span class="desc">Drop Blur</span>
+            </button>
+            <button class="choice-card" data-shadow="hard" onclick="selectShadowPreset('hard')">
+              <span class="emoji">⬛</span><span class="title">Brutal</span><span class="desc">Hard Offset</span>
+            </button>
+            <button class="choice-card" data-shadow="glow" onclick="selectShadowPreset('glow')">
+              <span class="emoji">⚡</span><span class="title">Neon</span><span class="desc">Accent Glow</span>
+            </button>
+            <button class="choice-card" data-shadow="neumorphic" onclick="selectShadowPreset('neumorphic')">
+              <span class="emoji">🫧</span><span class="title">Neumorph</span><span class="desc">3D Soft</span>
+            </button>
+          </div>
         </div>
 
-        <!-- STEP 2: COLOR PALETTE -->
+        <!-- STEP 2: COLORS -->
         <div class="panel">
           <div class="step-head">
             <div class="step-title"><span class="step-num">2</span> Pick Colors</div>
           </div>
 
-          <span class="sub-label">NekoChat Palettes</span>
+          <span class="sub-label">NekoChat Built-In Palettes</span>
           <div class="palette-grid" id="paletteGrid"></div>
 
-          <span class="sub-label">Custom Color Tweaks</span>
+          <span class="sub-label">Quick Color Pickers</span>
           <div class="simple-colors">
             <label class="swatch-btn"><input id="accentPicker" type="color" value="#D4FF00" /><span>Accent</span></label>
-            <label class="swatch-btn"><input id="bgDarkPicker" type="color" value="#0c0e14" /><span>Background</span></label>
+            <label class="swatch-btn"><input id="bgDarkPicker" type="color" value="#0c0e14" /><span>Screen</span></label>
             <label class="swatch-btn"><input id="bgSurfacePicker" type="color" value="#12151e" /><span>Cards</span></label>
-            <label class="swatch-btn"><input id="userBubbleBgPicker" type="color" value="#1d2414" /><span>My Bubble</span></label>
+            <label class="swatch-btn"><input id="userBubbleBgPicker" type="color" value="#1d2414" /><span>My Chat</span></label>
+            <label class="swatch-btn"><input id="shadowColorPicker" type="color" value="#000000" /><span>Shadow</span></label>
           </div>
         </div>
 
@@ -578,9 +610,9 @@
           </div>
         </div>
 
-        <!-- COLLAPSIBLE ADVANCED -->
+        <!-- ADVANCED -->
         <details class="advanced">
-          <summary>⚙️ Advanced Tweaks &amp; Raw ThemePack JSON</summary>
+          <summary>⚙️ Advanced Shadow, Frame, Geometry &amp; Raw JSON</summary>
           <div class="fields">
             <div class="field"><label>Pack ID</label><input id="id" type="text" value="midnight-cyber-custom" /></div>
             <div class="field"><label>Version</label><input id="version" type="text" value="1.0.0" /></div>
@@ -595,6 +627,10 @@
                 <option value="neon_frame">neon_frame</option>
                 <option value="accent_left">accent_left</option>
                 <option value="hud_dual_edge">hud_dual_edge</option>
+                <option value="neo_brutal">neo_brutal</option>
+                <option value="win95_bevel">win95_bevel</option>
+                <option value="mac_classic">mac_classic</option>
+                <option value="neumorphic">neumorphic</option>
               </select>
             </div>
             <div class="field">
@@ -624,9 +660,15 @@
                 <option value="none">none</option>
               </select>
             </div>
-            <div class="field"><label>Card Radius: <span id="cardRadVal">16</span>px</label><input id="cardRadius" type="range" min="4" max="32" value="16" /></div>
-            <div class="field"><label>Bubble Radius: <span id="bubbleRadVal">16</span>px</label><input id="bubbleRadius" type="range" min="4" max="28" value="16" /></div>
+            <div class="field"><label>Card Border Color</label><input id="cardBorderColor" type="text" placeholder="Auto" /></div>
+            <div class="field"><label>Border Width: <span id="borderWidthVal">1.2</span>px</label><input id="cardBorderWidth" type="range" min="0" max="5" step="0.5" value="1.2" /></div>
+            <div class="field"><label>Card Radius: <span id="cardRadVal">16</span>px</label><input id="cardRadius" type="range" min="0" max="32" value="16" /></div>
+            <div class="field"><label>Bubble Radius: <span id="bubbleRadVal">16</span>px</label><input id="bubbleRadius" type="range" min="0" max="28" value="16" /></div>
             <div class="field"><label>Dock Radius: <span id="dockRadVal">22</span>px</label><input id="dockRadius" type="range" min="0" max="32" value="22" /></div>
+            <div class="field"><label>Shadow X: <span id="shXVal">0</span>px</label><input id="shadowX" type="range" min="-16" max="16" value="0" /></div>
+            <div class="field"><label>Shadow Y: <span id="shYVal">0</span>px</label><input id="shadowY" type="range" min="-16" max="16" value="0" /></div>
+            <div class="field"><label>Shadow Blur: <span id="shBlurVal">0</span>px</label><input id="shadowBlur" type="range" min="0" max="32" value="0" /></div>
+            <div class="field"><label>Shadow Opacity: <span id="shOpVal">0</span></label><input id="shadowOpacity" type="range" min="0" max="1" step="0.05" value="0" /></div>
           </div>
           <pre class="json-out" id="jsonOut"></pre>
         </details>
@@ -728,7 +770,7 @@
         <ul>
           <li>Design your theme in the <strong>Skin Studio</strong> tab and tap <strong>Download Skin (.json)</strong>.</li>
           <li>In NekoChat, open <strong>Settings → Appearance → Theme Store → Import JSON</strong>.</li>
-          <li>Every exported pack uses <code>schemaVersion: 1</code> for <code>NekoThemePack</code>.</li>
+          <li>All 11 aesthetic templates, shadows, and frame styles render identically in NekoChat!</li>
         </ul>
       </div>
       <div class="help-card">
@@ -749,6 +791,86 @@
   </main>
 
   <script>
+    const AESTHETIC_TEMPLATES = [
+      {
+        id: 'neo-brutalism', label: 'Neo-Brutalism', emoji: '🟨', badge: 'Brutal',
+        baseSkin: 'bento', surfaceMode: 'oled', cardFrameStyle: 'neo_brutal', composerStyle: 'bento_macropad', dockPlacement: 'floating', indicatorStyle: 'filled_block',
+        cardRadius: 4, bubbleRadius: 4, dockRadius: 6, cardBorderWidth: 2.5, cardBorderColor: '#000000',
+        shadowPreset: 'hard', shadowColor: '#000000', shadowX: 5, shadowY: 5, shadowBlur: 0, shadowOpacity: 1,
+        accent: '#FFDE59', accentMuted: '#EAB308', bgDark: '#FFFDF7', bgSurface: '#FFFFFF', bgSurfaceSubtle: '#F3EFE0', userBubbleBg: '#FFDE59', aiBubbleBg: '#FFFFFF',
+      },
+      {
+        id: 'minimalism', label: 'Minimalism', emoji: '◻️', badge: 'Minimal',
+        baseSkin: 'material', surfaceMode: 'tonal', cardFrameStyle: 'flat', composerStyle: 'classic_pill', dockPlacement: 'docked', indicatorStyle: 'underline',
+        cardRadius: 12, bubbleRadius: 14, dockRadius: 0, cardBorderWidth: 1, cardBorderColor: '',
+        shadowPreset: 'none', shadowColor: '#000000', shadowX: 0, shadowY: 0, shadowBlur: 0, shadowOpacity: 0,
+        accent: '#E2E8F0', accentMuted: '#94A3B8', bgDark: '#0D0E11', bgSurface: '#14161B', bgSurfaceSubtle: '#1B1E25', userBubbleBg: '#232730', aiBubbleBg: '#14161B',
+      },
+      {
+        id: 'glassmorphism', label: 'Glassmorphism', emoji: '🪟', badge: 'Glass',
+        baseSkin: 'ios', surfaceMode: 'glass', cardFrameStyle: 'glass_rim', composerStyle: 'ios_glass', dockPlacement: 'floating', indicatorStyle: 'pill',
+        cardRadius: 20, bubbleRadius: 18, dockRadius: 26, cardBorderWidth: 1, cardBorderColor: '',
+        shadowPreset: 'soft', shadowColor: '#000000', shadowX: 0, shadowY: 10, shadowBlur: 22, shadowOpacity: 0.45,
+        accent: '#60A5FA', accentMuted: '#3B82F6', bgDark: '#0B1020', bgSurface: '#151D33', bgSurfaceSubtle: '#1D2744', userBubbleBg: '#1E3A5F', aiBubbleBg: '#151D33',
+      },
+      {
+        id: 'cyberpunk', label: 'Cyberpunk', emoji: '⚡', badge: '2077',
+        baseSkin: 'bento', surfaceMode: 'oled', cardFrameStyle: 'neon_frame', composerStyle: 'bento_macropad', dockPlacement: 'floating', indicatorStyle: 'pill',
+        cardRadius: 8, bubbleRadius: 8, dockRadius: 14, cardBorderWidth: 1.5, cardBorderColor: '#00F0FF',
+        shadowPreset: 'glow', shadowColor: '#00F0FF', shadowX: 0, shadowY: 4, shadowBlur: 18, shadowOpacity: 0.45,
+        accent: '#00F0FF', accentMuted: '#FF007F', bgDark: '#07080F', bgSurface: '#0E1120', bgSurfaceSubtle: '#151A30', userBubbleBg: '#0C2533', aiBubbleBg: '#101426',
+      },
+      {
+        id: 'retro-terminal', label: 'Retro Terminal', emoji: '📟', badge: 'CRT',
+        baseSkin: 'janitor', surfaceMode: 'oled', cardFrameStyle: 'hud_dual_edge', composerStyle: 'classic_pill', dockPlacement: 'docked', indicatorStyle: 'top_line',
+        cardRadius: 0, bubbleRadius: 0, dockRadius: 0, cardBorderWidth: 1.5, cardBorderColor: '#00FF66',
+        shadowPreset: 'glow', shadowColor: '#00FF66', shadowX: 0, shadowY: 0, shadowBlur: 12, shadowOpacity: 0.35,
+        accent: '#00FF66', accentMuted: '#00B347', bgDark: '#030804', bgSurface: '#071209', bgSurfaceSubtle: '#0B1C0E', userBubbleBg: '#0D2612', aiBubbleBg: '#071209',
+      },
+      {
+        id: 'future-minimal', label: 'Future Minimal', emoji: '🛸', badge: 'Future',
+        baseSkin: 'ios', surfaceMode: 'frosted', cardFrameStyle: 'glass_rim', composerStyle: 'material_pill', dockPlacement: 'floating', indicatorStyle: 'dot',
+        cardRadius: 24, bubbleRadius: 22, dockRadius: 28, cardBorderWidth: 1, cardBorderColor: '',
+        shadowPreset: 'soft', shadowColor: '#38BDF8', shadowX: 0, shadowY: 8, shadowBlur: 24, shadowOpacity: 0.2,
+        accent: '#A5F3FC', accentMuted: '#22D3EE', bgDark: '#090D12', bgSurface: '#111720', bgSurfaceSubtle: '#18212E', userBubbleBg: '#122933', aiBubbleBg: '#111720',
+      },
+      {
+        id: 'windows-95', label: 'Windows 95', emoji: '🖥️', badge: 'Win95',
+        baseSkin: 'janitor', surfaceMode: 'oled', cardFrameStyle: 'win95_bevel', composerStyle: 'bento_macropad', dockPlacement: 'docked', indicatorStyle: 'filled_block',
+        cardRadius: 0, bubbleRadius: 0, dockRadius: 0, cardBorderWidth: 2, cardBorderColor: '',
+        shadowPreset: 'hard', shadowColor: '#000000', shadowX: 2, shadowY: 2, shadowBlur: 0, shadowOpacity: 0.55,
+        accent: '#000080', accentMuted: '#1084D0', bgDark: '#008080', bgSurface: '#C0C0C0', bgSurfaceSubtle: '#DFDFDF', userBubbleBg: '#FFFFFF', aiBubbleBg: '#C0C0C0',
+      },
+      {
+        id: 'mac-os-classic', label: 'Mac OS Classic', emoji: '🍏', badge: 'OS8',
+        baseSkin: 'janitor', surfaceMode: 'tonal', cardFrameStyle: 'mac_classic', composerStyle: 'classic_pill', dockPlacement: 'docked', indicatorStyle: 'underline',
+        cardRadius: 4, bubbleRadius: 6, dockRadius: 0, cardBorderWidth: 1.5, cardBorderColor: '#262626',
+        shadowPreset: 'hard', shadowColor: '#000000', shadowX: 2, shadowY: 2, shadowBlur: 0, shadowOpacity: 0.85,
+        accent: '#6366F1', accentMuted: '#4F46E5', bgDark: '#B8B8C8', bgSurface: '#E5E5E5', bgSurfaceSubtle: '#D4D4D4', userBubbleBg: '#FFFFFF', aiBubbleBg: '#E5E5E5',
+      },
+      {
+        id: 'neumorphism', label: 'Neumorphism', emoji: '🫧', badge: 'Soft 3D',
+        baseSkin: 'material', surfaceMode: 'tonal', cardFrameStyle: 'neumorphic', composerStyle: 'material_pill', dockPlacement: 'floating', indicatorStyle: 'pill',
+        cardRadius: 22, bubbleRadius: 20, dockRadius: 26, cardBorderWidth: 1, cardBorderColor: '',
+        shadowPreset: 'neumorphic', shadowColor: '#000000', shadowX: 7, shadowY: 7, shadowBlur: 16, shadowOpacity: 0.55,
+        accent: '#7DD3FC', accentMuted: '#38BDF8', bgDark: '#1E222B', bgSurface: '#232833', bgSurfaceSubtle: '#2A303D', userBubbleBg: '#273242', aiBubbleBg: '#232833',
+      },
+      {
+        id: 'y2k', label: 'Y2K Chrome', emoji: '💿', badge: 'Y2K',
+        baseSkin: 'bento', surfaceMode: 'glass', cardFrameStyle: 'keycap', composerStyle: 'ios_glass', dockPlacement: 'floating', indicatorStyle: 'pill',
+        cardRadius: 22, bubbleRadius: 24, dockRadius: 28, cardBorderWidth: 1.5, cardBorderColor: '#FF66C4',
+        shadowPreset: 'glow', shadowColor: '#FF66C4', shadowX: 0, shadowY: 6, shadowBlur: 16, shadowOpacity: 0.4,
+        accent: '#FF66C4', accentMuted: '#38BDF8', bgDark: '#100B1C', bgSurface: '#1D1433', bgSurfaceSubtle: '#2A1D47', userBubbleBg: '#3B1645', aiBubbleBg: '#1D1433',
+      },
+      {
+        id: 'japanese-minimal', label: 'Japanese Minimal', emoji: '⛩️', badge: 'Wabi',
+        baseSkin: 'material', surfaceMode: 'tonal', cardFrameStyle: 'accent_left', composerStyle: 'classic_pill', dockPlacement: 'docked', indicatorStyle: 'dot',
+        cardRadius: 8, bubbleRadius: 10, dockRadius: 0, cardBorderWidth: 1, cardBorderColor: '',
+        shadowPreset: 'soft', shadowColor: '#000000', shadowX: 0, shadowY: 4, shadowBlur: 14, shadowOpacity: 0.25,
+        accent: '#E05A47', accentMuted: '#B93C2C', bgDark: '#171513', bgSurface: '#201D1A', bgSurfaceSubtle: '#2B2622', userBubbleBg: '#2E201D', aiBubbleBg: '#201D1A',
+      },
+    ];
+
     const NEKO_PALETTES = [
       { id: 'midnight', name: 'Midnight', accent: '#D4FF00', accentMuted: '#99CC00', bgDark: '#0c0e14', bgSurface: '#12151e', bgSurfaceSubtle: '#161a24', userBubbleBg: '#1d2414', aiBubbleBg: '#151923' },
       { id: 'sakura', name: 'Sakura', accent: '#FB7185', accentMuted: '#F43F5E', bgDark: '#120d14', bgSurface: '#1a121e', bgSurfaceSubtle: '#221728', userBubbleBg: '#2e1622', aiBubbleBg: '#1f1624' },
@@ -768,8 +890,10 @@
     };
 
     const state = {
+      activeTemplateId: '',
       baseSkin: 'bento',
       surfaceMode: 'oled',
+      shadowPreset: 'none',
       paletteId: 'midnight',
       accent: '#D4FF00',
       accentMuted: '#99CC00',
@@ -778,6 +902,7 @@
       bgSurfaceSubtle: '#161a24',
       userBubbleBg: '#1d2414',
       aiBubbleBg: '#151923',
+      shadowColor: '#000000',
       previewView: 'both',
       idEdited: false,
     };
@@ -797,6 +922,23 @@
       return `rgba(${r}, ${g}, ${b}, ${alpha})`;
     }
 
+    function isLightColor(hex) {
+      const [r, g, b] = hexToRgb(hex);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
+    }
+
+    function renderTemplates() {
+      const grid = $('templateGrid');
+      grid.innerHTML = '';
+      AESTHETIC_TEMPLATES.forEach((t) => {
+        const btn = document.createElement('button');
+        btn.className = 'tpl-btn' + (state.activeTemplateId === t.id ? ' active' : '');
+        btn.innerHTML = `<span>${t.emoji}</span><span>${t.label}</span>`;
+        btn.onclick = () => applyTemplate(t.id);
+        grid.appendChild(btn);
+      });
+    }
+
     function renderPaletteChips() {
       const grid = $('paletteGrid');
       grid.innerHTML = '';
@@ -809,8 +951,61 @@
       });
     }
 
+    window.applyTemplate = function (id) {
+      const t = AESTHETIC_TEMPLATES.find((x) => x.id === id);
+      if (!t) return;
+      state.activeTemplateId = id;
+      state.paletteId = 'custom';
+      state.baseSkin = t.baseSkin;
+      state.surfaceMode = t.surfaceMode;
+      state.shadowPreset = t.shadowPreset;
+      state.accent = t.accent;
+      state.accentMuted = t.accentMuted;
+      state.bgDark = t.bgDark;
+      state.bgSurface = t.bgSurface;
+      state.bgSurfaceSubtle = t.bgSurfaceSubtle;
+      state.userBubbleBg = t.userBubbleBg;
+      state.aiBubbleBg = t.aiBubbleBg;
+      state.shadowColor = t.shadowColor;
+
+      document.querySelectorAll('#skinChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.skin === t.baseSkin));
+      document.querySelectorAll('#surfaceChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.surface === t.surfaceMode));
+      document.querySelectorAll('#shadowChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.shadow === t.shadowPreset));
+
+      $('accentPicker').value = t.accent;
+      $('bgDarkPicker').value = t.bgDark;
+      $('bgSurfacePicker').value = t.bgSurface;
+      $('userBubbleBgPicker').value = t.userBubbleBg;
+      $('shadowColorPicker').value = t.shadowColor;
+
+      $('cardFrameStyle').value = t.cardFrameStyle;
+      $('composerStyle').value = t.composerStyle;
+      $('dockPlacement').value = t.dockPlacement;
+      $('indicatorStyle').value = t.indicatorStyle;
+      $('cardBorderColor').value = t.cardBorderColor;
+      $('cardBorderWidth').value = t.cardBorderWidth;
+      $('cardRadius').value = t.cardRadius;
+      $('bubbleRadius').value = t.bubbleRadius;
+      $('dockRadius').value = t.dockRadius;
+      $('shadowX').value = t.shadowX;
+      $('shadowY').value = t.shadowY;
+      $('shadowBlur').value = t.shadowBlur;
+      $('shadowOpacity').value = t.shadowOpacity;
+
+      if (!state.idEdited) {
+        $('name').value = t.label;
+        $('id').value = t.id;
+      }
+      $('badge').value = t.badge;
+      renderTemplates();
+      renderPaletteChips();
+      render();
+      showToast(`Applied ${t.label}`);
+    };
+
     window.selectSkin = function (skin) {
       state.baseSkin = skin;
+      state.activeTemplateId = '';
       document.querySelectorAll('#skinChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.skin === skin));
       const d = SKIN_DEFAULTS[skin];
       if (d) {
@@ -823,6 +1018,7 @@
         $('bubbleRadius').value = d.bubbleRadius;
         $('dockRadius').value = d.dockRadius;
       }
+      renderTemplates();
       render();
       showToast(`Skin: ${skin}`);
     };
@@ -839,10 +1035,35 @@
       if (!silent) showToast(`Surface: ${mode}`);
     };
 
+    window.selectShadowPreset = function (preset) {
+      state.shadowPreset = preset;
+      document.querySelectorAll('#shadowChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.shadow === preset));
+      if (preset === 'none') {
+        $('shadowX').value = 0; $('shadowY').value = 0; $('shadowBlur').value = 0; $('shadowOpacity').value = 0;
+      } else if (preset === 'soft') {
+        state.shadowColor = '#000000'; $('shadowColorPicker').value = '#000000';
+        $('shadowX').value = 0; $('shadowY').value = 8; $('shadowBlur').value = 18; $('shadowOpacity').value = 0.45;
+      } else if (preset === 'hard') {
+        state.shadowColor = '#000000'; $('shadowColorPicker').value = '#000000';
+        $('shadowX').value = 4; $('shadowY').value = 4; $('shadowBlur').value = 0; $('shadowOpacity').value = 1;
+        $('cardFrameStyle').value = 'neo_brutal';
+      } else if (preset === 'glow') {
+        state.shadowColor = state.accent; $('shadowColorPicker').value = state.accent;
+        $('shadowX').value = 0; $('shadowY').value = 4; $('shadowBlur').value = 18; $('shadowOpacity').value = 0.45;
+      } else if (preset === 'neumorphic') {
+        state.shadowColor = '#000000'; $('shadowColorPicker').value = '#000000';
+        $('shadowX').value = 6; $('shadowY').value = 6; $('shadowBlur').value = 14; $('shadowOpacity').value = 0.5;
+        $('cardFrameStyle').value = 'neumorphic';
+      }
+      render();
+      showToast(`Shadow: ${preset}`);
+    };
+
     window.selectPalette = function (id) {
       const p = NEKO_PALETTES.find((x) => x.id === id);
       if (!p) return;
       state.paletteId = id;
+      state.activeTemplateId = '';
       state.accent = p.accent;
       state.accentMuted = p.accentMuted;
       state.bgDark = p.bgDark;
@@ -858,6 +1079,7 @@
         $('name').value = `${p.name} ${state.baseSkin.charAt(0).toUpperCase() + state.baseSkin.slice(1)}`;
         $('id').value = $('name').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       }
+      renderTemplates();
       renderPaletteChips();
       render();
     };
@@ -877,23 +1099,37 @@
       const accentRgb = hexToRgb(state.accent).join(', ');
       const dockBg = state.surfaceMode === 'glass' || state.surfaceMode === 'frosted'
         ? rgba(state.bgSurface, 0.58)
-        : rgba(state.bgSurface, 0.92);
+        : rgba(state.bgSurface, 0.94);
 
-      const paletteObj = {
-        accent: state.accent,
-        accentMuted: state.accentMuted,
-        accentRgb,
-        bgDark: state.bgDark,
-        bgSurface: state.bgSurface,
-        bgSurfaceSubtle: state.bgSurfaceSubtle,
-        dockBg,
+      const shOp = Number($('shadowOpacity').value) || 0;
+      const shX = Number($('shadowX').value) || 0;
+      const shY = Number($('shadowY').value) || 0;
+      const shBlur = Number($('shadowBlur').value) || 0;
+      const borderCol = $('cardBorderColor').value.trim();
+
+      const surfaces = {
+        surfaceMode: state.surfaceMode,
+        cardFrameStyle: $('cardFrameStyle').value,
+        screenBg: state.bgDark,
+        surfaceBg: state.bgSurface,
+        surfaceSubtleBg: state.bgSurfaceSubtle,
         userBubbleBg: state.userBubbleBg,
         aiBubbleBg: state.aiBubbleBg,
       };
+      if (borderCol) surfaces.cardBorderColor = borderCol;
+      if (shOp > 0) {
+        surfaces.cardShadowColor = state.shadowColor;
+        surfaces.cardShadowOffsetX = shX;
+        surfaces.cardShadowOffsetY = shY;
+        surfaces.cardShadowOpacity = shOp;
+        surfaces.cardShadowRadius = shBlur;
+        surfaces.cardElevation = shBlur === 0 ? 6 : 8;
+      }
 
-      const cardRadius = Number($('cardRadius').value) || 16;
-      const bubbleRadius = Number($('bubbleRadius').value) || 16;
-      const dockRadius = Number($('dockRadius').value) || 22;
+      const cardRadius = Number($('cardRadius').value);
+      const bubbleRadius = Number($('bubbleRadius').value);
+      const dockRadius = Number($('dockRadius').value);
+      const cardBorderWidth = Number($('cardBorderWidth').value);
 
       return {
         schemaVersion: 1,
@@ -907,18 +1143,37 @@
         supportsBuiltInPalettes: true,
         defaultPaletteId: `${id}-default`,
         tags: ['custom', state.baseSkin, state.surfaceMode],
-        palette: paletteObj,
-        palettes: [{ id: `${id}-default`, name, ...paletteObj }],
-        surfaces: {
-          surfaceMode: state.surfaceMode,
-          cardFrameStyle: $('cardFrameStyle').value,
-          screenBg: state.bgDark,
-          surfaceBg: state.bgSurface,
-          surfaceSubtleBg: state.bgSurfaceSubtle,
+        palette: {
+          accent: state.accent,
+          accentMuted: state.accentMuted,
+          accentRgb,
+          bgDark: state.bgDark,
+          bgSurface: state.bgSurface,
+          bgSurfaceSubtle: state.bgSurfaceSubtle,
+          dockBg,
           userBubbleBg: state.userBubbleBg,
           aiBubbleBg: state.aiBubbleBg,
         },
-        geometry: { cardRadius, bubbleRadius, dockRadius },
+        palettes: [{
+          id: `${id}-default`,
+          name,
+          accent: state.accent,
+          accentMuted: state.accentMuted,
+          accentRgb,
+          bgDark: state.bgDark,
+          bgSurface: state.bgSurface,
+          bgSurfaceSubtle: state.bgSurfaceSubtle,
+          dockBg,
+          userBubbleBg: state.userBubbleBg,
+          aiBubbleBg: state.aiBubbleBg,
+        }],
+        surfaces,
+        geometry: {
+          cardRadius,
+          cardBorderWidth,
+          bubbleRadius,
+          dockRadius,
+        },
         layout: { composerStyle: $('composerStyle').value },
         dock: {
           placement: $('dockPlacement').value,
@@ -931,102 +1186,141 @@
     function render() {
       const pack = buildPack();
       const p = pack.palette;
-      const isGlass = pack.surfaces.surfaceMode === 'glass' || pack.surfaces.surfaceMode === 'frosted';
-      const frameStyle = pack.surfaces.cardFrameStyle;
+      const s = pack.surfaces;
+      const isGlass = s.surfaceMode === 'glass' || s.surfaceMode === 'frosted';
+      const frameStyle = s.cardFrameStyle;
+
+      const surfaceLight = isLightColor(p.bgSurface);
+      const cardText = surfaceLight ? '#111827' : '#F1F5F9';
+      const userLight = isLightColor(p.userBubbleBg);
+      const userText = userLight ? '#111827' : '#F1F5F9';
+      const accentText = isLightColor(p.accent) ? '#0B0D12' : '#FFFFFF';
 
       $('cardRadVal').textContent = pack.geometry.cardRadius;
       $('bubbleRadVal').textContent = pack.geometry.bubbleRadius;
       $('dockRadVal').textContent = pack.dock.radius;
+      $('borderWidthVal').textContent = pack.geometry.cardBorderWidth;
+      $('shXVal').textContent = $('shadowX').value;
+      $('shYVal').textContent = $('shadowY').value;
+      $('shBlurVal').textContent = $('shadowBlur').value;
+      $('shOpVal').textContent = $('shadowOpacity').value;
 
-      // Ambient wallpaper glow for Glassy / Frosted
       $('phoneFrame').style.background = p.bgDark;
       $('ambientBg').style.opacity = isGlass ? '1' : '0';
-      $('blob1').style.background = rgba(p.accent, pack.surfaces.surfaceMode === 'frosted' ? 0.32 : 0.24);
+      $('blob1').style.background = rgba(p.accent, s.surfaceMode === 'frosted' ? 0.34 : 0.25);
       $('blob2').style.background = rgba(p.accentMuted, 0.22);
 
-      $('phoneHeader').style.background = isGlass ? rgba(p.bgSurface, 0.55) : p.bgSurface;
+      const header = $('phoneHeader');
+      header.style.background = isGlass ? rgba(p.bgSurface, 0.55) : p.bgSurface;
+      header.style.color = cardText;
       $('previewTitle').textContent = pack.name;
+
       const badge = $('previewBadge');
       badge.textContent = pack.badge;
-      badge.style.background = rgba(p.accent, 0.16);
-      badge.style.color = p.accent;
-      badge.style.border = `1px solid ${rgba(p.accent, 0.4)}`;
+      badge.style.background = surfaceLight ? p.accent : rgba(p.accent, 0.16);
+      badge.style.color = surfaceLight ? accentText : p.accent;
+      badge.style.border = `1px solid ${rgba(p.accent, 0.45)}`;
 
-      // Cards
+      const shOp = s.cardShadowOpacity ?? 0;
+      const boxShadowCss = shOp > 0
+        ? `${s.cardShadowOffsetX ?? 0}px ${s.cardShadowOffsetY ?? 0}px ${s.cardShadowRadius ?? 0}px ${rgba(s.cardShadowColor || '#000000', shOp)}`
+        : (isGlass ? 'inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 24px rgba(0,0,0,0.28)' : 'none');
+
       const cardBg = isGlass
-        ? rgba(p.bgSurface, pack.surfaces.surfaceMode === 'frosted' ? 0.48 : 0.36)
+        ? rgba(p.bgSurface, s.surfaceMode === 'frosted' ? 0.48 : 0.36)
         : p.bgSurface;
       const cardBlur = isGlass ? 'blur(18px)' : 'none';
+      const bw = pack.geometry.cardBorderWidth;
 
       ['previewCard1', 'previewCard2'].forEach((cid, idx) => {
         const card = $(cid);
         card.style.background = cardBg;
+        card.style.color = cardText;
         card.style.backdropFilter = cardBlur;
         card.style.webkitBackdropFilter = cardBlur;
         card.style.borderRadius = `${pack.geometry.cardRadius}px`;
-        card.style.border = frameStyle === 'neon_frame'
-          ? `1.5px solid ${p.accent}`
-          : frameStyle === 'glass_rim' || isGlass
-            ? '1px solid rgba(255,255,255,0.22)'
-            : '1px solid rgba(255,255,255,0.08)';
-        card.style.borderLeft = frameStyle === 'accent_left' ? `4px solid ${p.accent}` : card.style.border;
-        card.style.boxShadow = frameStyle === 'neon_frame'
-          ? `0 0 18px ${rgba(p.accent, 0.25)}`
-          : frameStyle === 'keycap'
-            ? '0 4px 0 rgba(0,0,0,0.45)'
-            : isGlass
-              ? 'inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 24px rgba(0,0,0,0.28)'
-              : 'none';
+        card.style.boxShadow = boxShadowCss;
+        card.style.border = `${bw}px solid ${s.cardBorderColor || (surfaceLight ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.1)')}`;
+
+        if (frameStyle === 'neo_brutal') {
+          card.style.border = `${Math.max(2, bw)}px solid ${s.cardBorderColor || '#000000'}`;
+        } else if (frameStyle === 'win95_bevel') {
+          card.style.borderTop = '2px solid rgba(255,255,255,0.9)';
+          card.style.borderLeft = '2px solid rgba(255,255,255,0.9)';
+          card.style.borderRight = '2px solid rgba(0,0,0,0.75)';
+          card.style.borderBottom = '2px solid rgba(0,0,0,0.75)';
+        } else if (frameStyle === 'mac_classic') {
+          card.style.border = `1.5px solid ${s.cardBorderColor || '#262626'}`;
+        } else if (frameStyle === 'neon_frame') {
+          card.style.border = `${Math.max(1.5, bw)}px solid ${p.accent}`;
+        } else if (frameStyle === 'accent_left') {
+          card.style.borderLeft = `4px solid ${p.accent}`;
+        } else if (frameStyle === 'hud_dual_edge') {
+          card.style.borderTop = `2px solid ${p.accent}`;
+          card.style.borderBottom = `2px solid ${rgba(p.accent, 0.55)}`;
+        } else if (frameStyle === 'keycap') {
+          card.style.borderBottom = '3.5px solid rgba(0,0,0,0.55)';
+        } else if (frameStyle === 'neumorphic') {
+          card.style.boxShadow = `${s.cardShadowOffsetX ?? 6}px ${s.cardShadowOffsetY ?? 6}px ${s.cardShadowRadius ?? 14}px ${rgba(s.cardShadowColor || '#000000', shOp || 0.5)}, -4px -4px 10px rgba(255,255,255,0.05)`;
+        }
+
         const art = $(idx === 0 ? 'charArt1' : 'charArt2');
         art.style.background = isGlass ? rgba(p.bgSurfaceSubtle, 0.65) : p.bgSurfaceSubtle;
         const cb = $(idx === 0 ? 'charBadge1' : 'charBadge2');
-        cb.style.background = rgba(p.accent, 0.2);
-        cb.style.color = p.accent;
+        cb.style.background = surfaceLight ? p.accent : rgba(p.accent, 0.2);
+        cb.style.color = surfaceLight ? accentText : p.accent;
       });
 
       ['miniTag1', 'miniTag2', 'miniTag3', 'miniTag4'].forEach((tid) => {
-        $(tid).style.background = rgba(p.accent, 0.14);
-        $(tid).style.color = p.accent;
+        $(tid).style.background = surfaceLight ? rgba(p.accent, 0.2) : rgba(p.accent, 0.14);
+        $(tid).style.color = surfaceLight ? '#111827' : p.accent;
       });
 
-      // Bubbles
       const aiB = $('previewAiBubble');
       aiB.style.background = isGlass ? rgba(p.aiBubbleBg, 0.45) : p.aiBubbleBg;
+      aiB.style.color = isLightColor(p.aiBubbleBg) ? '#111827' : '#F1F5F9';
       aiB.style.backdropFilter = cardBlur;
       aiB.style.borderRadius = `${pack.geometry.bubbleRadius}px`;
-      aiB.style.borderColor = isGlass ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.08)';
+      aiB.style.border = frameStyle === 'neo_brutal' ? `2px solid ${s.cardBorderColor || '#000'}` : `1px solid ${surfaceLight ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.12)'}`;
+      aiB.style.boxShadow = boxShadowCss;
 
       const userB = $('previewUserBubble');
-      userB.style.background = isGlass ? rgba(p.userBubbleBg, 0.55) : p.userBubbleBg;
+      userB.style.background = isGlass ? rgba(p.userBubbleBg, 0.58) : p.userBubbleBg;
+      userB.style.color = userText;
       userB.style.backdropFilter = cardBlur;
       userB.style.borderRadius = `${pack.geometry.bubbleRadius}px`;
-      userB.style.borderColor = rgba(p.accent, 0.38);
+      userB.style.border = frameStyle === 'neo_brutal' ? `2px solid ${s.cardBorderColor || '#000'}` : `1px solid ${rgba(p.accent, 0.42)}`;
+      userB.style.boxShadow = boxShadowCss;
 
-      // Composer
       const comp = $('previewComposer');
       const cStyle = pack.layout.composerStyle;
       comp.style.background = isGlass ? rgba(p.bgSurface, 0.52) : p.bgSurface;
+      comp.style.color = cardText;
       comp.style.backdropFilter = cardBlur;
-      comp.style.borderRadius = cStyle === 'classic_pill' || cStyle === 'material_pill' || cStyle === 'ios_glass' ? '999px' : '14px';
+      comp.style.borderRadius = cStyle === 'classic_pill' || cStyle === 'material_pill' || cStyle === 'ios_glass' ? '999px' : `${Math.min(14, pack.geometry.cardRadius)}px`;
+      comp.style.border = frameStyle === 'neo_brutal' ? `2px solid ${s.cardBorderColor || '#000'}` : `1px solid ${surfaceLight ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.12)'}`;
+      comp.style.boxShadow = boxShadowCss;
       $('macroKeys').style.display = cStyle === 'bento_macropad' ? 'flex' : 'none';
+
       const sendBtn = $('previewSendBtn');
       sendBtn.style.background = p.accent;
-      sendBtn.style.color = '#0b0d12';
-      sendBtn.style.borderRadius = cStyle === 'bento_macropad' ? '8px' : '999px';
+      sendBtn.style.color = accentText;
+      sendBtn.style.borderRadius = cStyle === 'bento_macropad' ? `${Math.min(8, pack.geometry.cardRadius)}px` : '999px';
 
-      // Dock
       const dockWrap = $('previewDockWrap');
       const dock = $('previewDock');
       const isFloating = pack.dock.placement === 'floating';
       dockWrap.style.padding = isFloating ? '0 12px 12px' : '0';
       dock.style.background = p.dockBg;
+      dock.style.color = cardText;
       dock.style.backdropFilter = isGlass ? 'blur(18px)' : 'none';
       dock.style.borderRadius = isFloating ? `${pack.dock.radius}px` : '0px';
+      dock.style.border = frameStyle === 'neo_brutal' ? `2px solid ${s.cardBorderColor || '#000'}` : `1px solid ${surfaceLight ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.1)'}`;
 
       const dockActive = $('dockActive');
       const ind = pack.dock.indicatorStyle;
-      dockActive.style.background = ind === 'pill' || ind === 'filled_block' ? rgba(p.accent, 0.18) : 'transparent';
-      dockActive.style.color = p.accent;
+      dockActive.style.background = ind === 'pill' || ind === 'filled_block' ? rgba(p.accent, 0.22) : 'transparent';
+      dockActive.style.color = surfaceLight ? (ind === 'filled_block' ? '#111827' : p.accent) : p.accent;
       dockActive.style.borderBottom = ind === 'underline' ? `2px solid ${p.accent}` : 'none';
       dockActive.style.borderTop = ind === 'top_line' ? `2px solid ${p.accent}` : 'none';
 
@@ -1042,6 +1336,7 @@
     $('bgDarkPicker').addEventListener('input', (e) => { state.bgDark = e.target.value; state.paletteId = 'custom'; renderPaletteChips(); render(); });
     $('bgSurfacePicker').addEventListener('input', (e) => { state.bgSurface = e.target.value; state.aiBubbleBg = e.target.value; state.paletteId = 'custom'; renderPaletteChips(); render(); });
     $('userBubbleBgPicker').addEventListener('input', (e) => { state.userBubbleBg = e.target.value; state.paletteId = 'custom'; renderPaletteChips(); render(); });
+    $('shadowColorPicker').addEventListener('input', (e) => { state.shadowColor = e.target.value; if (Number($('shadowOpacity').value) === 0) $('shadowOpacity').value = 0.5; render(); });
     $('id').addEventListener('input', () => { state.idEdited = true; render(); });
     $('name').addEventListener('input', () => {
       if (!state.idEdited) $('id').value = $('name').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -1083,6 +1378,13 @@
         if (parsed.description) $('description').value = parsed.description;
         if (parsed.baseSkin) selectSkin(parsed.baseSkin);
         if (parsed.surfaces?.surfaceMode) selectSurface(parsed.surfaces.surfaceMode, true);
+        if (parsed.surfaces?.cardFrameStyle) $('cardFrameStyle').value = parsed.surfaces.cardFrameStyle;
+        if (parsed.surfaces?.cardBorderColor) $('cardBorderColor').value = parsed.surfaces.cardBorderColor;
+        if (parsed.surfaces?.cardShadowColor) { state.shadowColor = parsed.surfaces.cardShadowColor; $('shadowColorPicker').value = parsed.surfaces.cardShadowColor; }
+        if (parsed.surfaces?.cardShadowOffsetX !== undefined) $('shadowX').value = parsed.surfaces.cardShadowOffsetX;
+        if (parsed.surfaces?.cardShadowOffsetY !== undefined) $('shadowY').value = parsed.surfaces.cardShadowOffsetY;
+        if (parsed.surfaces?.cardShadowRadius !== undefined) $('shadowBlur').value = parsed.surfaces.cardShadowRadius;
+        if (parsed.surfaces?.cardShadowOpacity !== undefined) $('shadowOpacity').value = parsed.surfaces.cardShadowOpacity;
         const pal = parsed.palette || (Array.isArray(parsed.palettes) ? parsed.palettes[0] : null);
         if (pal) {
           if (pal.accent) { state.accent = pal.accent; $('accentPicker').value = pal.accent; }
@@ -1110,6 +1412,7 @@
       });
     });
 
+    renderTemplates();
     renderPaletteChips();
     render();
   </script>
