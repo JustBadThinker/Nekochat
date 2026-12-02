@@ -157,7 +157,7 @@ function AppContent() {
   const initApp = async () => {
     try {
       if (Platform.OS === 'web') {
-        await storageService.reclaimWebStorageQuota().catch(() => {});
+        await storageService.reclaimWebStorageQuota().catch(() => { });
       }
 
       // 0. Load saved theme, installed theme packs & settings immediately so SplashScreen renders in user's theme

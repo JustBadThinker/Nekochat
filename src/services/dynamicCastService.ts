@@ -425,9 +425,9 @@ export function buildDynamicCastPromptSection(params: {
     Boolean(params.sceneState) &&
     Boolean(
       params.sceneState?.currentLocation ||
-        params.sceneState?.establishedTime ||
-        (params.sceneState?.ongoingActivities?.length || 0) > 0 ||
-        (params.sceneState?.unresolvedActions?.length || 0) > 0
+      params.sceneState?.establishedTime ||
+      (params.sceneState?.ongoingActivities?.length || 0) > 0 ||
+      (params.sceneState?.unresolvedActions?.length || 0) > 0
     );
 
   // If no side cast, no primary presence/control override, no RPG narrator mode, and no scene state, keep single-char prompt untouched
@@ -481,8 +481,7 @@ export function buildDynamicCastPromptSection(params: {
       const aliasNote =
         !m.isPrimary && m.aliases && m.aliases.length > 0 ? ` (aka ${m.aliases.join(', ')})` : '';
       lines.push(
-        `- ${m.name}${aliasNote}${m.isPrimary ? ' (Primary)' : ''}: ${
-          confirmed || (m.isPrimary ? 'Use primary character card above' : 'Provisional stub — wait for user details, do not invent backstory')
+        `- ${m.name}${aliasNote}${m.isPrimary ? ' (Primary)' : ''}: ${confirmed || (m.isPrimary ? 'Use primary character card above' : 'Provisional stub — wait for user details, do not invent backstory')
         }${unknownNote}`
       );
     }

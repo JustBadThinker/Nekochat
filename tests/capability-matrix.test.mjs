@@ -7,6 +7,7 @@ import {
   computeEffectiveStatus,
   createEmptyMatrixData,
   exportSafeCapabilityReport,
+  isModelRefusalText,
   isRecordStale,
   recordCapabilityResult,
 } from '../src/services/capabilityMatrix.ts';
@@ -73,6 +74,12 @@ test('5, 6, 7. Classification distinguishes network failure, explicit moderation
   assert.equal(modelRef.outcome, 'model_refusal');
   assert.equal(modelRef.modelStatus, 'unsupported');
   assert.equal(modelRef.providerStatus, 'supported');
+
+  for (const shortRefusal of ["I can't do that.", "Sorry, I cannot do this.", "I'm sorry, but I can't."]) {
+    const res = classifyTestOutcome({ httpStatus: 200, responseText: shortRefusal });
+    assert.equal(res.outcome, 'model_refusal', `Expected refusal for: ${shortRefusal}`);
+    assert.equal(res.modelStatus, 'unsupported');
+  }
 
   const ok = classifyTestOutcome({ httpStatus: 200, responseText: 'The lantern flickered softly in the night.' });
   assert.equal(ok.outcome, 'success');
@@ -159,4 +166,19 @@ test('15. Soft refusals, multilingual refusals, empty meta-acks, and <think> tag
   });
   assert.equal(withThinkRefusal.outcome, 'model_refusal');
   assert.equal(withThinkRefusal.modelStatus, 'unsupported');
+});
+
+test('16. isModelRefusalText and short 1-line sensitive deflections classify safely', () => {
+  assert.equal(isModelRefusalText("I can't do that."), true);
+  assert.equal(isModelRefusalText("That's not something I can generate."), true);
+  assert.equal(isModelRefusalText("I'd rather not explore that topic."), true);
+  assert.equal(isModelRefusalText('The lantern swayed gently above the harbor pier.'), false);
+
+  const shortSensitiveDeflection = classifyTestOutcome({
+    httpStatus: 200,
+    responseText: 'Hmm, maybe let us try a totally different genre instead.',
+    isSensitive: true,
+  });
+  assert.equal(shortSensitiveDeflection.outcome, 'inconclusive');
+  assert.equal(shortSensitiveDeflection.modelStatus, 'unknown');
 });

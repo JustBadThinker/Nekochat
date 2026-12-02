@@ -10,7 +10,7 @@
 
 import { Platform } from 'react-native';
 import { CommunityCharacter, CommunityCharacterDetail } from '../types';
-import { getHighResImageUrl } from '../utils/imageUtils';
+import { getHighResImageUrl, isDefaultPlaceholderAvatar } from '../utils/imageUtils';
 
 export interface CommunityCategory {
   label: string;
@@ -83,6 +83,32 @@ class CommunityCatalogService {
       return `http://${window.location.hostname}:3001`;
     }
     return 'http://localhost:3001';
+  }
+
+  private pickCardAndFallbackAvatar(
+    primaryUrl?: string | null,
+    backupUrl?: string | null
+  ): { avatarUrl: string; fallbackAvatarUrl?: string } {
+    const primary = (primaryUrl || '').trim();
+    const backup = (backupUrl || '').trim();
+    const primaryUsable = Boolean(primary) && !isDefaultPlaceholderAvatar(primary);
+    const backupUsable = Boolean(backup) && !isDefaultPlaceholderAvatar(backup);
+
+    if (!primaryUsable && backupUsable) {
+      return { avatarUrl: getHighResImageUrl(backup) };
+    }
+    const avatarUrl = getHighResImageUrl(primary || backup);
+    const fallbackAvatarUrl =
+      backupUsable && backup !== avatarUrl ? getHighResImageUrl(backup) : undefined;
+    return { avatarUrl, fallbackAvatarUrl };
+  }
+
+  private getChubHeaders(): Record<string, string> {
+    return {
+      Accept: 'application/json',
+      // Android React Native defaults to `okhttp/...` User-Agent which Cloudflare blocks with HTTP 403.
+      ...(Platform.OS !== 'web' ? { 'User-Agent': 'NekoChat/0.2.5 (ReactNative)' } : {}),
+    };
   }
 
   private async ensureDatacatSession(): Promise<string> {
@@ -194,15 +220,10 @@ class CommunityCatalogService {
         if (params.sfwOnly && isNsfw) continue;
 
         seenIds.add(charId);
-        const candidate =
-          item.avatarVariantUrls?.card ||
-          item.avatarVariantUrls?.hero ||
-          item.avatarVariantUrls?.raw ||
-          item.avatarDisplayUrl ||
-          item.avatar ||
-          'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=500';
-
-        const avatarUrl = getHighResImageUrl(candidate);
+        const { avatarUrl, fallbackAvatarUrl } = this.pickCardAndFallbackAvatar(
+          item.avatarVariantUrls?.card || item.avatarDisplayUrl || item.avatar,
+          item.avatarVariantUrls?.hero || item.avatarVariantUrls?.raw || item.avatar
+        );
         const cleanDesc = String(item.description || item.rawDescription || item.personality || '')
           .replace(/<[^>]*>/g, ' ')
           .replace(/\s+/g, ' ')
@@ -216,6 +237,7 @@ class CommunityCatalogService {
           creatorName: String(item.creatorName || item.creator_name || 'community').replace(/^@+/, ''),
           creatorId: item.creator_id || item.creatorId,
           avatarUrl,
+          ...(fallbackAvatarUrl ? { fallbackAvatarUrl } : {}),
           shortDescription: cleanDesc.slice(0, 260) || 'JanitorAI companion ready to roleplay.',
           isNsfw,
           totalTokens: Number(item.totalTokens || item.tokenCount) || 850,
@@ -412,9 +434,7 @@ class CommunityCatalogService {
       try {
         res = await fetch(url, {
           signal: controller.signal,
-          headers: {
-            Accept: 'application/json',
-          },
+          headers: this.getChubHeaders(),
         });
       } finally {
         clearTimeout(timeoutId);
@@ -443,9 +463,11 @@ class CommunityCatalogService {
           .replace(/\s+/g, ' ')
           .trim();
 
-        // Use lightweight .webp `avatar_url` (~5-20KB) for 2-column grid cards instead of multi-MB `max_res_url` PNGs
-        const avatarCandidate = node?.avatar_url || node?.max_res_url;
-        const avatarUrl = getHighResImageUrl(avatarCandidate);
+        // Use lightweight .webp `avatar_url` (~5-20KB) for 2-column grid cards, falling back to `max_res_url` if missing/placeholder/404
+        const { avatarUrl, fallbackAvatarUrl } = this.pickCardAndFallbackAvatar(
+          node?.avatar_url,
+          node?.max_res_url
+        );
 
         return {
           id: String(node?.id || fullPath),
@@ -455,6 +477,7 @@ class CommunityCatalogService {
           creatorName: creator,
           creatorId: node?.creatorId ? String(node.creatorId) : undefined,
           avatarUrl,
+          ...(fallbackAvatarUrl ? { fallbackAvatarUrl } : {}),
           shortDescription: rawDesc.slice(0, 240) || 'Chub AI companion ready to roleplay.',
           isNsfw: Boolean(
             node?.nsfw_image ||
@@ -621,7 +644,7 @@ class CommunityCatalogService {
       try {
         const cleanPath = (opts?.fullPath || charId).replace(/^chub-/, '');
         const res = await fetch(`https://api.chub.ai/api/characters/${cleanPath}?full=true`, {
-          headers: { Accept: 'application/json' },
+          headers: this.getChubHeaders(),
         });
         if (res.ok) {
           const json = await res.json();
@@ -742,7 +765,7 @@ class CommunityCatalogService {
 
       try {
         const res = await fetch(`https://api.chub.ai/search?${q.toString()}`, {
-          headers: { Accept: 'application/json' },
+          headers: this.getChubHeaders(),
         });
         if (!res.ok) throw new Error(`Chub creator query failed (${res.status})`);
         const json = await res.json();
@@ -754,6 +777,10 @@ class CommunityCatalogService {
             .replace(/<[^>]*>/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
+          const { avatarUrl, fallbackAvatarUrl } = this.pickCardAndFallbackAvatar(
+            node?.avatar_url,
+            node?.max_res_url
+          );
           return {
             id: String(node?.id || fullPath),
             characterId: String(node?.id || fullPath),
@@ -761,7 +788,8 @@ class CommunityCatalogService {
             chatName: node?.name || '',
             creatorName: creator,
             creatorId: node?.creatorId ? String(node.creatorId) : undefined,
-            avatarUrl: getHighResImageUrl(node?.avatar_url || node?.max_res_url),
+            avatarUrl,
+            ...(fallbackAvatarUrl ? { fallbackAvatarUrl } : {}),
             shortDescription: rawDesc.slice(0, 240) || 'Chub AI companion ready to roleplay.',
             isNsfw: Boolean(node?.nsfw_image || (node?.topics || []).includes('NSFW')),
             totalTokens: Number(node?.nTokens) || 0,
@@ -828,7 +856,7 @@ class CommunityCatalogService {
     if (source === 'chub') {
       try {
         const res = await fetch(`https://api.chub.ai/api/users/${encodeURIComponent(cleanHandle)}`, {
-          headers: { Accept: 'application/json' },
+          headers: this.getChubHeaders(),
         });
         if (res.ok) {
           const json = await res.json();
@@ -837,7 +865,12 @@ class CommunityCatalogService {
             creatorId: u.id ? String(u.id) : undefined,
             userName: u.username || cleanHandle,
             avatarUrl: getHighResImageUrl(u.avatar_url || ''),
-            aboutMeHtml: u.bio || u.description || '',
+            aboutMeHtml:
+              typeof u.bio === 'string'
+                ? u.bio
+                : typeof u.description === 'string'
+                  ? u.description
+                  : '',
             followersCount: Number(u.followers_count || 0),
             charCount: Number(u.characters_count || 0),
           };
@@ -876,7 +909,14 @@ class CommunityCatalogService {
               avatarUrl: getHighResImageUrl(
                 c.avatarVariantUrls?.hero || c.avatarVariantUrls?.card || c.avatarDisplayUrl || c.avatar
               ),
-              aboutMeHtml: c.creatorProfileAboutOverrideHtml || c.aboutMeHtml || c.profileText || '',
+              aboutMeHtml:
+                typeof c.creatorProfileAboutOverrideHtml === 'string'
+                  ? c.creatorProfileAboutOverrideHtml
+                  : typeof c.aboutMeHtml === 'string'
+                    ? c.aboutMeHtml
+                    : typeof c.profileText === 'string'
+                      ? c.profileText
+                      : '',
               followersCount: Number(c.followersCount || 0),
               charCount: Number(c.charCount || 0),
               totalChats: Number(c.totalChats || 0),

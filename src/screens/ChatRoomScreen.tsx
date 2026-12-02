@@ -80,6 +80,7 @@ import {
   BookOpen,
   HelpCircle,
   Terminal,
+  AlertTriangle,
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { compressImageFile } from '../utils/imageUtils';
@@ -98,6 +99,8 @@ import {
   TokenOptimizerLevel,
   TokenCurrency,
 } from '../types';
+import { isModelRefusalText } from '../services/capabilityMatrix';
+import { recordManualCapabilityResult } from '../services/capabilityTester';
 import { colors, ThemePalette } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import {
@@ -367,6 +370,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const composerRef = useRef<ChatComposerBarHandle | null>(null);
   const chatBlurTargetRef = useRef<React.ComponentRef<typeof View> | null>(null);
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
+  const [dismissedRefusalMsgId, setDismissedRefusalMsgId] = useState<string | null>(null);
 
   const scrollViewRef = useRef<any>(null);
   const lastStreamFlushRef = useRef<number>(0);
@@ -4411,6 +4415,81 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     onReset={handleFidgetReset}
                     onClose={() => setFidgetOpen(false)}
                   />
+                );
+              })()}
+              {(() => {
+                if (isStreaming || !config) return null;
+                let latestAssistant: ChatMessage | null = null;
+                for (let i = messages.length - 1; i >= 0; i--) {
+                  const m = messages[i];
+                  if (m.role === 'assistant' && !m.isError) {
+                    latestAssistant = m;
+                    break;
+                  }
+                }
+                if (
+                  !latestAssistant ||
+                  latestAssistant.id === dismissedRefusalMsgId ||
+                  !isModelRefusalText(stripThinkTags(latestAssistant.content || ''))
+                ) {
+                  return null;
+                }
+                const targetMsgId = latestAssistant.id;
+                return (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginHorizontal: 12,
+                      marginBottom: 6,
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 12,
+                      backgroundColor: palette.bgSurface,
+                      borderWidth: 1,
+                      borderColor: 'rgba(245, 158, 11, 0.38)',
+                      gap: 8,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                      <AlertTriangle size={14} color="#F59E0B" />
+                      <Text style={{ color: '#CBD5E1', fontSize: 12, flex: 1 }} numberOfLines={2}>
+                        Model refused this reply. Mark NSFW unsupported for {config.model}?
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setDismissedRefusalMsgId(targetMsgId);
+                        recordManualCapabilityResult({
+                          config,
+                          categoryId: 'nsfw',
+                          modelStatus: 'unsupported',
+                          providerStatus: 'supported',
+                          notes: 'Detected refusal in live chat',
+                        }).catch(() => {});
+                      }}
+                      activeOpacity={0.75}
+                      style={{
+                        backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                        borderColor: 'rgba(245, 158, 11, 0.45)',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                      }}
+                    >
+                      <Text style={{ color: '#F59E0B', fontSize: 11, fontWeight: '700' }}>
+                        Mark NSFW
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setDismissedRefusalMsgId(targetMsgId)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <X size={16} color="#94A3B8" />
+                    </TouchableOpacity>
+                  </View>
                 );
               })()}
               <ChatComposerBar

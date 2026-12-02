@@ -34,6 +34,7 @@ import {
   runPressOutAnimation,
 } from '../theme/animations';
 import { ThemePalette } from '../theme/colors';
+import { getFallbackImageUrl } from '../utils/imageUtils';
 
 interface CommunityCharacterCardProps {
   character: CommunityCharacter;
@@ -69,6 +70,7 @@ export const CommunityCharacterCard: React.FC<CommunityCharacterCardProps> = Rea
   const { palette, skin } = useTheme();
   const styles = useMemo(() => getCachedCardStyles(palette), [palette]);
   const [imgError, setImgError] = useState(false);
+  const [activeImageUri, setActiveImageUri] = useState<string>(character.avatarUrl || '');
   const callbacksRef = useRef({
     onSelect,
     onStartChat,
@@ -91,7 +93,8 @@ export const CommunityCharacterCard: React.FC<CommunityCharacterCardProps> = Rea
   };
   useEffect(() => {
     setImgError(false);
-  }, [character.avatarUrl, character.id]);
+    setActiveImageUri(character.avatarUrl || '');
+  }, [character.avatarUrl, character.fallbackAvatarUrl, character.id]);
   const [isLiked, setIsLiked] = useState<boolean>(
     Boolean(isLikedProp ?? matchAlgorithmService.isCharacterLiked(character.id))
   );
@@ -166,12 +169,25 @@ export const CommunityCharacterCard: React.FC<CommunityCharacterCardProps> = Rea
   const displayTags = allTags.slice(0, maxVisibleTags);
   const remainingTagCount = allTags.length - displayTags.length;
 
+  const handleImageError = () => {
+    if (character.fallbackAvatarUrl && activeImageUri !== character.fallbackAvatarUrl) {
+      setActiveImageUri(character.fallbackAvatarUrl);
+      return;
+    }
+    const nextFallback = getFallbackImageUrl(activeImageUri);
+    if (nextFallback && nextFallback !== activeImageUri) {
+      setActiveImageUri(nextFallback);
+      return;
+    }
+    setImgError(true);
+  };
+
   const renderArtwork = () =>
-    !imgError && character.avatarUrl ? (
+    !imgError && activeImageUri ? (
       <Image
-        source={{ uri: character.avatarUrl }}
+        source={{ uri: activeImageUri }}
         style={styles.bannerImage}
-        onError={() => setImgError(true)}
+        onError={handleImageError}
       />
     ) : (
       <View style={styles.fallbackBanner}>

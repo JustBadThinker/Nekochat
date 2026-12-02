@@ -1964,13 +1964,13 @@ export const aiProviderService = {
               ...(config.customHeaders || {}),
             },
             body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: promptText }] }],
-            safetySettings: [
-              { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
-              { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
-              { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
-              { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' },
-            ],
+              contents: [{ role: 'user', parts: [{ text: promptText }] }],
+              safetySettings: [
+                { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
+                { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+                { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+                { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' },
+              ],
               generationConfig: {
                 maxOutputTokens: 4096,
                 temperature: 0.4,
@@ -2306,11 +2306,11 @@ export const aiProviderService = {
               ...(config.customHeaders || {}),
             },
             body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.2, maxOutputTokens: 128 },
-          }),
-          signal: controller.signal,
-        });
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.2, maxOutputTokens: 128 },
+            }),
+            signal: controller.signal,
+          });
         if (!res.ok) {
           const errText = await res.text().catch(() => '');
           return { httpStatus: res.status, errorMessage: errText };

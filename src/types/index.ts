@@ -169,6 +169,7 @@ export interface CommunityCharacter {
   creatorName: string;
   creatorId?: string;
   avatarUrl: string;
+  fallbackAvatarUrl?: string;
   shortDescription: string;
   isNsfw: boolean;
   totalTokens: number;

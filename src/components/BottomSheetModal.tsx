@@ -211,6 +211,7 @@ export const BottomSheetScrollView = forwardRef<React.ComponentRef<typeof Scroll
           scrollEventThrottle={scrollEventThrottle ?? 16}
           bounces={bounces ?? false}
           overScrollMode={overScrollMode ?? 'never'}
+          keyboardShouldPersistTaps={props.keyboardShouldPersistTaps ?? 'handled'}
           scrollEnabled={ctx?.isSheetDragging ? false : scrollEnabled}
           onScroll={handleScroll}
         />
@@ -230,8 +231,6 @@ export const BottomSheetGestureLock: React.FC<ViewProps> = ({
   const ctx = useContext(BottomSheetGestureContext);
   const lockGesture = useNativeGesture({
     disableReanimated: true,
-    shouldActivateOnStart: true,
-    disallowInterruption: true,
     ...(ctx?.sheetPanGesture ? { block: ctx.sheetPanGesture } : {}),
   });
 

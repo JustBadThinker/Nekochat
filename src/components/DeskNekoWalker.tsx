@@ -588,10 +588,10 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
           styles.petAnchor,
           Platform.OS === 'web'
             ? ({
-                touchAction: 'none',
-                userSelect: 'none',
-                cursor: action === 'grabbed' ? 'grabbing' : 'grab',
-              } as any)
+              touchAction: 'none',
+              userSelect: 'none',
+              cursor: action === 'grabbed' ? 'grabbing' : 'grab',
+            } as any)
             : null,
           {
             transform: [

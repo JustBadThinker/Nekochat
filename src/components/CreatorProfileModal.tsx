@@ -122,7 +122,7 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
   const [sortMode, setSortMode] = useState<'latest' | 'popular' | 'trending'>('latest');
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
 
-  const cleanHandle = (creatorName || '').replace(/^@+/, '').trim();
+  const cleanHandle = String(creatorName || '').replace(/^@+/, '').trim();
 
   useEffect(() => {
     if (!visible || !cleanHandle) return;
@@ -210,12 +210,17 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
   const filteredCharacters = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return characters;
-    return characters.filter(
-      c =>
-        c.name.toLowerCase().includes(q) ||
-        c.shortDescription.toLowerCase().includes(q) ||
-        c.tags?.some(t => t.name.toLowerCase().includes(q))
-    );
+    return characters.filter(c => {
+      const nameStr = String(c.name || '').toLowerCase();
+      const descStr = String(c.shortDescription || '').toLowerCase();
+      const tagHit = Array.isArray(c.tags)
+        ? c.tags.some(t => {
+            const label = typeof t === 'string' ? t : t?.name || t?.slug || '';
+            return String(label).toLowerCase().includes(q);
+          })
+        : false;
+      return nameStr.includes(q) || descStr.includes(q) || tagHit;
+    });
   }, [characters, searchQuery]);
 
   const [bioExpanded, setBioExpanded] = useState(false);
@@ -290,8 +295,9 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
 
   const avatarUri = profile?.avatarUrl || initialAvatarUrl || characters[0]?.avatarUrl;
   const memberSince = formatMemberSince(profile?.profileCreatedAt);
-  const hasHtmlBio = Boolean(profile?.aboutMeHtml && profile.aboutMeHtml.trim().length > 0);
-  const plainBioText = (profile?.aboutMeHtml || '')
+  const rawAboutHtml = typeof profile?.aboutMeHtml === 'string' ? profile.aboutMeHtml : '';
+  const hasHtmlBio = Boolean(rawAboutHtml.trim().length > 0);
+  const plainBioText = rawAboutHtml
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -515,7 +521,8 @@ export const CreatorProfileModal: React.FC<CreatorProfileModalProps> = ({
               {Array.isArray(profile?.topTags) && profile!.topTags!.length > 0 && (
                 <View style={styles.topTagsRow}>
                   {profile!.topTags!.slice(0, 8).map((t, idx) => {
-                    const label = typeof t === 'string' ? t : t?.name || t?.slug || '';
+                    const rawLabel = typeof t === 'string' ? t : t?.name || t?.slug || '';
+                    const label = String(rawLabel || '').trim();
                     if (!label) return null;
                     return (
                       <View

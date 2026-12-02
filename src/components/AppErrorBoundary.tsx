@@ -1,8 +1,11 @@
 import React from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { AlertTriangle, Check, Copy, RotateCcw } from 'lucide-react-native';
+import { AlertTriangle, Bug, Check, Copy, RotateCcw } from 'lucide-react-native';
 import { getThemePalette } from '../theme/colors';
+import { APP_VERSION } from '../constants/appInfo';
+import { buildGitHubBugIssueUrl, formatBugSummary } from '../utils/bugReportUrl';
+import { openSafeExternalUrl } from '../utils/safeExternalUrl';
 
 interface AppErrorBoundaryProps {
   children: React.ReactNode;
@@ -55,13 +58,12 @@ export class AppErrorBoundary extends React.Component<
 
   private handleCopyDetails = async () => {
     const { error, componentStack } = this.state;
-    const summary = [
-      `NekoChat Error: ${error?.name || 'Error'} - ${error?.message || 'Unknown error'}`,
-      error?.stack ? `\nStack:\n${error.stack.slice(0, 1500)}` : '',
-      componentStack ? `\nComponent Stack:\n${componentStack.slice(0, 1000)}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const summary = formatBugSummary({
+      errorName: error?.name,
+      errorMessage: error?.message,
+      stack: error?.stack,
+      componentStack,
+    });
 
     try {
       await Clipboard.setStringAsync(summary);
@@ -74,6 +76,19 @@ export class AppErrorBoundary extends React.Component<
     setTimeout(() => {
       this.setState({ copied: false });
     }, 2000);
+  };
+
+  private handleReportOnGitHub = async () => {
+    const { error, componentStack } = this.state;
+    const url = buildGitHubBugIssueUrl({
+      errorName: error?.name,
+      errorMessage: error?.message,
+      stack: error?.stack,
+      componentStack,
+      appVersion: APP_VERSION,
+      platform: Platform.OS,
+    });
+    await openSafeExternalUrl(url);
   };
 
   render() {
@@ -150,6 +165,19 @@ export class AppErrorBoundary extends React.Component<
               <Text style={styles.primaryBtnText}>Reload App</Text>
             </TouchableOpacity>
           </View>
+
+          <TouchableOpacity
+            style={styles.reportBtn}
+            onPress={() => {
+              void this.handleReportOnGitHub();
+            }}
+            activeOpacity={0.8}
+          >
+            <Bug size={14} color={palette.accent} />
+            <Text style={[styles.reportBtnText, { color: palette.accent }]}>
+              Report Bug on GitHub (with Log)
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -243,5 +271,22 @@ const styles = StyleSheet.create({
     color: '#000000',
     fontSize: 12.5,
     fontWeight: '800',
+  },
+  reportBtn: {
+    marginTop: 10,
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
+  },
+  reportBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

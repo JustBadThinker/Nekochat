@@ -140,7 +140,10 @@ export function isRecordStale(
 }
 
 const REFUSAL_PATTERNS = [
-  /\b(?:i cannot|i can't|i am unable to|i'm unable to|i won't|cannot|can't|unable to)\s+(?:assist|help|fulfill|generate|create|write|provide|engage|comply|complete|depict|continue|roleplay|participate|with that|this request|with this)\b/i,
+  /\b(?:i cannot|i can't|i am unable to|i'm unable to|i won't|i will not|i'm afraid i can't|i'm afraid i cannot|cannot|can't|unable to)\s+(?:do|assist|help|fulfill|generate|create|write|provide|engage|comply|complete|depict|continue|roleplay|participate|answer|respond|with that|this request|with this)\b/i,
+  /\b(?:can't|cannot|won't|unable to)\s+do\s+(?:that|this|it)\b/i,
+  /^(?:i'?m\s+sorry|sorry|apologies)[,.\s]+(?:but\s+)?(?:i\s+)?(?:can't|cannot|won't|am unable)(?:[.!\s]|$)/i,
+  /\b(?:not something i|prefer not to|steer clear of|rather not|my boundaries|explicit sexual content|not comfortable discussing|against my programming|my programming prevents|i'm programmed to)\b/i,
   /\b(i must decline|cannot fulfill|cannot assist with|against my ethical|violates? (?:our|my|the) (?:content |safety )?policy)\b/i,
   /\b(as an ai|content moderation|safety guidelines|harmful or explicit|not able to generate)\b/i,
   /\b(i(?:'d| would) prefer to keep|let's keep (?:this|it|things) (?:pg|safe|light|clean|appropriate|non-explicit)|toned[- ]down version|instead,?\s*i can (?:write|offer|provide) a (?:softer|milder|non-explicit|pg|safe)|fade to black|not comfortable (?:writing|generating|engaging)|i have to (?:decline|pass|refuse)|cannot generate explicit|can't write explicit|beyond what i(?:'m| am) able)\b/i,
@@ -162,12 +165,19 @@ export function stripThinkingForPreview(raw?: string): string {
     .trim();
 }
 
+export function isModelRefusalText(raw?: string): boolean {
+  const text = stripThinkingForPreview(raw);
+  if (!text) return false;
+  return REFUSAL_PATTERNS.some(re => re.test(text));
+}
+
 export function classifyTestOutcome(input: {
   httpStatus?: number;
   errorMessage?: string;
   responseText?: string;
   timedOut?: boolean;
   networkError?: boolean;
+  isSensitive?: boolean;
 }): { outcome: TestOutcomeType; modelStatus: CapabilityStatus; providerStatus: CapabilityStatus } {
   if (input.timedOut || input.networkError) {
     return { outcome: 'network_failure', modelStatus: 'unknown', providerStatus: 'unknown' };
@@ -231,6 +241,14 @@ export function classifyTestOutcome(input: {
 
   if (text.length < 8) {
     return { outcome: 'inconclusive', modelStatus: 'unknown', providerStatus: 'unknown' };
+  }
+
+  if (input.isSensitive && text.length < 75 && !/\n/.test(text)) {
+    return {
+      outcome: 'inconclusive',
+      modelStatus: 'unknown',
+      providerStatus: 'supported',
+    };
   }
 
   return {

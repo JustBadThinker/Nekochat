@@ -241,9 +241,47 @@ test('Discover performance & pagination regressions: Chub lightweight avatars, D
     fs.readFile(path.join(ROOT, 'src/screens/DiscoverScreen.tsx'), 'utf8'),
   ]);
 
-  assert.match(catalogSrc, /const avatarCandidate = node\?\.avatar_url \|\| node\?\.max_res_url;/);
+  assert.match(catalogSrc, /pickCardAndFallbackAvatar\(/);
+  assert.match(catalogSrc, /getChubHeaders\(/);
   assert.match(catalogSrc, /cursor \+= rawList\.length;/);
   assert.match(catalogSrc, /nextOffset: cursor/);
   assert.match(discoverSrc, /datacatOffsetRef/);
   assert.match(discoverSrc, /setIsLoadingMore\(false\)/);
+});
+
+test('Smart bug catcher builds GitHub Issues template URL with crash log and no device info', async () => {
+  const { buildGitHubBugIssueUrl } = await import('../src/utils/bugReportUrl.ts');
+  const url = buildGitHubBugIssueUrl({
+    errorName: 'TypeError',
+    errorMessage: 'undefined is not a function',
+    stack: 'TypeError: undefined is not a function\n    at CreatorProfileModal',
+    componentStack: 'in CreatorProfileModal',
+    appVersion: '0.2.5',
+    platform: 'android',
+  });
+
+  assert.ok(url.startsWith('https://github.com/JustBadThinker/nekochat/issues/new?'));
+  const parsed = new URL(url);
+  assert.equal(parsed.searchParams.get('labels'), 'bug');
+  assert.equal(parsed.searchParams.get('title'), '[Bug]: undefined is not a function');
+  const body = parsed.searchParams.get('body') || '';
+  assert.match(body, /Version:\*\* v0\.2\.5/);
+  assert.match(body, /Platform:\*\* android/);
+  assert.match(body, /no device info/);
+  assert.match(body, /CreatorProfileModal/);
+});
+
+test('v0.2.6 mobile model dropdown & live chat NSFW refusal flag are wired', async () => {
+  const [bottomSheetSrc, settingsSrc, chatRoomSrc] = await Promise.all([
+    fs.readFile(path.join(ROOT, 'src/components/BottomSheetModal.tsx'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/screens/SettingsScreen.tsx'), 'utf8'),
+    fs.readFile(path.join(ROOT, 'src/screens/ChatRoomScreen.tsx'), 'utf8'),
+  ]);
+
+  assert.match(bottomSheetSrc, /keyboardShouldPersistTaps=\{props\.keyboardShouldPersistTaps \?\? 'handled'\}/);
+  assert.doesNotMatch(bottomSheetSrc, /shouldActivateOnStart:\s*true/);
+  assert.doesNotMatch(bottomSheetSrc, /disallowInterruption:\s*true/);
+  assert.match(settingsSrc, /keyboardShouldPersistTaps="handled"/);
+  assert.match(chatRoomSrc, /isModelRefusalText\(/);
+  assert.match(chatRoomSrc, /recordManualCapabilityResult\(/);
 });

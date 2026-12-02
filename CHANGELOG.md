@@ -2,6 +2,18 @@
 
 All notable changes to NekoChat are documented in this file.
 
+## [0.2.6] - 2026-12-02
+
+### Fixed
+- **Mobile Model Dropdown Selection**: Removed `BottomSheetGestureLock` touch interception (`shouldActivateOnStart` / `disallowInterruption`) and added `keyboardShouldPersistTaps="handled"` to `BottomSheetScrollView` and the Settings fetched-models dropdown so tapping a model on Android selects it reliably.
+- **Chub AI Mobile HTTP 403**: Added standard mobile `User-Agent` and `Accept` headers via `getChubHeaders()` across all Chub AI API requests so Discover and character imports work on mobile without Cloudflare/WAF 403 blocks.
+- **Character Card Image Fallback**: Cards without a dedicated thumbnail/avatar URL now fall back to the character's available avatar (`fallbackAvatarUrl` via `pickCardAndFallbackAvatar`) before falling back to local stock art.
+- **Creator Profile Crash Hardening**: Added defensive type coercion in `CreatorProfileModal` for malformed or unexpected creator/character fields from remote feeds.
+
+### Added
+- **Smart Bug Catcher**: `AppErrorBoundary` now provides a 1-click **Report on GitHub** button that opens a pre-filled GitHub Issue URL with sanitized error logs (and no device info).
+- **Compatibility Matrix & Live Chat Refusal Sync**: Broadened `capabilityMatrix` refusal detection (including short 1-line deflections on sensitive probes -> `inconclusive` instead of false `supported`, plus explicit NSFW probes) and added a dismissible 1-tap banner above the chat composer to mark `nsfw` as **Unsupported** when a live reply refuses.
+
 ## [0.2.5] - 2026-11-29
 
 ### Added

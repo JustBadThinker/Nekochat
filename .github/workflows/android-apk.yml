@@ -10,7 +10,7 @@ on:
       tag_name:
         description: 'Release tag (e.g. draft-v0.2.5 or v0.2.5)'
         required: false
-        default: 'draft-v0.2.5'
+        default: 'draft-v0.2.6'
       draft:
         description: 'Create as unpublished Draft release for testing'
         type: boolean
@@ -132,7 +132,11 @@ jobs:
             - **`arm64-v8a` (Recommended):** Stripped build for modern 64-bit Android phones — much smaller download and faster install.
             - **`universal`:** Larger fallback build if `arm64-v8a` doesn't install (older 32-bit devices or emulators).
 
-            ### ✨ What's New in v0.2.5
+            ### ✨ What's New in v0.2.6
+          - Fixed Android model dropdown tap selection in Settings (`BottomSheetGestureLock` & `keyboardShouldPersistTaps`).
+          - Fixed Chub AI mobile HTTP 403 errors, character card avatar fallbacks, and creator profile crash hardening.
+          - Added Smart GitHub Bug Catcher in `AppErrorBoundary`, stronger Compatibility Matrix refusal detection, and 1-tap live chat NSFW refusal flagging.
+          - Previous v0.2.5: Compatibility Matrix, Chub AI & Creator Profiles, Lorebook Auto-Link, Multi-Select Swipe & Theme Polish.
             - **Discover Speed, Pagination & Clean HD Gallery**:
               - Chub AI grid cards now load lightweight `.webp` avatars (~135× smaller) for fast scrolling, while the **Gallery** tab & Lightbox load full HD `max_res_url` artwork without cluttering title bars.
               - Fixed Datacat SFW pagination with non-overlapping multi-batch scanning (`nextOffset` cursor) and resolved sticky `isLoadingMore` states.

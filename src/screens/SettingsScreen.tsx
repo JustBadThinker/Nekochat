@@ -1881,7 +1881,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           }}
                         />
                         <BottomSheetGestureLock>
-                          <ScrollView style={{ maxHeight: 220 }} nestedScrollEnabled showsVerticalScrollIndicator>
+                          <ScrollView
+                            style={{ maxHeight: 220 }}
+                            nestedScrollEnabled
+                            keyboardShouldPersistTaps="handled"
+                            showsVerticalScrollIndicator
+                          >
                             {availableModels
                               .filter(m => {
                                 const q = modelSearchQuery.trim().toLowerCase();

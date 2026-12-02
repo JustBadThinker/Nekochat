@@ -193,18 +193,18 @@ const ThemeLivePreview: React.FC<{
   const dockCornerRadii = dockCfg?.cornerRadii;
   const previewDockCorners = dockCornerRadii
     ? {
-        borderTopLeftRadius: Math.min(18, dockCornerRadii[0]),
-        borderTopRightRadius: Math.min(18, dockCornerRadii[1]),
-        borderBottomRightRadius: Math.min(18, dockCornerRadii[2]),
-        borderBottomLeftRadius: Math.min(18, dockCornerRadii[3]),
-      }
+      borderTopLeftRadius: Math.min(18, dockCornerRadii[0]),
+      borderTopRightRadius: Math.min(18, dockCornerRadii[1]),
+      borderBottomRightRadius: Math.min(18, dockCornerRadii[2]),
+      borderBottomLeftRadius: Math.min(18, dockCornerRadii[3]),
+    }
     : dockShape === 'top_rounded'
       ? {
-          borderTopLeftRadius: Math.max(10, dockRadius),
-          borderTopRightRadius: Math.max(10, dockRadius),
-          borderBottomRightRadius: 0,
-          borderBottomLeftRadius: 0,
-        }
+        borderTopLeftRadius: Math.max(10, dockRadius),
+        borderTopRightRadius: Math.max(10, dockRadius),
+        borderBottomRightRadius: 0,
+        borderBottomLeftRadius: 0,
+      }
       : { borderRadius: dockRadius };
   const dockBorderColor = rgbaAccent(dockCfg?.borderAccentMix ?? 0.35);
   const cardLayout = packDetail?.layout?.cardLayout;
