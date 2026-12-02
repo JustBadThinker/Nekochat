@@ -1,6 +1,6 @@
 {
   "catalogVersion": 1,
-  "updatedAt": "2026-11-27",
+  "updatedAt": "2026-12-03",
   "themes": [
     {
       "id": "catppuccin-mocha",
@@ -105,6 +105,71 @@
       "previewSwatches": ["#070B14", "#10182A", "#38BDF8", "#C084FC"],
       "motionSummary": "0.92x frosted spring • 2 palettes",
       "packUrl": "https://raw.githubusercontent.com/JustBadThinker/Nekochat/main/themes/packs/aurora-prism-glass.json"
+    },
+    {
+      "id": "neo-brutal-pop",
+      "name": "Neo-Brutal Pop",
+      "author": "NekoChat",
+      "version": "1.0.0",
+      "description": "Hard-edged Neo-Brutalism with 6 Light Paper & Dark Ink colorways (Orange, Purple, Blue), thick solid borders, hard-offset 4px shadows, and a blocky contrasting floating dock.",
+      "badge": "Brutal",
+      "baseSkin": "bento",
+      "tags": ["Minimal", "Retro"],
+      "previewSwatches": ["#F4F0E8", "#0E0E11", "#FF5A1F", "#7C3AED", "#2563EB"],
+      "motionSummary": "0.65x brutalist snap • 6 palettes",
+      "packUrl": "https://raw.githubusercontent.com/JustBadThinker/Nekochat/main/themes/packs/neo-brutal-pop.json"
+    },
+    {
+      "id": "sage-glass-pulse",
+      "name": "Sage Glass Pulse",
+      "author": "NekoChat",
+      "version": "1.0.0",
+      "description": "Soft frosted sage & mineral glass cards paired with a floating deep-pine capsule dock featuring crisp circular icon buttons and an expanding white active pill.",
+      "badge": "Sage",
+      "baseSkin": "ios",
+      "tags": ["Glass", "Pastel", "Minimal"],
+      "previewSwatches": ["#C6D6D1", "#0F2625", "#163A38", "#FFFFFF"],
+      "motionSummary": "Expanding pill dock • 4 palettes",
+      "packUrl": "https://raw.githubusercontent.com/JustBadThinker/Nekochat/main/themes/packs/sage-glass-pulse.json"
+    },
+    {
+      "id": "monolith-lime",
+      "name": "Monolith Lime",
+      "author": "NekoChat",
+      "version": "1.0.0",
+      "description": "Crisp monochrome editorial surfaces with vivid lime & citrus callout accents and a full-width solid black bottom dock with a centered white circular active icon.",
+      "badge": "Mono",
+      "baseSkin": "material",
+      "tags": ["Minimal", "Pastel"],
+      "previewSwatches": ["#F3F3F0", "#0E0E10", "#9AE63E", "#FFFFFF"],
+      "motionSummary": "0.85x M3 editorial • 4 palettes",
+      "packUrl": "https://raw.githubusercontent.com/JustBadThinker/Nekochat/main/themes/packs/monolith-lime.json"
+    },
+    {
+      "id": "trantor-mint",
+      "name": "Trantor Mint",
+      "author": "NekoChat",
+      "version": "1.0.0",
+      "description": "High-contrast monochrome & pastel fintech cards with tactile keycap edges and a floating obsidian pill dock featuring a raised white circular active tab.",
+      "badge": "Trantor",
+      "baseSkin": "bento",
+      "tags": ["Minimal", "Pastel"],
+      "previewSwatches": ["#ECEFED", "#111214", "#5DB5A9", "#FFFFFF"],
+      "motionSummary": "Notched raised dock • 4 palettes",
+      "packUrl": "https://raw.githubusercontent.com/JustBadThinker/Nekochat/main/themes/packs/trantor-mint.json"
+    },
+    {
+      "id": "obsidian-sheet",
+      "name": "Obsidian Sheet",
+      "author": "NekoChat",
+      "version": "1.0.0",
+      "description": "Clean fintech sheet surfaces in Porcelain Light & Obsidian Dark paired with a compact floating black capsule dock and a bold solid white active pill.",
+      "badge": "Sheet",
+      "baseSkin": "ios",
+      "tags": ["Minimal", "Glass"],
+      "previewSwatches": ["#F1F3F6", "#141518", "#16181D", "#38BDF8", "#FFFFFF"],
+      "motionSummary": "0.9x compact capsule • 4 palettes",
+      "packUrl": "https://raw.githubusercontent.com/JustBadThinker/Nekochat/main/themes/packs/obsidian-sheet.json"
     }
   ]
 }

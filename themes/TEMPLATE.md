@@ -9,7 +9,7 @@ NekoChat supports **Decoupled Full Theme Packs** hosted in this repository (`the
 2. **Create your clean `.json` pack:**
    Save your finished theme (without `//` comments) to `themes/packs/<your-theme-id>.json`, or test locally right away using **Settings → Theme Store → Import (.json / .jsonc)**.
    - Include `palettes: [...]` with optional per-palette `userBubbleBg` / `aiBubbleBg` to add 1–12 color schemes into **Settings → Appearance → Color Scheme**.
-   - Configure `dock` (`shape: "standard" | "top_rounded" | "split_pills" | "notched"`, `cornerRadii: [tl, tr, br, bl]`, `itemGap`, `placement: "floating" | "docked"`, `radius`, `height`, `bgAlpha: 0..1`, `blur`, `blurIntensity: 0..100`, `indicatorStyle`, `labelMode`, `borderPosition`, `glowOpacity`) to craft your own navbar or floating dock.
+   - Configure `dock` (`shape: "standard" | "top_rounded" | "split_pills" | "notched"`, `cornerRadii: [tl, tr, br, bl]`, `itemGap`, `placement: "floating" | "docked"`, `radius`, `height`, `bgAlpha: 0..1`, `blur`, `blurIntensity: 0..100`, `indicatorStyle`, `indicatorRadius`, `activeIndicatorColor`, `inactiveItemBg`, `activePillLayout: "stacked" | "expanding_row"`, `labelMode`, `borderPosition`, `glowOpacity`) to craft your own navbar or floating dock.
    - Add optional `customCss` using safe rules for `.nc-dock`, `.nc-card`, `.nc-bubble`, `.nc-button`, and `.nc-input` (supporting `rgba(...)` alpha, `backdrop-filter: blur(Npx)`, `box-shadow`, `border-*`, and `opacity`).
    - Choose `layout.cardLayout` (`"default" | "poster" | "compact"`) to change Discover character card structure.
    - Or omit `palettes` completely to publish a **Skin-Only Pack** (pure shapes, dock, card frames, and animations that pair with NekoChat's built-in colors).

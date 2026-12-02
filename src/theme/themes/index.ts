@@ -300,11 +300,24 @@ export function getCardCornerRadiiStyle(skin: UiSkinTokens, maxRadius?: number):
   return { borderRadius: clamp(skin.cardRadius) };
 }
 
+function getNeoBrutalEdgeColor(
+  skin: UiSkinTokens,
+  palette?: ThemePalette,
+  kind: 'border' | 'shadow' = 'border'
+): string {
+  const so = skin.surfaceOverrides;
+  const override = kind === 'shadow' ? so?.cardShadowColor : so?.cardBorderColor;
+  if (override) return override;
+  if (!palette) return '#000000';
+  const surfaceIsLight = isLightColor(getSurfaceBg(palette, skin));
+  return surfaceIsLight ? '#000000' : palette.accent;
+}
+
 /**
  * Cross-platform frame shadow helper (uses `boxShadow` on RN 0.76+ / Android + iOS shadow props)
  * so hard-offset styles like `neo_brutal` and custom `cardShadow*` overrides render identically on Android.
  */
-export function getFrameShadowStyle(skin: UiSkinTokens, scale = 1): ViewStyle {
+export function getFrameShadowStyle(skin: UiSkinTokens, scale = 1, palette?: ThemePalette): ViewStyle {
   const so = skin.surfaceOverrides;
   const frameStyle = so?.cardFrameStyle;
   const hasExplicitShadow =
@@ -347,7 +360,11 @@ export function getFrameShadowStyle(skin: UiSkinTokens, scale = 1): ViewStyle {
 
   if (!hasPresetShadow && !hasExplicitShadow) return {};
 
-  const color = so?.cardShadowColor ?? '#000000';
+  const color =
+    so?.cardShadowColor ??
+    (frameStyle === 'neo_brutal' && palette
+      ? getNeoBrutalEdgeColor(skin, palette, 'shadow')
+      : '#000000');
   const ox = so?.cardShadowOffsetX !== undefined ? Math.round(so.cardShadowOffsetX * scale) : defaultOx;
   const oy = so?.cardShadowOffsetY !== undefined ? Math.round(so.cardShadowOffsetY * scale) : defaultOy;
   const opacity = so?.cardShadowOpacity ?? defaultOpacity;
@@ -439,10 +456,10 @@ export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): 
       case 'neo_brutal':
         frameOverrides = {
           borderWidth: skin.cardBorderWidth || 2.5,
-          borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
+          borderColor: getNeoBrutalEdgeColor(skin, palette, 'border'),
           borderRightWidth: Math.max(3, (skin.cardBorderWidth || 2.5) + 1.5),
           borderBottomWidth: Math.max(3, (skin.cardBorderWidth || 2.5) + 1.5),
-          shadowColor: skin.surfaceOverrides?.cardShadowColor || '#000000',
+          shadowColor: getNeoBrutalEdgeColor(skin, palette, 'shadow'),
           shadowOffset: { width: 4, height: 4 },
           shadowOpacity: 1,
           shadowRadius: 0,
@@ -533,7 +550,7 @@ export function getCardSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens): 
         elevation: 6,
       }
       : {}),
-    ...getFrameShadowStyle(skin, 1),
+    ...getFrameShadowStyle(skin, 1, palette),
     ...applyCustomCssBlock(skin.parsedCustomCss?.card),
   };
 }
@@ -557,8 +574,8 @@ export function getButtonSurfaceStyle(
       borderRadius: skin.buttonRadius,
       backgroundColor: bg,
       borderWidth: Math.max(1.5, skin.cardBorderWidth ? skin.cardBorderWidth - 0.5 : 2),
-      borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
-      ...getFrameShadowStyle(skin, 0.5),
+      borderColor: getNeoBrutalEdgeColor(skin, palette, 'border'),
+      ...getFrameShadowStyle(skin, 0.5, palette),
     };
   } else if (frameStyle === 'win95_bevel') {
     baseStyle = {
@@ -576,7 +593,7 @@ export function getButtonSurfaceStyle(
       backgroundColor: bg,
       borderWidth: 1.25,
       borderColor: skin.surfaceOverrides?.cardBorderColor || subtleBorder,
-      ...getFrameShadowStyle(skin, 0.5),
+      ...getFrameShadowStyle(skin, 0.5, palette),
     };
   } else {
     baseStyle = {
@@ -584,7 +601,7 @@ export function getButtonSurfaceStyle(
       backgroundColor: bg,
       borderWidth: skin.id === 'material' ? 0 : 1,
       borderColor: active ? palette.accent : subtleBorder,
-      ...getFrameShadowStyle(skin, 0.5),
+      ...getFrameShadowStyle(skin, 0.5, palette),
     };
   }
 
@@ -612,7 +629,7 @@ export function getPillSurfaceStyle(
       borderRadius: skin.pillRadius,
       backgroundColor: bg,
       borderWidth: 1.5,
-      borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
+      borderColor: getNeoBrutalEdgeColor(skin, palette, 'border'),
     };
   }
 
@@ -652,8 +669,8 @@ export function getInputSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens):
       borderRadius: skin.inputRadius,
       backgroundColor: bg,
       borderWidth: Math.max(2, skin.cardBorderWidth || 2),
-      borderColor: skin.surfaceOverrides?.cardBorderColor || '#000000',
-      ...getFrameShadowStyle(skin, 0.75),
+      borderColor: getNeoBrutalEdgeColor(skin, palette, 'border'),
+      ...getFrameShadowStyle(skin, 0.75, palette),
       ...customInputCss,
     };
   }
@@ -676,7 +693,7 @@ export function getInputSurfaceStyle(palette: ThemePalette, skin: UiSkinTokens):
     backgroundColor: bg,
     borderWidth: skin.id === 'material' ? 0 : 1,
     borderColor: skin.surfaceOverrides?.cardBorderColor || subtleBorder,
-    ...getFrameShadowStyle(skin, 0.75),
+    ...getFrameShadowStyle(skin, 0.75, palette),
     ...customInputCss,
   };
 }
@@ -767,8 +784,8 @@ export function getBubbleSurfaceStyle(
     frameStyle === 'neo_brutal'
       ? {
         borderWidth: Math.max(2, skin.bubbleBorderWidth || 2),
-        borderColor: so?.cardBorderColor || '#000000',
-        ...getFrameShadowStyle(skin, 0.75),
+        borderColor: getNeoBrutalEdgeColor(skin, palette, 'border'),
+        ...getFrameShadowStyle(skin, 0.75, palette),
       }
       : frameStyle === 'win95_bevel'
         ? {
@@ -782,16 +799,16 @@ export function getBubbleSurfaceStyle(
           ? {
             borderWidth: 1.5,
             borderColor: so?.cardBorderColor || 'rgba(255, 255, 255, 0.25)',
-            ...getFrameShadowStyle(skin, 0.5),
+            ...getFrameShadowStyle(skin, 0.5, palette),
           }
           : frameStyle === 'neumorphic'
             ? {
               borderWidth: 1,
               borderTopColor: 'rgba(255, 255, 255, 0.14)',
               borderLeftColor: 'rgba(255, 255, 255, 0.10)',
-              ...getFrameShadowStyle(skin, 0.75),
+              ...getFrameShadowStyle(skin, 0.75, palette),
             }
-            : getFrameShadowStyle(skin, 0.75);
+            : getFrameShadowStyle(skin, 0.75, palette);
 
   return {
     ...cornerRadii,

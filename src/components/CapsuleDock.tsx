@@ -82,7 +82,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
   visible = true,
 }) => {
   const { palette, skin, contrast } = useTheme();
-  const dockIsLight = isLightColor(palette.dockBg) || contrast.isLight;
+  const dockIsLight = isLightColor(palette.dockBg);
   const solidDockBg = toOpaqueColor(palette.dockBg, palette.bgSurface);
   const dockInactiveColor = dockIsLight ? 'rgba(15, 23, 42, 0.58)' : 'rgba(255, 255, 255, 0.56)';
   const dockActiveTextColor = dockIsLight ? '#0F172A' : '#FFFFFF';
@@ -155,9 +155,23 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
           : (dock.borderWidth ?? (isNeoBrutal ? Math.max(2, skin.cardBorderWidth || 2) : 1.25));
     const accentMix = dock.borderAccentMix ?? 0.32;
     const borderCol =
-      dockCss?.borderColor || skin.surfaceOverrides?.cardBorderColor || `rgba(${palette.accentRgb}, ${accentMix})`;
+      dockCss?.borderColor ||
+      skin.surfaceOverrides?.cardBorderColor ||
+      (isNeoBrutal
+        ? (dockIsLight ? '#000000' : palette.accent)
+        : `rgba(${palette.accentRgb}, ${accentMix})`);
     const indicatorStyle = dock.indicatorStyle ?? 'pill';
     const indicatorRadius = dock.indicatorRadius ?? Math.min(20, Math.max(4, dockRadius));
+    const activeIndicatorColor = dock.activeIndicatorColor;
+    const inactiveItemBg = dock.inactiveItemBg;
+    const isExpandingRow = dock.activePillLayout === 'expanding_row';
+    const resolvedActiveFill = activeIndicatorColor || palette.accent;
+    const resolvedActiveFillText = activeIndicatorColor
+      ? (isLightColor(activeIndicatorColor) ? '#0F172A' : '#FFFFFF')
+      : dockOnAccent;
+    const resolvedInactiveText = inactiveItemBg
+      ? (isLightColor(inactiveItemBg) ? '#0F172A' : '#FFFFFF')
+      : dockInactiveColor;
     const labelMode = dock.labelMode ?? 'always';
     const uppercase = dock.uppercaseLabels === true;
     const useBlur = dockCss?.blurPx !== undefined ? dockCss.blurPx > 0 : dock.blur === true;
@@ -174,7 +188,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
         : useBlur
           ? palette.dockBg
           : solidDockBg;
-    const customDockShadow = getFrameShadowStyle(skin, 1);
+    const customDockShadow = getFrameShadowStyle(skin, 1, palette);
     const dockFrameShadow: ViewStyle | null =
       dockCss?.boxShadow !== undefined
         ? ({ boxShadow: dockCss.boxShadow } as ViewStyle)
@@ -264,7 +278,11 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                         paddingVertical: 6,
                         overflow: 'hidden',
                         position: 'relative',
-                        backgroundColor: isFilledBlock ? palette.accent : resolvedDockBg,
+                        backgroundColor: isFilledBlock
+                          ? resolvedActiveFill
+                          : !isActive && inactiveItemBg
+                            ? inactiveItemBg
+                            : resolvedDockBg,
                         ...(dockCss?.opacity !== undefined ? { opacity: dockCss.opacity } : null),
                         ...dockCornerStyle,
                         ...borderStyle,
@@ -274,7 +292,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           }
                           : null),
                         ...(Object.keys(customDockShadow).length > 0
-                          ? getFrameShadowStyle(skin, 0.75)
+                          ? getFrameShadowStyle(skin, 0.75, palette)
                           : glowOpacity > 0 && isActive
                             ? {
                               shadowColor: palette.accent,
@@ -321,9 +339,9 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                             paddingHorizontal: 12,
                             paddingVertical: 3,
                             borderRadius: indicatorRadius,
-                            backgroundColor: `rgba(${palette.accentRgb}, 0.2)`,
+                            backgroundColor: activeIndicatorColor || `rgba(${palette.accentRgb}, 0.2)`,
                             borderWidth: 1,
-                            borderColor: `rgba(${palette.accentRgb}, 0.5)`,
+                            borderColor: activeIndicatorColor || `rgba(${palette.accentRgb}, 0.5)`,
                           }
                           : undefined
                       }
@@ -332,10 +350,10 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                         size={labelMode === 'hidden' ? 21 : 18}
                         color={
                           isActive
-                            ? isFilledBlock
-                              ? dockOnAccent
+                            ? isFilledBlock || (indicatorStyle === 'pill' && Boolean(activeIndicatorColor))
+                              ? resolvedActiveFillText
                               : dockActiveAccent
-                            : dockInactiveColor
+                            : resolvedInactiveText
                         }
                       />
                     </View>
@@ -349,9 +367,9 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           marginTop: 2,
                           color: isActive
                             ? isFilledBlock
-                              ? dockOnAccent
+                              ? resolvedActiveFillText
                               : dockActiveTextColor
-                            : dockInactiveColor,
+                            : resolvedInactiveText,
                         }}
                       >
                         {labelText}
@@ -460,22 +478,136 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'space-around',
+              justifyContent: isExpandingRow ? 'space-between' : 'space-around',
+              gap: isExpandingRow ? (dock.itemGap ?? 6) : 0,
               width: '100%',
               minHeight: dockHeight,
-              paddingHorizontal: isFloating ? 8 : 6,
-              paddingTop: isFloating ? 4 : 6,
-              paddingBottom: isFloating ? 4 : 8,
+              paddingHorizontal: isExpandingRow ? 6 : (isFloating ? 8 : 6),
+              paddingTop: isExpandingRow ? 4 : (isFloating ? 4 : 6),
+              paddingBottom: isExpandingRow ? 4 : (isFloating ? 4 : 8),
             }}
           >
             {TAB_ITEMS.map(({ key, labelKey, Icon }, idx) => {
               const isActive = activeTab === key;
-              const showLabel =
-                labelMode === 'always' || (labelMode === 'active_only' && isActive);
               const rawLabel = t(labelKey);
               const labelText = uppercase ? rawLabel.toUpperCase() : rawLabel;
               const isNotchedActive = isNotched && isActive;
               const isFilledBlock = isActive && indicatorStyle === 'filled_block';
+
+              if (isExpandingRow) {
+                const circleSize = Math.min(48, Math.max(40, dockHeight - 12));
+                const showExpandedLabel = isActive && labelMode !== 'hidden';
+                const expandedHasActiveFill =
+                  isFilledBlock || isNotchedActive || (indicatorStyle === 'pill' && Boolean(activeIndicatorColor));
+                const expandedBg = isActive
+                  ? isFilledBlock || isNotchedActive
+                    ? resolvedActiveFill
+                    : indicatorStyle === 'pill'
+                      ? (activeIndicatorColor || `rgba(${palette.accentRgb}, 0.16)`)
+                      : (inactiveItemBg || 'transparent')
+                  : (inactiveItemBg || 'transparent');
+                const activeContentColor = expandedHasActiveFill
+                  ? resolvedActiveFillText
+                  : inactiveItemBg
+                    ? (isLightColor(inactiveItemBg) ? '#0F172A' : '#FFFFFF')
+                    : dockActiveAccent;
+
+                return (
+                  <TouchableOpacity
+                    key={key}
+                    style={
+                      isActive
+                        ? { flex: 1 }
+                        : { alignItems: 'center', justifyContent: 'center' }
+                    }
+                    onPress={() => onTabChange(key)}
+                    activeOpacity={0.82}
+                  >
+                    <Animated.View
+                      style={{
+                        transform: [
+                          ...(isNotchedActive ? [{ translateY: -6 }] : []),
+                          { scale: scaleAnims[idx] },
+                        ],
+                        flexDirection: isActive ? 'row' : 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: isActive && showExpandedLabel ? 7 : 0,
+                        width: isActive ? undefined : circleSize,
+                        height: circleSize,
+                        paddingHorizontal: isActive ? 12 : 0,
+                        borderRadius: isNotchedActive ? 999 : indicatorRadius,
+                        backgroundColor: expandedBg,
+                        borderWidth: isNotchedActive
+                          ? 1.5
+                          : isActive && indicatorStyle === 'pill' && !activeIndicatorColor
+                            ? 1
+                            : 0,
+                        borderColor: isNotchedActive
+                          ? (activeIndicatorColor || palette.accent)
+                          : isActive && indicatorStyle === 'pill' && !activeIndicatorColor
+                            ? `rgba(${palette.accentRgb}, 0.45)`
+                            : 'transparent',
+                      }}
+                    >
+                      <Icon
+                        size={19}
+                        color={isActive ? activeContentColor : resolvedInactiveText}
+                      />
+                      {showExpandedLabel && (
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontSize: uppercase ? 10.5 : 12,
+                            fontWeight: '700',
+                            letterSpacing: uppercase ? 0.65 : 0.1,
+                            color: expandedHasActiveFill
+                              ? resolvedActiveFillText
+                              : inactiveItemBg
+                                ? (isLightColor(inactiveItemBg) ? '#0F172A' : '#FFFFFF')
+                                : dockActiveTextColor,
+                          }}
+                        >
+                          {labelText}
+                        </Text>
+                      )}
+                    </Animated.View>
+                  </TouchableOpacity>
+                );
+              }
+
+              const showLabel =
+                labelMode === 'always' || (labelMode === 'active_only' && isActive);
+              const isCompactIconCircle =
+                isActive && (isFilledBlock || isNotchedActive) && labelMode === 'hidden' && indicatorRadius >= 999;
+              const stackedBg = isNotchedActive
+                ? isFilledBlock
+                  ? resolvedActiveFill
+                  : palette.bgSurface
+                : isFilledBlock
+                  ? resolvedActiveFill
+                  : isActive && indicatorStyle === 'pill'
+                    ? (activeIndicatorColor || `rgba(${palette.accentRgb}, 0.16)`)
+                    : !isActive && inactiveItemBg
+                      ? inactiveItemBg
+                      : 'transparent';
+              const notchedSurfaceIsLight = isLightColor(palette.bgSurface);
+              const stackedHasFilledTint =
+                isFilledBlock || (isActive && indicatorStyle === 'pill' && Boolean(activeIndicatorColor));
+              const stackedIconColor = isActive
+                ? stackedHasFilledTint
+                  ? resolvedActiveFillText
+                  : isNotchedActive
+                    ? (notchedSurfaceIsLight ? contrast.accentText : palette.accent)
+                    : dockActiveAccent
+                : resolvedInactiveText;
+              const stackedLabelColor = isActive
+                ? stackedHasFilledTint
+                  ? resolvedActiveFillText
+                  : isNotchedActive
+                    ? (notchedSurfaceIsLight ? '#0F172A' : '#FFFFFF')
+                    : dockActiveTextColor
+                : resolvedInactiveText;
 
               return (
                 <TouchableOpacity
@@ -492,28 +624,26 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                       ],
                       alignItems: 'center',
                       justifyContent: 'center',
-                      paddingVertical: isNotchedActive ? 7 : 5,
-                      paddingHorizontal: isNotchedActive ? 14 : 12,
+                      minWidth: isCompactIconCircle ? (isNotchedActive ? 46 : 44) : undefined,
+                      minHeight: isCompactIconCircle ? (isNotchedActive ? 46 : 42) : undefined,
+                      paddingVertical: isNotchedActive ? 7 : isCompactIconCircle ? 8 : 5,
+                      paddingHorizontal: isNotchedActive ? 14 : isCompactIconCircle ? 16 : 12,
                       borderRadius: isNotchedActive ? 999 : indicatorRadius,
                       position: 'relative',
-                      backgroundColor: isNotchedActive
-                        ? isFilledBlock
-                          ? palette.accent
-                          : palette.bgSurface
-                        : isFilledBlock
-                          ? palette.accent
-                          : isActive && indicatorStyle === 'pill'
-                            ? `rgba(${palette.accentRgb}, 0.16)`
-                            : 'transparent',
-                      borderWidth: isNotchedActive ? 1.5 : isActive && indicatorStyle === 'pill' ? 1 : 0,
+                      backgroundColor: stackedBg,
+                      borderWidth: isNotchedActive
+                        ? 1.5
+                        : isActive && indicatorStyle === 'pill' && !activeIndicatorColor
+                          ? 1
+                          : 0,
                       borderColor: isNotchedActive
-                        ? palette.accent
-                        : isActive && indicatorStyle === 'pill'
+                        ? (activeIndicatorColor || palette.accent)
+                        : isActive && indicatorStyle === 'pill' && !activeIndicatorColor
                           ? `rgba(${palette.accentRgb}, 0.45)`
                           : 'transparent',
                       ...(isNotchedActive
                         ? {
-                          shadowColor: palette.accent,
+                          shadowColor: activeIndicatorColor || palette.accent,
                           shadowOffset: { width: 0, height: 4 },
                           shadowOpacity: 0.35,
                           shadowRadius: 8,
@@ -537,13 +667,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                     )}
                     <Icon
                       size={labelMode === 'hidden' ? 22 : 19}
-                      color={
-                        isActive
-                          ? isFilledBlock
-                            ? dockOnAccent
-                            : dockActiveAccent
-                          : dockInactiveColor
-                      }
+                      color={stackedIconColor}
                     />
                     {showLabel && (
                       <Text
@@ -553,11 +677,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           fontWeight: isActive ? '800' : '600',
                           letterSpacing: uppercase ? 0.7 : 0.15,
                           marginTop: 2,
-                          color: isActive
-                            ? isFilledBlock
-                              ? dockOnAccent
-                              : dockActiveTextColor
-                            : dockInactiveColor,
+                          color: stackedLabelColor,
                         }}
                       >
                         {labelText}
@@ -728,7 +848,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
   if (skin.navBarStyle === 'ios_tab_bar') {
     const iosDockRadius = skin.packId ? skin.dockRadius : 34;
     const iosBorderWidth = skin.packId ? skin.dockBorderWidth : 1;
-    const defaultDockFrameShadow = getFrameShadowStyle(skin, 1);
+    const defaultDockFrameShadow = getFrameShadowStyle(skin, 1, palette);
     const hasCustomDefaultDockShadow = Object.keys(defaultDockFrameShadow).length > 0;
 
     return (

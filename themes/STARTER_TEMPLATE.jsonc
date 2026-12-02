@@ -144,6 +144,10 @@
     "glowOpacity": 0.16,                // 0..1: subtle neon glow around/above the dock
     "indicatorStyle": "pill",           // "pill" | "underline" | "top_line" | "dot" | "filled_block" | "none"
     "indicatorRadius": 16,              // 0..999 px corner radius of the active tab highlight
+    // Optional independent dock item colors & expanding active pill layout:
+    // "activeIndicatorColor": "#FFFFFF", // custom fill color for active pill/circle (independent of `accent`)
+    // "inactiveItemBg": "#FFFFFF",       // circular/pill fill behind inactive dock buttons inside a unified dock
+    // "activePillLayout": "expanding_row", // "stacked" (default) | "expanding_row" (active expands horizontally with label)
     "labelMode": "always",              // "always" | "active_only" | "hidden" (icon-only dock)
     "uppercaseLabels": false            // true/false: uppercase crisp telemetry labels
   },

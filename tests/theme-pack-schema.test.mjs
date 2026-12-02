@@ -271,7 +271,12 @@ test('themes/index.json and every themes/packs/*.json pass strict validation', (
   const catalogRaw = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
   const items = validateThemeCatalog(catalogRaw);
 
-  assert.ok(items.length >= 7);
+  assert.ok(items.length >= 13);
+  const packFiles = fs
+    .readdirSync(path.resolve(process.cwd(), 'themes/packs'))
+    .filter(f => f.endsWith('.json'));
+  assert.equal(items.length, packFiles.length, 'Every themes/packs/*.json should be registered in themes/index.json');
+
   for (const item of items) {
     const packPath = path.resolve(process.cwd(), `themes/packs/${item.id}.json`);
     assert.equal(fs.existsSync(packPath), true, `Missing pack file for ${item.id}`);
@@ -289,7 +294,51 @@ test('themes/index.json and every themes/packs/*.json pass strict validation', (
       assert.equal(validated.surfaces?.cardFrameStyle, 'hud_dual_edge');
       assert.deepEqual(validated.geometry?.cardCornerRadii, [2, 14, 2, 14]);
     }
+    if (item.id === 'neo-brutal-pop') {
+      assert.equal(validated.palettes.length, 6);
+      assert.equal(validated.surfaces?.cardFrameStyle, 'neo_brutal');
+    }
+    if (item.id === 'sage-glass-pulse') {
+      assert.equal(validated.palettes.length, 4);
+      assert.equal(validated.dock?.activePillLayout, 'expanding_row');
+      assert.equal(validated.dock?.activeIndicatorColor, '#FFFFFF');
+      assert.equal(validated.dock?.inactiveItemBg, '#FFFFFF');
+    }
   }
+});
+
+test('validateThemePack validates dock activeIndicatorColor, inactiveItemBg, and activePillLayout', () => {
+  const valid = validateThemePack({
+    schemaVersion: 1,
+    id: 'expanding-pill-dock',
+    name: 'Expanding Pill Dock',
+    baseSkin: 'ios',
+    dock: {
+      activeIndicatorColor: '#FFFFFF',
+      inactiveItemBg: 'rgba(255, 255, 255, 0.92)',
+      activePillLayout: 'expanding_row',
+    },
+  });
+
+  assert.ok(valid);
+  assert.equal(valid.dock?.activeIndicatorColor, '#FFFFFF');
+  assert.equal(valid.dock?.inactiveItemBg, 'rgba(255, 255, 255, 0.92)');
+  assert.equal(valid.dock?.activePillLayout, 'expanding_row');
+
+  const invalid = validateThemePack({
+    schemaVersion: 1,
+    id: 'invalid-pill-dock',
+    name: 'Invalid Pill Dock',
+    baseSkin: 'ios',
+    dock: {
+      activeIndicatorColor: 'javascript:alert(1)',
+      inactiveItemBg: 'bad-color',
+      activePillLayout: 'diagonal_flip',
+    },
+  });
+
+  assert.ok(invalid);
+  assert.equal(invalid.dock, undefined);
 });
 
 test('validateThemePack validates dock.shape, dock.cornerRadii, dock.itemGap, and layout.cardLayout', () => {

@@ -36,6 +36,7 @@ export type ThemePackCardFrameStyle =
   | 'neumorphic';
 
 export type ThemePackDockShape = 'standard' | 'top_rounded' | 'split_pills' | 'notched';
+export type ThemePackDockActivePillLayout = 'stacked' | 'expanding_row';
 export type ThemePackCardLayout = 'default' | 'poster' | 'compact';
 
 export interface ThemePackDockConfig {
@@ -56,6 +57,9 @@ export interface ThemePackDockConfig {
   glowOpacity?: number;
   indicatorStyle?: 'pill' | 'underline' | 'top_line' | 'dot' | 'filled_block' | 'none';
   indicatorRadius?: number;
+  activeIndicatorColor?: string;
+  inactiveItemBg?: string;
+  activePillLayout?: ThemePackDockActivePillLayout;
   labelMode?: 'always' | 'active_only' | 'hidden';
   uppercaseLabels?: boolean;
 }
@@ -255,6 +259,7 @@ const VALID_DOCK_INDICATORS = new Set([
   'none',
 ]);
 const VALID_DOCK_LABELS = new Set(['always', 'active_only', 'hidden']);
+const VALID_DOCK_ACTIVE_LAYOUTS = new Set<ThemePackDockActivePillLayout>(['stacked', 'expanding_row']);
 const VALID_EASING_NAMES = new Set([
   'cubicOut',
   'quadOut',
@@ -696,6 +701,9 @@ export function validateThemePack(raw: unknown): NekoThemePack | null {
       glowOpacity: clampNum(d.glowOpacity, 0, 1),
       indicatorStyle: VALID_DOCK_INDICATORS.has(d.indicatorStyle) ? d.indicatorStyle : undefined,
       indicatorRadius: clampNum(d.indicatorRadius, 0, 999),
+      activeIndicatorColor: isValidCssColor(d.activeIndicatorColor) ? d.activeIndicatorColor.trim() : undefined,
+      inactiveItemBg: isValidCssColor(d.inactiveItemBg) ? d.inactiveItemBg.trim() : undefined,
+      activePillLayout: VALID_DOCK_ACTIVE_LAYOUTS.has(d.activePillLayout) ? d.activePillLayout : undefined,
       labelMode: VALID_DOCK_LABELS.has(d.labelMode) ? d.labelMode : undefined,
       uppercaseLabels: typeof d.uppercaseLabels === 'boolean' ? d.uppercaseLabels : undefined,
     });
