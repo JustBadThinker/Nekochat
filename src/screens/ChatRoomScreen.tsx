@@ -5552,7 +5552,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         persistSessionMemory(activeConversationId, text);
                       }}
                       placeholder="Write or auto-generate key plot points, character states, and relationship notes..."
-                      placeholderTextColor="rgba(255, 255, 255, 0.35)"
+                      placeholderTextColor={contrast.textMuted}
                       multiline
                       numberOfLines={8}
                       textAlignVertical="top"
@@ -6639,7 +6639,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                             persistChatSettings({ prefillText: txt });
                           }}
                           placeholder="Start the assistant's response with..."
-                          placeholderTextColor="rgba(255,255,255,0.35)"
+                          placeholderTextColor={contrast.textMuted}
                           multiline
                           textAlignVertical="top"
                         />
@@ -6660,14 +6660,14 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       onPress={() => setSettingsSubView('main')}
                       activeOpacity={0.75}
                     >
-                      <ChevronLeft size={18} color="#f8fafc" />
+                      <ChevronLeft size={18} color={contrast.textPrimary} />
                       <Text style={styles.settingsSubHeaderTitle}>Forbidden words</Text>
                     </TouchableOpacity>
 
                     <View style={styles.settingsBentoCard}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                         <Text style={styles.settingsCardTitle}>Forbidden words</Text>
-                        <Text style={{ color: '#94a3b8', fontSize: 12.5, fontWeight: '600' }}>{forbiddenWords.length}/10</Text>
+                        <Text style={{ color: contrast.textMuted, fontSize: 12.5, fontWeight: '600' }}>{forbiddenWords.length}/10</Text>
                       </View>
 
                       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
@@ -6678,7 +6678,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           onSubmitEditing={handleAddForbiddenWord}
                           returnKeyType="done"
                           placeholder="Type a word and press Enter..."
-                          placeholderTextColor="rgba(255,255,255,0.35)"
+                          placeholderTextColor={contrast.textMuted}
                           editable={forbiddenWords.length < 10}
                         />
                         {forbiddenWordInput.trim().length > 0 && (
@@ -6990,11 +6990,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
                   <View style={[styles.settingsHairline, { marginVertical: 12 }]} />
 
-                  <Text style={{ color: '#94a3b8', fontSize: 11.5, marginBottom: 6 }}>Or paste image URL</Text>
+                  <Text style={{ color: contrast.textMuted, fontSize: 11.5, marginBottom: 6 }}>Or paste image URL</Text>
                   <TextInput
                     style={[styles.personaNameInput, { marginBottom: 8 }]}
                     placeholder="https://..."
-                    placeholderTextColor="rgba(255,255,255,0.35)"
+                    placeholderTextColor={contrast.textMuted}
                     value={appearance.wallpaperUrl}
                     onChangeText={v => saveChatAppearance({ enableWallpaper: !!v.trim(), wallpaperUrl: v })}
                     autoCapitalize="none"

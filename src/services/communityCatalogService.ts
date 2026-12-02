@@ -107,7 +107,7 @@ class CommunityCatalogService {
     return {
       Accept: 'application/json',
       // Android React Native defaults to `okhttp/...` User-Agent which Cloudflare blocks with HTTP 403.
-      ...(Platform.OS !== 'web' ? { 'User-Agent': 'NekoChat/0.2.5 (ReactNative)' } : {}),
+      ...(Platform.OS !== 'web' ? { 'User-Agent': 'NekoChat/0.2.6 (ReactNative)' } : {}),
     };
   }
 
@@ -643,9 +643,14 @@ class CommunityCatalogService {
     if (isChub && opts?.source !== 'janitor') {
       try {
         const cleanPath = (opts?.fullPath || charId).replace(/^chub-/, '');
-        const res = await fetch(`https://api.chub.ai/api/characters/${cleanPath}?full=true`, {
+        let res = await fetch(`https://gateway.chub.ai/api/characters/${cleanPath}?full=true`, {
           headers: this.getChubHeaders(),
         });
+        if (!res.ok) {
+          res = await fetch(`https://api.chub.ai/api/characters/${cleanPath}?full=true`, {
+            headers: this.getChubHeaders(),
+          });
+        }
         if (res.ok) {
           const json = await res.json();
           const node = json.node || json;

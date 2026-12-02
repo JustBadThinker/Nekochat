@@ -763,7 +763,7 @@ export const ChatComposerBar = React.memo(
                       },
                     ]}
                     placeholder="Message here..."
-                    placeholderTextColor="rgba(255, 255, 255, 0.45)"
+                    placeholderTextColor={contrast.textMuted}
                     value={inputText}
                     numberOfLines={Platform.OS === 'web' && !isInputExpanded ? 1 : undefined}
                     onFocus={() => {
@@ -1010,7 +1010,7 @@ export const ChatComposerBar = React.memo(
                       },
                     ]}
                     placeholder="Message or *action*..."
-                    placeholderTextColor="rgba(255, 255, 255, 0.42)"
+                    placeholderTextColor={contrast.textMuted}
                     value={inputText}
                     numberOfLines={Platform.OS === 'web' && !isInputExpanded ? 1 : undefined}
                     onFocus={() => {
@@ -1274,7 +1274,7 @@ export const ChatComposerBar = React.memo(
                 { height: '100%', maxHeight: undefined },
               ]}
               placeholder={`${t('chat.typeMessage')} (*actions*, "dialogue")`}
-              placeholderTextColor="rgba(255, 255, 255, 0.4)"
+              placeholderTextColor={contrast.textMuted}
               value={inputText}
               numberOfLines={Platform.OS === 'web' && !isInputExpanded ? 1 : undefined}
               onChangeText={setInputText}

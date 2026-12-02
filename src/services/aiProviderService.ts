@@ -806,7 +806,14 @@ export const aiProviderService = {
     const chubStart = Date.now();
     let chub = { ok: false, latencyMs: 0, error: undefined as string | undefined };
     try {
-      const res = await fetch('https://api.chub.ai/search?first=1');
+      const chubHeaders: Record<string, string> = {
+        Accept: 'application/json',
+        ...(Platform.OS !== 'web' ? { 'User-Agent': 'NekoChat/0.2.6 (ReactNative)' } : {}),
+      };
+      let res = await fetch('https://api.chub.ai/search?first=1', { headers: chubHeaders });
+      if (!res.ok) {
+        res = await fetch('https://gateway.chub.ai/search?first=1', { headers: chubHeaders });
+      }
       if (res.ok) {
         chub = { ok: true, latencyMs: Date.now() - chubStart, error: undefined };
       } else {
@@ -932,12 +939,34 @@ export const aiProviderService = {
     const start = Date.now();
     try {
       if (type === 'chub') {
-        const res = await fetch('https://api.chub.ai/api/characters/search?first=1', { method: 'GET' });
+        const chubHeaders: Record<string, string> = {
+          Accept: 'application/json',
+          ...(Platform.OS !== 'web' ? { 'User-Agent': 'NekoChat/0.2.6 (ReactNative)' } : {}),
+        };
+        let res = await fetch('https://api.chub.ai/search?first=1', { method: 'GET', headers: chubHeaders });
+        if (!res.ok) {
+          res = await fetch('https://gateway.chub.ai/search?first=1', { method: 'GET', headers: chubHeaders });
+        }
         return { ok: res.ok, latencyMs: Date.now() - start, error: res.ok ? undefined : `HTTP ${res.status}` };
       }
       if (type === 'datacat') {
-        const res = await fetch('https://datacat.cc/health', { method: 'GET' });
-        return { ok: res.ok, latencyMs: Date.now() - start, error: res.ok ? undefined : `HTTP ${res.status}` };
+        let res = await fetch('http://localhost:3001/health', { method: 'GET' }).catch(() => null);
+        if ((!res || !res.ok) && Platform.OS !== 'web') {
+          res = await expoFetch('https://datacat.run/api/liberator/identify', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Origin: 'https://datacat.run',
+              Referer: 'https://datacat.run/',
+            },
+            body: JSON.stringify({ deviceToken: `ping_${Date.now().toString(36)}` }),
+          }).catch(() => null);
+        }
+        return {
+          ok: Boolean(res && res.ok),
+          latencyMs: Date.now() - start,
+          error: res && res.ok ? undefined : res ? `HTTP ${res.status}` : 'Proxy Offline (Port 3001)',
+        };
       }
       if (type === 'openrouter') {
         const res = await fetch('https://openrouter.ai/api/v1/models', {

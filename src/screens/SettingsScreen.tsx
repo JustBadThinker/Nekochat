@@ -2780,7 +2780,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     style={[styles.inputBox, { minHeight: 76, textAlignVertical: 'top' }]}
                     multiline
                     placeholder={getDefaultLanguagePrompt(selectedUiLang)}
-                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    placeholderTextColor={contrast.textMuted}
                     value={langCustomPrompt}
                     onChangeText={setLangCustomPrompt}
                   />
@@ -4234,7 +4234,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 value={newMuteTagDraft}
                 onChangeText={setNewMuteTagDraft}
                 placeholder="Mute a tag you don't want to see..."
-                placeholderTextColor="rgba(255,255,255,0.38)"
+                placeholderTextColor={contrast.textMuted}
                 returnKeyType="done"
                 onSubmitEditing={async () => {
                   if (!newMuteTagDraft.trim()) return;

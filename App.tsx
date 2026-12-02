@@ -15,7 +15,7 @@ import { Merriweather_400Regular } from '@expo-google-fonts/merriweather';
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono';
 import { Inter_300Light } from '@expo-google-fonts/inter';
 import { Character, Persona, ProviderConfig, AppSettings, CreatorDropNotificationItem } from './src/types';
-import { colors, applyThemePalette, getThemePalette } from './src/theme/colors';
+import { colors, applyThemePalette, getThemePalette, isLightColor } from './src/theme/colors';
 import { getScreenBg, resolvePaletteWithPack, resolveSkinWithPack } from './src/theme/skins';
 import { ThemeProvider } from './src/theme/ThemeContext';
 import { runScreenEnterAnimation, runScreenExitAnimation } from './src/theme/animations';
@@ -570,6 +570,7 @@ function AppContent() {
     }
   };
 
+  const statusBarStyle = isLightColor(themeBg) ? 'dark' : 'light';
   let body: React.ReactNode;
 
   if (showSplash || loading || !config || !settings || !activePersona) {
@@ -584,17 +585,19 @@ function AppContent() {
     body = (
       <View style={[styles.webFrame, { backgroundColor: webFrameBg }]}>
         <View style={[styles.appContainer, { backgroundColor: themeBg }]}>
-          <StatusBar style="light" />
-          <OnboardingFlow
-            settings={settings}
-            config={config}
-            onUpdateSettings={setSettings}
-            onUpdateConfig={setConfig}
-            onFinish={() => {
-              setForceShowOnboarding(false);
-              setIsPasscodeUnlocked(true);
-            }}
-          />
+          <StatusBar style={statusBarStyle} />
+          <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={{ flex: 1 }}>
+            <OnboardingFlow
+              settings={settings}
+              config={config}
+              onUpdateSettings={setSettings}
+              onUpdateConfig={setConfig}
+              onFinish={() => {
+                setForceShowOnboarding(false);
+                setIsPasscodeUnlocked(true);
+              }}
+            />
+          </SafeAreaView>
         </View>
       </View>
     );
@@ -602,11 +605,13 @@ function AppContent() {
     body = (
       <View style={[styles.webFrame, { backgroundColor: webFrameBg }]}>
         <View style={[styles.appContainer, { backgroundColor: themeBg }]}>
-          <StatusBar style="light" />
-          <PasscodeGate
-            expectedPin={settings.passcodeHash || settings.passcodePin || ''}
-            onUnlock={() => setIsPasscodeUnlocked(true)}
-          />
+          <StatusBar style={statusBarStyle} />
+          <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={{ flex: 1 }}>
+            <PasscodeGate
+              expectedPin={settings.passcodeHash || settings.passcodePin || ''}
+              onUnlock={() => setIsPasscodeUnlocked(true)}
+            />
+          </SafeAreaView>
         </View>
       </View>
     );
@@ -614,10 +619,10 @@ function AppContent() {
     body = (
       <View style={[styles.webFrame, { backgroundColor: webFrameBg }]}>
         <View style={[styles.appContainer, { backgroundColor: themeBg }]}>
-          <StatusBar style="light" />
+          <StatusBar style={statusBarStyle} />
 
           <SafeAreaView
-            edges={['top', 'left', 'right']}
+            edges={['top', 'bottom', 'left', 'right']}
             style={{ flex: 1 }}
             pointerEvents={activeChatCharacter ? 'none' : 'auto'}
             accessibilityElementsHidden={Boolean(activeChatCharacter)}

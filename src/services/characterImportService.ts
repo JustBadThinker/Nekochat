@@ -480,9 +480,20 @@ export class CharacterImportService {
 
     if (val.hubType === 'chub' && val.characterId) {
       try {
-        const res = await fetch(`https://api.chub.ai/api/characters/${val.characterId}?full=true`, {
-          headers: { Accept: 'application/json' },
+        const headers: Record<string, string> = {
+          Accept: 'application/json',
+          ...(typeof navigator !== 'undefined' && navigator.product === 'ReactNative'
+            ? { 'User-Agent': 'NekoChat/0.2.6 (ReactNative)' }
+            : {}),
+        };
+        let res = await fetch(`https://gateway.chub.ai/api/characters/${val.characterId}?full=true`, {
+          headers,
         });
+        if (!res.ok) {
+          res = await fetch(`https://api.chub.ai/api/characters/${val.characterId}?full=true`, {
+            headers,
+          });
+        }
         if (res.ok) {
           const json = await res.json();
           const node = json.node || json;

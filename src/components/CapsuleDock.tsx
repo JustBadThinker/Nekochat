@@ -8,7 +8,6 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeBlurView } from './SafeBlurView';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MessageSquare, Compass, User, Settings } from 'lucide-react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { isLightColor } from '../theme/colors';
@@ -43,7 +42,6 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
   blurTargetRef,
   visible = true,
 }) => {
-  const insets = useSafeAreaInsets();
   const { palette, skin, contrast } = useTheme();
   const dockIsLight = isLightColor(palette.dockBg) || contrast.isLight;
   const dockInactiveColor = dockIsLight ? 'rgba(15, 23, 42, 0.58)' : 'rgba(255, 255, 255, 0.56)';
@@ -137,7 +135,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
       ? [
           styles.dockContainer,
           {
-            bottom: Math.max(12, insets.bottom + 6) + (dock.marginBottom ?? 0),
+            bottom: 12 + (dock.marginBottom ?? 0),
             paddingHorizontal: marginH,
           },
         ]
@@ -396,7 +394,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               minHeight: dockHeight,
               paddingHorizontal: isFloating ? 8 : 6,
               paddingTop: isFloating ? 4 : 6,
-              paddingBottom: isFloating ? 4 : Math.max(8, insets.bottom),
+              paddingBottom: isFloating ? 4 : 8,
             }}
           >
             {TAB_ITEMS.map(({ key, labelKey, Icon }, idx) => {
@@ -538,7 +536,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
           {
             backgroundColor: getM3TonalContainer(palette, 'container'),
             borderTopWidth: 0,
-            paddingBottom: Math.max(10, insets.bottom),
+            paddingBottom: 10,
             paddingTop: 10,
           },
         ]}
@@ -611,7 +609,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
             backgroundColor: palette.dockBg,
             borderTopWidth: 1,
             borderTopColor: 'rgba(255, 255, 255, 0.08)',
-            paddingBottom: Math.max(8, insets.bottom),
+            paddingBottom: 8,
             paddingTop: 8,
           },
         ]}
@@ -664,7 +662,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
         style={[
           styles.dockContainer,
           dockAnimatedStyle,
-          { bottom: Math.max(Platform.OS === 'ios' ? 20 : 14, insets.bottom + 8) },
+          { bottom: Platform.OS === 'ios' ? 20 : 14 },
         ]}
         pointerEvents={visible ? 'box-none' : 'none'}
       >
@@ -790,7 +788,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
       style={[
         styles.dockContainer,
         dockAnimatedStyle,
-        { bottom: Math.max(Platform.OS === 'ios' ? 24 : 16, insets.bottom + 8) },
+        { bottom: Platform.OS === 'ios' ? 24 : 16 },
       ]}
       pointerEvents={visible ? 'box-none' : 'none'}
     >
