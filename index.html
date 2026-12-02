@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NekoChat Studio &amp; Help</title>
+  <title>NekoChat — Skin Studio &amp; Help</title>
   <style>
     :root {
       --bg: #0c0e14;
@@ -13,7 +13,6 @@
       --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #d4ff00;
-      --accent-muted: #99cc00;
     }
     * { box-sizing: border-box; }
     body {
@@ -28,19 +27,19 @@
     header {
       position: sticky;
       top: 0;
-      z-index: 20;
-      backdrop-filter: blur(14px);
-      background: rgba(12, 14, 20, 0.86);
+      z-index: 30;
+      backdrop-filter: blur(16px);
+      background: rgba(12, 14, 20, 0.85);
       border-bottom: 1px solid var(--border);
     }
     .nav-wrap {
-      max-width: 1240px;
+      max-width: 1200px;
       margin: 0 auto;
       padding: 12px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 12px;
       flex-wrap: wrap;
     }
     .brand {
@@ -54,17 +53,13 @@
     .brand-badge {
       font-size: 11px;
       font-weight: 700;
-      padding: 2px 8px;
+      padding: 2px 9px;
       border-radius: 999px;
       background: rgba(212, 255, 0, 0.14);
       color: var(--accent);
       border: 1px solid rgba(212, 255, 0, 0.35);
     }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
     .tab-btn {
       background: var(--surface);
       color: var(--muted);
@@ -82,56 +77,162 @@
       border-color: rgba(212, 255, 0, 0.45);
     }
     main {
-      max-width: 1240px;
+      max-width: 1200px;
       margin: 0 auto;
       padding: 24px 20px 64px;
     }
     .hidden { display: none !important; }
     .studio-grid {
       display: grid;
-      grid-template-columns: minmax(320px, 1.15fr) minmax(320px, 0.85fr);
-      gap: 24px;
+      grid-template-columns: minmax(320px, 1.12fr) minmax(320px, 0.88fr);
+      gap: 26px;
       align-items: start;
     }
-    @media (max-width: 960px) {
+    @media (max-width: 940px) {
       .studio-grid { grid-template-columns: 1fr; }
     }
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 18px;
       padding: 18px;
       margin-bottom: 16px;
     }
-    .panel h2 {
-      margin: 0 0 12px;
+    .step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .step-title {
       font-size: 15px;
       font-weight: 700;
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 8px;
     }
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(212, 255, 0, 0.15);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+    }
+    .sub-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin: 14px 0 8px;
+      display: block;
+    }
+    .choice-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 520px) {
+      .choice-grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+    .choice-card {
+      background: var(--subtle);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+      cursor: pointer;
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .choice-card:hover { border-color: rgba(255, 255, 255, 0.24); }
+    .choice-card.active {
+      border-color: var(--accent);
+      background: rgba(212, 255, 0, 0.1);
+    }
+    .choice-card .emoji { font-size: 18px; display: block; margin-bottom: 2px; }
+    .choice-card .title { font-size: 12px; font-weight: 700; display: block; }
+    .choice-card .desc { font-size: 10px; color: var(--muted); display: block; }
+
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 520px) {
+      .palette-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .pal-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--subtle);
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pal-chip.active { border-color: var(--accent); background: rgba(255, 255, 255, 0.06); }
+    .pal-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .simple-colors {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 520px) {
+      .simple-colors { grid-template-columns: repeat(2, 1fr); }
+    }
+    .swatch-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .swatch-btn input[type="color"] {
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 7px;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
     .fields {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
     }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
     .field label {
       font-size: 11px;
       font-weight: 600;
       color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
     }
     .field input[type="text"],
-    .field input[type="number"],
-    .field select,
-    .field textarea {
+    .field input[type="range"],
+    .field select {
       width: 100%;
       background: var(--subtle);
       color: var(--text);
@@ -141,67 +242,110 @@
       font-size: 13px;
       font-family: inherit;
     }
-    .color-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-    .color-row input[type="color"] {
-      width: 36px;
-      height: 34px;
-      padding: 0;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: transparent;
-      cursor: pointer;
-    }
-    .preset-row {
+    .field input[type="range"] { padding: 4px 0; border: none; background: transparent; }
+
+    .actions-row {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 12px;
+      margin-top: 14px;
     }
     .btn {
       background: var(--subtle);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 8px 12px;
-      font-size: 12px;
-      font-weight: 600;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
       cursor: pointer;
     }
-    .btn:hover { border-color: rgba(255, 255, 255, 0.22); }
+    .btn:hover { border-color: rgba(255, 255, 255, 0.25); }
     .btn-accent {
       background: var(--accent);
       color: #0b0d12;
       border-color: var(--accent);
     }
-    .preview-sticky {
-      position: sticky;
-      top: 76px;
+
+    details.advanced {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 18px;
+    }
+    details.advanced summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      user-select: none;
+    }
+    details.advanced[open] summary { color: var(--text); margin-bottom: 14px; }
+
+    pre.json-out {
+      background: #090b10;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 11.5px;
+      overflow: auto;
+      max-height: 220px;
+      margin: 12px 0 0;
+      color: #cbd5e1;
+    }
+
+    /* LIVE NEKOCHAT PHONE PREVIEW */
+    .preview-sticky { position: sticky; top: 74px; }
+    .preview-switcher {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 12px;
     }
     .phone-frame {
+      position: relative;
       width: 100%;
       max-width: 390px;
-      margin: 0 auto 16px;
-      border-radius: 28px;
-      border: 2px solid rgba(255, 255, 255, 0.14);
+      margin: 0 auto;
+      border-radius: 30px;
+      border: 2px solid rgba(255, 255, 255, 0.16);
       overflow: hidden;
-      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62);
       display: flex;
       flex-direction: column;
-      min-height: 590px;
-      transition: background 0.2s ease;
+      min-height: 610px;
+      transition: background 0.25s ease;
+    }
+    /* Ambient blobs visible when Glassy / Frosted mode is active */
+    .ambient-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 0;
+    }
+    .ambient-blob {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(48px);
+    }
+    .phone-content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
     }
     .phone-header {
-      padding: 14px 16px 10px;
+      padding: 14px 16px 11px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       font-size: 13px;
       font-weight: 700;
+      backdrop-filter: blur(14px);
     }
     .phone-body {
       flex: 1;
@@ -210,78 +354,117 @@
       flex-direction: column;
       gap: 12px;
     }
-    .preview-card {
-      padding: 12px;
+    .discover-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .char-card {
+      padding: 10px;
       display: flex;
-      gap: 12px;
-      align-items: center;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
       transition: all 0.2s ease;
     }
-    .preview-avatar {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
+    .char-art {
+      height: 106px;
+      border-radius: 10px;
       display: grid;
       place-items: center;
-      font-size: 22px;
-      flex-shrink: 0;
+      font-size: 34px;
+      position: relative;
+      overflow: hidden;
     }
-    .preview-tag {
-      display: inline-block;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
+    .char-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
       border-radius: 999px;
-      margin-top: 4px;
     }
+    .char-name { font-size: 13px; font-weight: 700; }
+    .char-sub { font-size: 11px; color: #cbd5e1; opacity: 0.78; }
+    .tag-row { display: flex; gap: 4px; flex-wrap: wrap; }
+    .mini-tag {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+
     .bubble {
-      max-width: 85%;
+      max-width: 84%;
       padding: 10px 13px;
       font-size: 13px;
       line-height: 1.45;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: all 0.2s ease;
     }
     .bubble.ai { align-self: flex-start; }
     .bubble.user { align-self: flex-end; }
+    .chat-meta {
+      font-size: 10.5px;
+      font-weight: 700;
+      opacity: 0.7;
+      margin-bottom: 3px;
+    }
+
     .preview-composer {
       margin: 0 12px 10px;
-      padding: 9px 12px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 8px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       font-size: 12px;
       color: var(--muted);
+      transition: all 0.2s ease;
     }
+    .macropad-keys {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .macro-key {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
     .preview-dock {
       display: flex;
       justify-content: space-around;
       align-items: center;
-      padding: 10px 12px;
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      font-size: 11px;
-      font-weight: 600;
+      padding: 8px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 10.5px;
+      font-weight: 700;
+      transition: all 0.2s ease;
     }
     .dock-item {
-      padding: 5px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 5px 11px;
       border-radius: 999px;
-      opacity: 0.72;
+      opacity: 0.68;
+      cursor: pointer;
     }
     .dock-item.active { opacity: 1; }
-    pre.json-out {
-      background: #090b10;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      font-size: 12px;
-      overflow: auto;
-      max-height: 260px;
-      margin: 0;
-      color: #cbd5e1;
-    }
+
     .help-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
       gap: 16px;
     }
     .help-card {
@@ -290,14 +473,8 @@
       border-radius: 16px;
       padding: 18px;
     }
-    .help-card h3 {
-      margin: 0 0 8px;
-      font-size: 16px;
-    }
-    .help-card p, .help-card li {
-      color: var(--muted);
-      font-size: 13.5px;
-    }
+    .help-card h3 { margin: 0 0 8px; font-size: 16px; }
+    .help-card p, .help-card li { color: var(--muted); font-size: 13.5px; }
     .help-card code {
       background: var(--subtle);
       padding: 2px 6px;
@@ -305,11 +482,7 @@
       color: var(--text);
       font-size: 12px;
     }
-    .toast {
-      font-size: 12px;
-      color: var(--accent);
-      margin-left: 8px;
-    }
+    .toast { font-size: 12px; color: var(--accent); font-weight: 600; }
   </style>
 </head>
 <body>
@@ -317,80 +490,101 @@
     <div class="nav-wrap">
       <div class="brand">
         <span>🐾 NekoChat</span>
-        <span class="brand-badge">Skin Studio &amp; Help</span>
+        <span class="brand-badge">Skin Studio</span>
       </div>
       <div class="tabs">
-        <button class="tab-btn active" data-tab="studio">🎨 Skin Studio (Live Preview)</button>
-        <button class="tab-btn" data-tab="help">📘 Hosting &amp; Setup Help</button>
+        <button class="tab-btn active" data-tab="studio">🎨 Skin Studio</button>
+        <button class="tab-btn" data-tab="help">📘 Hosting &amp; Help</button>
         <a class="tab-btn" href="https://github.com/JustBadThinker/Nekochat/releases" target="_blank" rel="noopener">📦 Releases</a>
       </div>
     </div>
   </header>
 
   <main>
-    <!-- TAB 1: SKIN STUDIO -->
     <section id="tab-studio" class="studio-grid">
       <div>
+        <!-- STEP 1: STYLE & SURFACE -->
         <div class="panel">
-          <h2>
-            <span>Presets &amp; Quick Actions</span>
+          <div class="step-head">
+            <div class="step-title"><span class="step-num">1</span> Choose Style &amp; Glass Effect</div>
             <span id="statusToast" class="toast"></span>
-          </h2>
-          <div class="preset-row">
-            <button class="btn" onclick="applyPreset('midnight')">⚡ Midnight Cyber</button>
-            <button class="btn" onclick="applyPreset('sakura')">🌸 Sakura Dusk</button>
-            <button class="btn" onclick="applyPreset('cyan')">💠 Neon Cyan</button>
-            <button class="btn" onclick="applyPreset('crimson')">🩸 Crimson</button>
+          </div>
+
+          <span class="sub-label">App Skin</span>
+          <div class="choice-grid-4" id="skinChoices">
+            <button class="choice-card active" data-skin="bento" onclick="selectSkin('bento')">
+              <span class="emoji">⚡</span><span class="title">Bento</span><span class="desc">Cyber &amp; Floating</span>
+            </button>
+            <button class="choice-card" data-skin="janitor" onclick="selectSkin('janitor')">
+              <span class="emoji">✨</span><span class="title">Janitor</span><span class="desc">Classic Bar</span>
+            </button>
+            <button class="choice-card" data-skin="material" onclick="selectSkin('material')">
+              <span class="emoji">🎨</span><span class="title">Material</span><span class="desc">Tonal M3</span>
+            </button>
+            <button class="choice-card" data-skin="ios" onclick="selectSkin('ios')">
+              <span class="emoji">🫧</span><span class="title">iOS</span><span class="desc">Frosted Glass</span>
+            </button>
+          </div>
+
+          <span class="sub-label">Surface Material (Try Glassy!)</span>
+          <div class="choice-grid-4" id="surfaceChoices">
+            <button class="choice-card active" data-surface="oled" onclick="selectSurface('oled')">
+              <span class="emoji">🌑</span><span class="title">OLED</span><span class="desc">Crisp Dark</span>
+            </button>
+            <button class="choice-card" data-surface="glass" onclick="selectSurface('glass')">
+              <span class="emoji">🪟</span><span class="title">Glassy</span><span class="desc">Blur + Glow</span>
+            </button>
+            <button class="choice-card" data-surface="tonal" onclick="selectSurface('tonal')">
+              <span class="emoji">🧱</span><span class="title">Tonal</span><span class="desc">Soft Layered</span>
+            </button>
+            <button class="choice-card" data-surface="frosted" onclick="selectSurface('frosted')">
+              <span class="emoji">❄️</span><span class="title">Frosted</span><span class="desc">Ice Blur</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 2: COLOR PALETTE -->
+        <div class="panel">
+          <div class="step-head">
+            <div class="step-title"><span class="step-num">2</span> Pick Colors</div>
+          </div>
+
+          <span class="sub-label">NekoChat Palettes</span>
+          <div class="palette-grid" id="paletteGrid"></div>
+
+          <span class="sub-label">Custom Color Tweaks</span>
+          <div class="simple-colors">
+            <label class="swatch-btn"><input id="accentPicker" type="color" value="#D4FF00" /><span>Accent</span></label>
+            <label class="swatch-btn"><input id="bgDarkPicker" type="color" value="#0c0e14" /><span>Background</span></label>
+            <label class="swatch-btn"><input id="bgSurfacePicker" type="color" value="#12151e" /><span>Cards</span></label>
+            <label class="swatch-btn"><input id="userBubbleBgPicker" type="color" value="#1d2414" /><span>My Bubble</span></label>
+          </div>
+        </div>
+
+        <!-- STEP 3: NAME & EXPORT -->
+        <div class="panel">
+          <div class="step-head">
+            <div class="step-title"><span class="step-num">3</span> Name &amp; Export to NekoChat</div>
+          </div>
+          <div class="fields">
+            <div class="field"><label>Skin Name</label><input id="name" type="text" value="Midnight Cyber" /></div>
+            <div class="field"><label>Author</label><input id="author" type="text" value="NekoCreator" /></div>
+            <div class="field"><label>Badge</label><input id="badge" type="text" value="Custom" /></div>
+          </div>
+          <div class="actions-row">
+            <button class="btn btn-accent" onclick="downloadJson()">⬇ Download Skin (.json)</button>
+            <button class="btn" onclick="copyJson()">📋 Copy JSON</button>
             <button class="btn" onclick="importJsonPrompt()">📥 Import JSON</button>
           </div>
+        </div>
+
+        <!-- COLLAPSIBLE ADVANCED -->
+        <details class="advanced">
+          <summary>⚙️ Advanced Tweaks &amp; Raw ThemePack JSON</summary>
           <div class="fields">
-            <div class="field"><label>Pack ID (kebab-case)</label><input id="id" type="text" value="custom-neko-skin" /></div>
-            <div class="field"><label>Name</label><input id="name" type="text" value="Custom Neko Skin" /></div>
-            <div class="field"><label>Author</label><input id="author" type="text" value="NekoCreator" /></div>
+            <div class="field"><label>Pack ID</label><input id="id" type="text" value="midnight-cyber-custom" /></div>
             <div class="field"><label>Version</label><input id="version" type="text" value="1.0.0" /></div>
-            <div class="field"><label>Badge</label><input id="badge" type="text" value="Custom" /></div>
-            <div class="field">
-              <label>Base Skin</label>
-              <select id="baseSkin">
-                <option value="bento">bento (Default)</option>
-                <option value="janitor">janitor (Classic)</option>
-                <option value="material">material (M3 Tonal)</option>
-                <option value="ios">ios (Frosted)</option>
-              </select>
-            </div>
-          </div>
-          <div class="field" style="margin-top: 12px;">
-            <label>Description</label>
-            <input id="description" type="text" value="Custom NekoChat theme pack created in Skin Studio." />
-          </div>
-        </div>
-
-        <div class="panel">
-          <h2>Palette &amp; Colors</h2>
-          <div class="fields">
-            <div class="field"><label>Accent</label><div class="color-row"><input id="accentPicker" type="color" value="#d4ff00" /><input id="accent" type="text" value="#D4FF00" /></div></div>
-            <div class="field"><label>Accent Muted</label><div class="color-row"><input id="accentMutedPicker" type="color" value="#99cc00" /><input id="accentMuted" type="text" value="#99CC00" /></div></div>
-            <div class="field"><label>Screen Bg (bgDark)</label><div class="color-row"><input id="bgDarkPicker" type="color" value="#0c0e14" /><input id="bgDark" type="text" value="#0c0e14" /></div></div>
-            <div class="field"><label>Surface Bg</label><div class="color-row"><input id="bgSurfacePicker" type="color" value="#12151e" /><input id="bgSurface" type="text" value="#12151e" /></div></div>
-            <div class="field"><label>Subtle Bg</label><div class="color-row"><input id="bgSurfaceSubtlePicker" type="color" value="#161a24" /><input id="bgSurfaceSubtle" type="text" value="#161a24" /></div></div>
-            <div class="field"><label>AI Bubble Bg</label><div class="color-row"><input id="aiBubbleBgPicker" type="color" value="#151923" /><input id="aiBubbleBg" type="text" value="#151923" /></div></div>
-            <div class="field"><label>User Bubble Bg</label><div class="color-row"><input id="userBubbleBgPicker" type="color" value="#1d2414" /><input id="userBubbleBg" type="text" value="#1d2414" /></div></div>
-            <div class="field"><label>Dock Bg (CSS / rgba)</label><input id="dockBg" type="text" value="rgba(18, 20, 26, 0.92)" /></div>
-          </div>
-        </div>
-
-        <div class="panel">
-          <h2>Surfaces, Geometry &amp; Dock</h2>
-          <div class="fields">
-            <div class="field">
-              <label>Surface Mode</label>
-              <select id="surfaceMode">
-                <option value="oled">oled</option>
-                <option value="glass">glass</option>
-                <option value="tonal">tonal</option>
-                <option value="frosted">frosted</option>
-              </select>
-            </div>
+            <div class="field"><label>Description</label><input id="description" type="text" value="Custom NekoChat theme pack." /></div>
             <div class="field">
               <label>Card Frame Style</label>
               <select id="cardFrameStyle">
@@ -430,202 +624,273 @@
                 <option value="none">none</option>
               </select>
             </div>
-            <div class="field"><label>Card Radius (px)</label><input id="cardRadius" type="number" min="0" max="36" value="16" /></div>
-            <div class="field"><label>Bubble Radius (px)</label><input id="bubbleRadius" type="number" min="4" max="30" value="16" /></div>
-            <div class="field"><label>Dock Radius (px)</label><input id="dockRadius" type="number" min="0" max="36" value="22" /></div>
+            <div class="field"><label>Card Radius: <span id="cardRadVal">16</span>px</label><input id="cardRadius" type="range" min="4" max="32" value="16" /></div>
+            <div class="field"><label>Bubble Radius: <span id="bubbleRadVal">16</span>px</label><input id="bubbleRadius" type="range" min="4" max="28" value="16" /></div>
+            <div class="field"><label>Dock Radius: <span id="dockRadVal">22</span>px</label><input id="dockRadius" type="range" min="0" max="32" value="22" /></div>
           </div>
-        </div>
+          <pre class="json-out" id="jsonOut"></pre>
+        </details>
       </div>
 
+      <!-- LIVE PHONE PREVIEW -->
       <div class="preview-sticky">
+        <div class="preview-switcher">
+          <button class="tab-btn active" id="viewBtnBoth" onclick="setPreviewView('both')">✨ Mixed Preview</button>
+          <button class="tab-btn" id="viewBtnDiscover" onclick="setPreviewView('discover')">🃏 Discover</button>
+          <button class="tab-btn" id="viewBtnChat" onclick="setPreviewView('chat')">💬 Chat</button>
+        </div>
+
         <div class="phone-frame" id="phoneFrame">
-          <div class="phone-header" id="phoneHeader">
-            <span id="previewTitle">Custom Neko Skin</span>
-            <span id="previewBadge" style="font-size:11px;padding:2px 8px;border-radius:999px;">Custom</span>
+          <div class="ambient-bg" id="ambientBg">
+            <div class="ambient-blob" id="blob1" style="width:220px;height:220px;top:-40px;left:-40px;"></div>
+            <div class="ambient-blob" id="blob2" style="width:240px;height:240px;bottom:60px;right:-60px;"></div>
           </div>
-          <div class="phone-body">
-            <div class="preview-card" id="previewCard">
-              <div class="preview-avatar" id="previewAvatar">🐱</div>
-              <div>
-                <div style="font-weight:700;font-size:14px;">Kuroha · Tavern Keeper</div>
-                <div style="font-size:12px;color:#94a3b8;">"Welcome back! Ready for a late-night quest?"</div>
-                <span class="preview-tag" id="previewTag">Roleplay · Fantasy</span>
+
+          <div class="phone-content">
+            <div class="phone-header" id="phoneHeader">
+              <span id="previewTitle">Midnight Cyber</span>
+              <span id="previewBadge" style="font-size:10.5px;padding:2px 8px;border-radius:999px;">Custom</span>
+            </div>
+
+            <div class="phone-body">
+              <div class="discover-grid" id="discoverSection">
+                <div class="char-card" id="previewCard1">
+                  <div class="char-art" id="charArt1">
+                    <span>🦊</span>
+                    <span class="char-badge" id="charBadge1">Chub</span>
+                  </div>
+                  <div class="char-name">Kuroha</div>
+                  <div class="char-sub">Neon Tavern Keeper</div>
+                  <div class="tag-row">
+                    <span class="mini-tag" id="miniTag1">Fantasy</span>
+                    <span class="mini-tag" id="miniTag2">Cozy</span>
+                  </div>
+                </div>
+                <div class="char-card" id="previewCard2">
+                  <div class="char-art" id="charArt2">
+                    <span>🤖</span>
+                    <span class="char-badge" id="charBadge2">Local</span>
+                  </div>
+                  <div class="char-name">Vesper-7</div>
+                  <div class="char-sub">Orbital Navigator</div>
+                  <div class="tag-row">
+                    <span class="mini-tag" id="miniTag3">Sci-Fi</span>
+                    <span class="mini-tag" id="miniTag4">Lore</span>
+                  </div>
+                </div>
+              </div>
+
+              <div id="chatSection" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="bubble ai" id="previewAiBubble">
+                  <div class="chat-meta">Kuroha</div>
+                  She slides a warm mug across the counter, eyes glinting under the neon sign.
+                </div>
+                <div class="bubble user" id="previewUserBubble">
+                  <div class="chat-meta">You</div>
+                  I sit down and open my weathered travel journal.
+                </div>
               </div>
             </div>
 
-            <div class="bubble ai" id="previewAiBubble">
-              She slides a warm mug across the counter, eyes glinting under the neon sign.
+            <div class="preview-composer" id="previewComposer">
+              <div class="macropad-keys" id="macroKeys">
+                <span class="macro-key">＋</span>
+                <span class="macro-key">✨</span>
+              </div>
+              <span style="flex:1;">Message Kuroha...</span>
+              <span id="previewSendBtn" style="padding:5px 11px;border-radius:8px;font-weight:700;font-size:11.5px;">Send</span>
             </div>
-            <div class="bubble user" id="previewUserBubble">
-              I sit down and open my weathered travel journal.
-            </div>
-          </div>
 
-          <div class="preview-composer" id="previewComposer">
-            <span>Message Kuroha...</span>
-            <span id="previewSendBtn" style="padding:4px 10px;border-radius:8px;font-weight:700;">Send</span>
-          </div>
-
-          <div id="previewDockWrap" style="padding: 0 12px 12px;">
-            <div class="preview-dock" id="previewDock">
-              <span class="dock-item active" id="dockActive">Discover</span>
-              <span class="dock-item">Chats</span>
-              <span class="dock-item">Studio</span>
-              <span class="dock-item">Settings</span>
+            <div id="previewDockWrap" style="padding: 0 12px 12px;">
+              <div class="preview-dock" id="previewDock">
+                <span class="dock-item active" id="dockActive"><span>🧭</span><span>Discover</span></span>
+                <span class="dock-item"><span>💬</span><span>Chats</span></span>
+                <span class="dock-item"><span>🎨</span><span>Studio</span></span>
+                <span class="dock-item"><span>⚙️</span><span>Settings</span></span>
+              </div>
             </div>
           </div>
-        </div>
-
-        <div class="panel">
-          <h2>
-            <span>ThemePack JSON (schemaVersion: 1)</span>
-            <span style="display:flex;gap:8px;">
-              <button class="btn" onclick="copyJson()">📋 Copy</button>
-              <button class="btn btn-accent" onclick="downloadJson()">⬇ Download .json</button>
-            </span>
-          </h2>
-          <pre class="json-out" id="jsonOut"></pre>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: HOSTING & SETUP HELP -->
     <section id="tab-help" class="help-grid hidden">
       <div class="help-card">
         <h3>🔌 1. API Providers &amp; Local Models</h3>
         <ul>
           <li><strong>OpenAI-Compatible</strong>: Paste your base URL (e.g. <code>https://openrouter.ai/api/v1</code> or <code>http://localhost:11434/v1</code>) and API key in <strong>Settings → API</strong>.</li>
-          <li><strong>Fetch Models</strong>: Tap <em>Fetch Models</em> and choose a model from the searchable dropdown.</li>
+          <li><strong>Fetch Models</strong>: Tap <em>Fetch Models</em> and pick a model from the searchable dropdown.</li>
           <li><strong>Compatibility Matrix</strong>: Run capability probes in Settings to see which categories a model supports.</li>
         </ul>
       </div>
-
       <div class="help-card">
         <h3>🎨 2. Installing Custom Skins</h3>
         <ul>
-          <li>Design your theme in the <strong>Skin Studio</strong> tab and download the <code>.json</code> file.</li>
-          <li>In NekoChat, open <strong>Settings → Appearance → Theme Store → Import JSON</strong> (or host the JSON file on GitHub/CDN and paste its raw URL).</li>
-          <li>Every exported pack follows <code>schemaVersion: 1</code> for <code>NekoThemePack</code>.</li>
+          <li>Design your theme in the <strong>Skin Studio</strong> tab and tap <strong>Download Skin (.json)</strong>.</li>
+          <li>In NekoChat, open <strong>Settings → Appearance → Theme Store → Import JSON</strong>.</li>
+          <li>Every exported pack uses <code>schemaVersion: 1</code> for <code>NekoThemePack</code>.</li>
         </ul>
       </div>
-
       <div class="help-card">
         <h3>🌐 3. Hosting on GitHub Pages</h3>
         <ul>
-          <li>This help &amp; studio site lives on the orphan <code>gh-pages</code> branch so app contributors cloning <code>main</code> don't pull website files into their working tree.</li>
-          <li>In GitHub repo settings: <strong>Settings → Pages → Build and deployment → Deploy from a branch → <code>gh-pages</code> / <code>(root)</code></strong>.</li>
+          <li>This site lives on the orphan <code>gh-pages</code> branch so contributors cloning <code>main</code> don't get website files in their working tree.</li>
+          <li>GitHub setting: <strong>Settings → Pages → Deploy from a branch → <code>gh-pages</code> / <code>(root)</code></strong>.</li>
         </ul>
       </div>
-
       <div class="help-card">
         <h3>🐛 4. Bug Reports &amp; Releases</h3>
         <ul>
           <li>Download the latest Android APK from <a href="https://github.com/JustBadThinker/Nekochat/releases" target="_blank" rel="noopener">GitHub Releases</a>.</li>
           <li>Hit a UI crash? Tap <strong>Report on GitHub</strong> in the error screen to open a pre-filled issue with sanitized logs (no device info).</li>
-          <li>Or open an issue directly on <a href="https://github.com/JustBadThinker/Nekochat/issues" target="_blank" rel="noopener">GitHub Issues</a>.</li>
         </ul>
       </div>
     </section>
   </main>
 
   <script>
-    const PRESETS = {
-      midnight: {
-        id: 'midnight-cyber-custom',
-        name: 'Midnight Cyber',
-        badge: 'OLED',
-        baseSkin: 'bento',
-        accent: '#D4FF00',
-        accentMuted: '#99CC00',
-        bgDark: '#0c0e14',
-        bgSurface: '#12151e',
-        bgSurfaceSubtle: '#161a24',
-        aiBubbleBg: '#151923',
-        userBubbleBg: '#1d2414',
-        dockBg: 'rgba(18, 20, 26, 0.92)',
-        surfaceMode: 'oled',
-        cardFrameStyle: 'default',
-      },
-      sakura: {
-        id: 'sakura-dusk-custom',
-        name: 'Sakura Dusk',
-        badge: 'Pastel',
-        baseSkin: 'ios',
-        accent: '#FB7185',
-        accentMuted: '#F43F5E',
-        bgDark: '#120d14',
-        bgSurface: '#1a121e',
-        bgSurfaceSubtle: '#221728',
-        aiBubbleBg: '#1f1624',
-        userBubbleBg: '#2e1622',
-        dockBg: 'rgba(26, 18, 30, 0.9)',
-        surfaceMode: 'frosted',
-        cardFrameStyle: 'glass_rim',
-      },
-      cyan: {
-        id: 'neon-cyan-custom',
-        name: 'Neon Cyan',
-        badge: 'Cyber',
-        baseSkin: 'bento',
-        accent: '#00F0FF',
-        accentMuted: '#0891B2',
-        bgDark: '#080c12',
-        bgSurface: '#0f1622',
-        bgSurfaceSubtle: '#162032',
-        aiBubbleBg: '#121b2b',
-        userBubbleBg: '#0c2430',
-        dockBg: 'rgba(15, 22, 34, 0.92)',
-        surfaceMode: 'glass',
-        cardFrameStyle: 'neon_frame',
-      },
-      crimson: {
-        id: 'crimson-noir-custom',
-        name: 'Crimson Noir',
-        badge: 'Noir',
-        baseSkin: 'janitor',
-        accent: '#EF4444',
-        accentMuted: '#B91C1C',
-        bgDark: '#0d090b',
-        bgSurface: '#171014',
-        bgSurfaceSubtle: '#21161c',
-        aiBubbleBg: '#1b1216',
-        userBubbleBg: '#2b1316',
-        dockBg: 'rgba(23, 16, 20, 0.94)',
-        surfaceMode: 'tonal',
-        cardFrameStyle: 'accent_left',
-      },
+    const NEKO_PALETTES = [
+      { id: 'midnight', name: 'Midnight', accent: '#D4FF00', accentMuted: '#99CC00', bgDark: '#0c0e14', bgSurface: '#12151e', bgSurfaceSubtle: '#161a24', userBubbleBg: '#1d2414', aiBubbleBg: '#151923' },
+      { id: 'sakura', name: 'Sakura', accent: '#FB7185', accentMuted: '#F43F5E', bgDark: '#120d14', bgSurface: '#1a121e', bgSurfaceSubtle: '#221728', userBubbleBg: '#2e1622', aiBubbleBg: '#1f1624' },
+      { id: 'slate', name: 'Slate', accent: '#FACC15', accentMuted: '#EAB308', bgDark: '#12151f', bgSurface: '#181c29', bgSurfaceSubtle: '#1f2435', userBubbleBg: '#262314', aiBubbleBg: '#181c29' },
+      { id: 'cyan', name: 'Cyan', accent: '#38BDF8', accentMuted: '#0EA5E9', bgDark: '#070c12', bgSurface: '#0d1520', bgSurfaceSubtle: '#121e2d', userBubbleBg: '#0c2430', aiBubbleBg: '#121b2b' },
+      { id: 'crimson', name: 'Crimson', accent: '#FF4D6D', accentMuted: '#E11D48', bgDark: '#11090c', bgSurface: '#1a0e13', bgSurfaceSubtle: '#24131a', userBubbleBg: '#2b1219', aiBubbleBg: '#1a0e13' },
+      { id: 'amethyst', name: 'Amethyst', accent: '#C084FC', accentMuted: '#A855F7', bgDark: '#0e0b16', bgSurface: '#161122', bgSurfaceSubtle: '#1e172f', userBubbleBg: '#231736', aiBubbleBg: '#161122' },
+      { id: 'emerald', name: 'Emerald', accent: '#34D399', accentMuted: '#10B981', bgDark: '#08110d', bgSurface: '#0e1b15', bgSurfaceSubtle: '#14261e', userBubbleBg: '#11291f', aiBubbleBg: '#0e1b15' },
+      { id: 'sunset', name: 'Sunset', accent: '#FB923C', accentMuted: '#F97316', bgDark: '#140e0a', bgSurface: '#1e150f', bgSurfaceSubtle: '#291c14', userBubbleBg: '#2e1c11', aiBubbleBg: '#1e150f' },
+    ];
+
+    const SKIN_DEFAULTS = {
+      bento: { surfaceMode: 'oled', cardFrameStyle: 'default', composerStyle: 'bento_macropad', dockPlacement: 'floating', indicatorStyle: 'pill', cardRadius: 16, bubbleRadius: 16, dockRadius: 22 },
+      janitor: { surfaceMode: 'tonal', cardFrameStyle: 'flat', composerStyle: 'classic_pill', dockPlacement: 'docked', indicatorStyle: 'top_line', cardRadius: 12, bubbleRadius: 12, dockRadius: 0 },
+      material: { surfaceMode: 'tonal', cardFrameStyle: 'flat', composerStyle: 'material_pill', dockPlacement: 'docked', indicatorStyle: 'pill', cardRadius: 20, bubbleRadius: 20, dockRadius: 0 },
+      ios: { surfaceMode: 'frosted', cardFrameStyle: 'glass_rim', composerStyle: 'ios_glass', dockPlacement: 'floating', indicatorStyle: 'dot', cardRadius: 20, bubbleRadius: 18, dockRadius: 26 },
+    };
+
+    const state = {
+      baseSkin: 'bento',
+      surfaceMode: 'oled',
+      paletteId: 'midnight',
+      accent: '#D4FF00',
+      accentMuted: '#99CC00',
+      bgDark: '#0c0e14',
+      bgSurface: '#12151e',
+      bgSurfaceSubtle: '#161a24',
+      userBubbleBg: '#1d2414',
+      aiBubbleBg: '#151923',
+      previewView: 'both',
+      idEdited: false,
     };
 
     const $ = (id) => document.getElementById(id);
 
-    function hexToRgbCsv(hex) {
-      const clean = String(hex || '').trim().replace('#', '');
+    function hexToRgb(hex) {
+      const clean = String(hex || '').replace('#', '');
       if (/^[0-9a-fA-F]{6}$/.test(clean)) {
-        return [
-          parseInt(clean.slice(0, 2), 16),
-          parseInt(clean.slice(2, 4), 16),
-          parseInt(clean.slice(4, 6), 16),
-        ].join(', ');
+        return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
       }
-      return '212, 255, 0';
+      return [212, 255, 0];
     }
 
+    function rgba(hex, alpha) {
+      const [r, g, b] = hexToRgb(hex);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function renderPaletteChips() {
+      const grid = $('paletteGrid');
+      grid.innerHTML = '';
+      NEKO_PALETTES.forEach((p) => {
+        const btn = document.createElement('button');
+        btn.className = 'pal-chip' + (state.paletteId === p.id ? ' active' : '');
+        btn.innerHTML = `<span class="pal-dot" style="background:${p.accent}"></span><span>${p.name}</span>`;
+        btn.onclick = () => selectPalette(p.id);
+        grid.appendChild(btn);
+      });
+    }
+
+    window.selectSkin = function (skin) {
+      state.baseSkin = skin;
+      document.querySelectorAll('#skinChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.skin === skin));
+      const d = SKIN_DEFAULTS[skin];
+      if (d) {
+        selectSurface(d.surfaceMode, true);
+        $('cardFrameStyle').value = d.cardFrameStyle;
+        $('composerStyle').value = d.composerStyle;
+        $('dockPlacement').value = d.dockPlacement;
+        $('indicatorStyle').value = d.indicatorStyle;
+        $('cardRadius').value = d.cardRadius;
+        $('bubbleRadius').value = d.bubbleRadius;
+        $('dockRadius').value = d.dockRadius;
+      }
+      render();
+      showToast(`Skin: ${skin}`);
+    };
+
+    window.selectSurface = function (mode, silent) {
+      state.surfaceMode = mode;
+      document.querySelectorAll('#surfaceChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.surface === mode));
+      if (mode === 'glass' || mode === 'frosted') {
+        $('cardFrameStyle').value = 'glass_rim';
+      } else if ($('cardFrameStyle').value === 'glass_rim') {
+        $('cardFrameStyle').value = 'default';
+      }
+      render();
+      if (!silent) showToast(`Surface: ${mode}`);
+    };
+
+    window.selectPalette = function (id) {
+      const p = NEKO_PALETTES.find((x) => x.id === id);
+      if (!p) return;
+      state.paletteId = id;
+      state.accent = p.accent;
+      state.accentMuted = p.accentMuted;
+      state.bgDark = p.bgDark;
+      state.bgSurface = p.bgSurface;
+      state.bgSurfaceSubtle = p.bgSurfaceSubtle;
+      state.userBubbleBg = p.userBubbleBg;
+      state.aiBubbleBg = p.aiBubbleBg;
+      $('accentPicker').value = p.accent;
+      $('bgDarkPicker').value = p.bgDark;
+      $('bgSurfacePicker').value = p.bgSurface;
+      $('userBubbleBgPicker').value = p.userBubbleBg;
+      if (!state.idEdited) {
+        $('name').value = `${p.name} ${state.baseSkin.charAt(0).toUpperCase() + state.baseSkin.slice(1)}`;
+        $('id').value = $('name').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      }
+      renderPaletteChips();
+      render();
+    };
+
+    window.setPreviewView = function (view) {
+      state.previewView = view;
+      $('viewBtnBoth').classList.toggle('active', view === 'both');
+      $('viewBtnDiscover').classList.toggle('active', view === 'discover');
+      $('viewBtnChat').classList.toggle('active', view === 'chat');
+      $('discoverSection').classList.toggle('hidden', view === 'chat');
+      $('chatSection').classList.toggle('hidden', view === 'discover');
+    };
+
     function buildPack() {
-      const accent = $('accent').value.trim() || '#D4FF00';
-      const accentRgb = hexToRgbCsv(accent);
-      const paletteObj = {
-        accent,
-        accentMuted: $('accentMuted').value.trim() || accent,
-        accentRgb,
-        bgDark: $('bgDark').value.trim() || '#0c0e14',
-        bgSurface: $('bgSurface').value.trim() || '#12151e',
-        bgSurfaceSubtle: $('bgSurfaceSubtle').value.trim() || '#161a24',
-        dockBg: $('dockBg').value.trim() || 'rgba(18, 20, 26, 0.92)',
-        userBubbleBg: $('userBubbleBg').value.trim(),
-        aiBubbleBg: $('aiBubbleBg').value.trim(),
-      };
-      const id = ($('id').value.trim() || 'custom-neko-skin').toLowerCase().replace(/[^a-z0-9-_]/g, '-');
       const name = $('name').value.trim() || 'Custom Neko Skin';
+      const id = ($('id').value.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')).replace(/^-|-$/g, '') || 'custom-neko-skin';
+      const accentRgb = hexToRgb(state.accent).join(', ');
+      const dockBg = state.surfaceMode === 'glass' || state.surfaceMode === 'frosted'
+        ? rgba(state.bgSurface, 0.58)
+        : rgba(state.bgSurface, 0.92);
+
+      const paletteObj = {
+        accent: state.accent,
+        accentMuted: state.accentMuted,
+        accentRgb,
+        bgDark: state.bgDark,
+        bgSurface: state.bgSurface,
+        bgSurfaceSubtle: state.bgSurfaceSubtle,
+        dockBg,
+        userBubbleBg: state.userBubbleBg,
+        aiBubbleBg: state.aiBubbleBg,
+      };
+
       const cardRadius = Number($('cardRadius').value) || 16;
       const bubbleRadius = Number($('bubbleRadius').value) || 16;
       const dockRadius = Number($('dockRadius').value) || 22;
@@ -638,35 +903,23 @@
         version: $('version').value.trim() || '1.0.0',
         description: $('description').value.trim() || 'Custom NekoChat theme pack.',
         badge: $('badge').value.trim() || 'Custom',
-        baseSkin: $('baseSkin').value,
+        baseSkin: state.baseSkin,
         supportsBuiltInPalettes: true,
         defaultPaletteId: `${id}-default`,
-        tags: ['custom', $('baseSkin').value],
+        tags: ['custom', state.baseSkin, state.surfaceMode],
         palette: paletteObj,
-        palettes: [
-          {
-            id: `${id}-default`,
-            name,
-            ...paletteObj,
-          },
-        ],
+        palettes: [{ id: `${id}-default`, name, ...paletteObj }],
         surfaces: {
-          surfaceMode: $('surfaceMode').value,
+          surfaceMode: state.surfaceMode,
           cardFrameStyle: $('cardFrameStyle').value,
-          screenBg: paletteObj.bgDark,
-          surfaceBg: paletteObj.bgSurface,
-          surfaceSubtleBg: paletteObj.bgSurfaceSubtle,
-          userBubbleBg: paletteObj.userBubbleBg,
-          aiBubbleBg: paletteObj.aiBubbleBg,
+          screenBg: state.bgDark,
+          surfaceBg: state.bgSurface,
+          surfaceSubtleBg: state.bgSurfaceSubtle,
+          userBubbleBg: state.userBubbleBg,
+          aiBubbleBg: state.aiBubbleBg,
         },
-        geometry: {
-          cardRadius,
-          bubbleRadius,
-          dockRadius,
-        },
-        layout: {
-          composerStyle: $('composerStyle').value,
-        },
+        geometry: { cardRadius, bubbleRadius, dockRadius },
+        layout: { composerStyle: $('composerStyle').value },
         dock: {
           placement: $('dockPlacement').value,
           indicatorStyle: $('indicatorStyle').value,
@@ -678,114 +931,127 @@
     function render() {
       const pack = buildPack();
       const p = pack.palette;
-      const frame = $('phoneFrame');
-      frame.style.background = p.bgDark;
-      $('phoneHeader').style.background = p.bgSurface;
+      const isGlass = pack.surfaces.surfaceMode === 'glass' || pack.surfaces.surfaceMode === 'frosted';
+      const frameStyle = pack.surfaces.cardFrameStyle;
+
+      $('cardRadVal').textContent = pack.geometry.cardRadius;
+      $('bubbleRadVal').textContent = pack.geometry.bubbleRadius;
+      $('dockRadVal').textContent = pack.dock.radius;
+
+      // Ambient wallpaper glow for Glassy / Frosted
+      $('phoneFrame').style.background = p.bgDark;
+      $('ambientBg').style.opacity = isGlass ? '1' : '0';
+      $('blob1').style.background = rgba(p.accent, pack.surfaces.surfaceMode === 'frosted' ? 0.32 : 0.24);
+      $('blob2').style.background = rgba(p.accentMuted, 0.22);
+
+      $('phoneHeader').style.background = isGlass ? rgba(p.bgSurface, 0.55) : p.bgSurface;
       $('previewTitle').textContent = pack.name;
       const badge = $('previewBadge');
       badge.textContent = pack.badge;
-      badge.style.background = `rgba(${p.accentRgb}, 0.16)`;
+      badge.style.background = rgba(p.accent, 0.16);
       badge.style.color = p.accent;
-      badge.style.border = `1px solid rgba(${p.accentRgb}, 0.4)`;
+      badge.style.border = `1px solid ${rgba(p.accent, 0.4)}`;
 
-      const card = $('previewCard');
-      card.style.background = p.bgSurface;
-      card.style.borderRadius = `${pack.geometry.cardRadius}px`;
-      const frameStyle = pack.surfaces.cardFrameStyle;
-      card.style.border = frameStyle === 'neon_frame'
-        ? `1.5px solid ${p.accent}`
-        : '1px solid rgba(255,255,255,0.1)';
-      card.style.borderLeft = frameStyle === 'accent_left'
-        ? `4px solid ${p.accent}`
-        : card.style.border;
-      card.style.boxShadow = frameStyle === 'neon_frame'
-        ? `0 0 18px rgba(${p.accentRgb}, 0.25)`
-        : frameStyle === 'keycap'
-          ? '0 4px 0 rgba(0,0,0,0.45)'
-          : 'none';
+      // Cards
+      const cardBg = isGlass
+        ? rgba(p.bgSurface, pack.surfaces.surfaceMode === 'frosted' ? 0.48 : 0.36)
+        : p.bgSurface;
+      const cardBlur = isGlass ? 'blur(18px)' : 'none';
 
-      $('previewAvatar').style.background = p.bgSurfaceSubtle;
-      const tag = $('previewTag');
-      tag.style.background = `rgba(${p.accentRgb}, 0.14)`;
-      tag.style.color = p.accent;
+      ['previewCard1', 'previewCard2'].forEach((cid, idx) => {
+        const card = $(cid);
+        card.style.background = cardBg;
+        card.style.backdropFilter = cardBlur;
+        card.style.webkitBackdropFilter = cardBlur;
+        card.style.borderRadius = `${pack.geometry.cardRadius}px`;
+        card.style.border = frameStyle === 'neon_frame'
+          ? `1.5px solid ${p.accent}`
+          : frameStyle === 'glass_rim' || isGlass
+            ? '1px solid rgba(255,255,255,0.22)'
+            : '1px solid rgba(255,255,255,0.08)';
+        card.style.borderLeft = frameStyle === 'accent_left' ? `4px solid ${p.accent}` : card.style.border;
+        card.style.boxShadow = frameStyle === 'neon_frame'
+          ? `0 0 18px ${rgba(p.accent, 0.25)}`
+          : frameStyle === 'keycap'
+            ? '0 4px 0 rgba(0,0,0,0.45)'
+            : isGlass
+              ? 'inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 24px rgba(0,0,0,0.28)'
+              : 'none';
+        const art = $(idx === 0 ? 'charArt1' : 'charArt2');
+        art.style.background = isGlass ? rgba(p.bgSurfaceSubtle, 0.65) : p.bgSurfaceSubtle;
+        const cb = $(idx === 0 ? 'charBadge1' : 'charBadge2');
+        cb.style.background = rgba(p.accent, 0.2);
+        cb.style.color = p.accent;
+      });
 
+      ['miniTag1', 'miniTag2', 'miniTag3', 'miniTag4'].forEach((tid) => {
+        $(tid).style.background = rgba(p.accent, 0.14);
+        $(tid).style.color = p.accent;
+      });
+
+      // Bubbles
       const aiB = $('previewAiBubble');
-      aiB.style.background = p.aiBubbleBg;
+      aiB.style.background = isGlass ? rgba(p.aiBubbleBg, 0.45) : p.aiBubbleBg;
+      aiB.style.backdropFilter = cardBlur;
       aiB.style.borderRadius = `${pack.geometry.bubbleRadius}px`;
+      aiB.style.borderColor = isGlass ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.08)';
 
       const userB = $('previewUserBubble');
-      userB.style.background = p.userBubbleBg;
+      userB.style.background = isGlass ? rgba(p.userBubbleBg, 0.55) : p.userBubbleBg;
+      userB.style.backdropFilter = cardBlur;
       userB.style.borderRadius = `${pack.geometry.bubbleRadius}px`;
-      userB.style.borderColor = `rgba(${p.accentRgb}, 0.35)`;
+      userB.style.borderColor = rgba(p.accent, 0.38);
 
+      // Composer
       const comp = $('previewComposer');
-      comp.style.background = p.bgSurface;
-      comp.style.borderRadius = pack.layout.composerStyle === 'classic_pill' || pack.layout.composerStyle === 'material_pill' ? '999px' : '14px';
+      const cStyle = pack.layout.composerStyle;
+      comp.style.background = isGlass ? rgba(p.bgSurface, 0.52) : p.bgSurface;
+      comp.style.backdropFilter = cardBlur;
+      comp.style.borderRadius = cStyle === 'classic_pill' || cStyle === 'material_pill' || cStyle === 'ios_glass' ? '999px' : '14px';
+      $('macroKeys').style.display = cStyle === 'bento_macropad' ? 'flex' : 'none';
       const sendBtn = $('previewSendBtn');
       sendBtn.style.background = p.accent;
       sendBtn.style.color = '#0b0d12';
+      sendBtn.style.borderRadius = cStyle === 'bento_macropad' ? '8px' : '999px';
 
+      // Dock
       const dockWrap = $('previewDockWrap');
       const dock = $('previewDock');
       const isFloating = pack.dock.placement === 'floating';
       dockWrap.style.padding = isFloating ? '0 12px 12px' : '0';
       dock.style.background = p.dockBg;
+      dock.style.backdropFilter = isGlass ? 'blur(18px)' : 'none';
       dock.style.borderRadius = isFloating ? `${pack.dock.radius}px` : '0px';
 
       const dockActive = $('dockActive');
-      dockActive.style.background = pack.dock.indicatorStyle === 'pill' || pack.dock.indicatorStyle === 'filled_block'
-        ? `rgba(${p.accentRgb}, 0.18)`
-        : 'transparent';
+      const ind = pack.dock.indicatorStyle;
+      dockActive.style.background = ind === 'pill' || ind === 'filled_block' ? rgba(p.accent, 0.18) : 'transparent';
       dockActive.style.color = p.accent;
-      dockActive.style.borderBottom = pack.dock.indicatorStyle === 'underline' ? `2px solid ${p.accent}` : 'none';
-      dockActive.style.borderTop = pack.dock.indicatorStyle === 'top_line' ? `2px solid ${p.accent}` : 'none';
+      dockActive.style.borderBottom = ind === 'underline' ? `2px solid ${p.accent}` : 'none';
+      dockActive.style.borderTop = ind === 'top_line' ? `2px solid ${p.accent}` : 'none';
 
       $('jsonOut').textContent = JSON.stringify(pack, null, 2);
     }
 
-    function wireColorPair(textId, pickerId) {
-      $(pickerId).addEventListener('input', (e) => {
-        $(textId).value = e.target.value;
-        render();
-      });
-      $(textId).addEventListener('input', (e) => {
-        if (/^#[0-9a-fA-F]{6}$/.test(e.target.value.trim())) {
-          $(pickerId).value = e.target.value.trim();
-        }
-        render();
-      });
+    function showToast(msg) {
+      $('statusToast').textContent = msg;
+      setTimeout(() => { $('statusToast').textContent = ''; }, 2200);
     }
 
-    [
-      ['accent', 'accentPicker'],
-      ['accentMuted', 'accentMutedPicker'],
-      ['bgDark', 'bgDarkPicker'],
-      ['bgSurface', 'bgSurfacePicker'],
-      ['bgSurfaceSubtle', 'bgSurfaceSubtlePicker'],
-      ['aiBubbleBg', 'aiBubbleBgPicker'],
-      ['userBubbleBg', 'userBubbleBgPicker'],
-    ].forEach(([t, p]) => wireColorPair(t, p));
+    $('accentPicker').addEventListener('input', (e) => { state.accent = e.target.value; state.paletteId = 'custom'; renderPaletteChips(); render(); });
+    $('bgDarkPicker').addEventListener('input', (e) => { state.bgDark = e.target.value; state.paletteId = 'custom'; renderPaletteChips(); render(); });
+    $('bgSurfacePicker').addEventListener('input', (e) => { state.bgSurface = e.target.value; state.aiBubbleBg = e.target.value; state.paletteId = 'custom'; renderPaletteChips(); render(); });
+    $('userBubbleBgPicker').addEventListener('input', (e) => { state.userBubbleBg = e.target.value; state.paletteId = 'custom'; renderPaletteChips(); render(); });
+    $('id').addEventListener('input', () => { state.idEdited = true; render(); });
+    $('name').addEventListener('input', () => {
+      if (!state.idEdited) $('id').value = $('name').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      render();
+    });
 
     document.querySelectorAll('#tab-studio input, #tab-studio select').forEach((el) => {
       el.addEventListener('input', render);
       el.addEventListener('change', render);
     });
-
-    function showToast(msg) {
-      $('statusToast').textContent = msg;
-      setTimeout(() => { $('statusToast').textContent = ''; }, 2400);
-    }
-
-    window.applyPreset = function (key) {
-      const preset = PRESETS[key];
-      if (!preset) return;
-      Object.entries(preset).forEach(([k, v]) => {
-        if ($(k)) $(k).value = v;
-        if ($(k + 'Picker') && /^#[0-9a-fA-F]{6}$/.test(v)) $(k + 'Picker').value = v;
-      });
-      render();
-      showToast(`Loaded ${preset.name}`);
-    };
 
     window.copyJson = async function () {
       await navigator.clipboard.writeText($('jsonOut').textContent);
@@ -809,21 +1075,23 @@
       if (!raw) return;
       try {
         const parsed = JSON.parse(raw);
-        if (parsed.id) $('id').value = parsed.id;
+        if (parsed.id) { $('id').value = parsed.id; state.idEdited = true; }
         if (parsed.name) $('name').value = parsed.name;
         if (parsed.author) $('author').value = parsed.author;
         if (parsed.version) $('version').value = parsed.version;
         if (parsed.badge) $('badge').value = parsed.badge;
         if (parsed.description) $('description').value = parsed.description;
-        if (parsed.baseSkin) $('baseSkin').value = parsed.baseSkin;
+        if (parsed.baseSkin) selectSkin(parsed.baseSkin);
+        if (parsed.surfaces?.surfaceMode) selectSurface(parsed.surfaces.surfaceMode, true);
         const pal = parsed.palette || (Array.isArray(parsed.palettes) ? parsed.palettes[0] : null);
         if (pal) {
-          ['accent', 'accentMuted', 'bgDark', 'bgSurface', 'bgSurfaceSubtle', 'aiBubbleBg', 'userBubbleBg', 'dockBg'].forEach((k) => {
-            if (pal[k]) {
-              $(k).value = pal[k];
-              if ($(k + 'Picker') && /^#[0-9a-fA-F]{6}$/.test(pal[k])) $(k + 'Picker').value = pal[k];
-            }
-          });
+          if (pal.accent) { state.accent = pal.accent; $('accentPicker').value = pal.accent; }
+          if (pal.accentMuted) state.accentMuted = pal.accentMuted;
+          if (pal.bgDark) { state.bgDark = pal.bgDark; $('bgDarkPicker').value = pal.bgDark; }
+          if (pal.bgSurface) { state.bgSurface = pal.bgSurface; $('bgSurfacePicker').value = pal.bgSurface; }
+          if (pal.bgSurfaceSubtle) state.bgSurfaceSubtle = pal.bgSurfaceSubtle;
+          if (pal.userBubbleBg) { state.userBubbleBg = pal.userBubbleBg; $('userBubbleBgPicker').value = pal.userBubbleBg; }
+          if (pal.aiBubbleBg) state.aiBubbleBg = pal.aiBubbleBg;
         }
         render();
         showToast('Imported JSON!');
@@ -842,6 +1110,7 @@
       });
     });
 
+    renderPaletteChips();
     render();
   </script>
 </body>
