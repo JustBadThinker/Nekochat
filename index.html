@@ -1046,8 +1046,8 @@
       <!-- LIVE PHONE PREVIEW -->
       <div class="preview-sticky">
         <div class="preview-switcher">
-          <button class="tab-btn active" id="viewBtnDiscover" onclick="setPreviewView('discover')">🧭 Discover</button>
-          <button class="tab-btn" id="viewBtnChats" onclick="setPreviewView('chats')">💬 Chats</button>
+          <button class="tab-btn active" id="viewBtnChats" onclick="setPreviewView('chats')">💬 Chats</button>
+          <button class="tab-btn" id="viewBtnDiscover" onclick="setPreviewView('discover')">🧭 Discover</button>
           <button class="tab-btn" id="viewBtnChat" onclick="setPreviewView('chat')">🎭 Chat Room</button>
           <button class="tab-btn" id="viewBtnSettings" onclick="setPreviewView('settings')">⚙️ Settings</button>
         </div>
@@ -1060,7 +1060,7 @@
 
           <div class="phone-content">
             <!-- PAGE 1: DISCOVER (EXACT NEKOCHAT CATALOG) -->
-            <div class="phone-body" id="pageDiscover">
+            <div class="phone-body hidden" id="pageDiscover">
               <div class="nc-top-bar">
                 <span class="nc-btn-accent nc-mode-btn">▦ Catalog ▾</span>
                 <div style="display:flex;align-items:center;gap:5px;">
@@ -1156,25 +1156,55 @@
               </div>
             </div>
 
-            <!-- PAGE 2: CHATS (STORY TRAY + BENTO CHAT CARDS) -->
-            <div class="phone-body hidden" id="pageChats">
+            <!-- PAGE 2: CHATS (EXACT NEKOCHAT CHATS SCREEN) -->
+            <div class="phone-body" id="pageChats">
               <div class="nc-top-bar">
-                <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:14px;">
-                  <span style="color:var(--nc-accent-text);">🐾</span>
-                  <span id="previewTitle">NekoChat</span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="width:28px;height:28px;border-radius:9px;background:rgba(var(--nc-accent-rgb),0.14);border:1px solid var(--nc-accent);display:grid;place-items:center;font-size:14px;color:var(--nc-accent-text);">🐾</div>
+                  <div>
+                    <div style="font-size:14px;font-weight:800;line-height:1.1;">NekoChat</div>
+                    <div style="font-size:9px;color:var(--nc-text-sec);">AI Companion &amp; Roleplay</div>
+                  </div>
                 </div>
-                <div style="display:flex;align-items:center;gap:6px;">
+                <div style="display:flex;align-items:center;gap:5px;">
                   <span class="nc-btn" style="padding:4px 7px;font-size:10px;">🔔</span>
-                  <span class="nc-pill" style="padding:4px 8px;font-size:9.5px;font-weight:700;">👤 Rei</span>
+                  <span class="nc-pill" style="padding:4px 9px;font-size:9.5px;font-weight:700;color:var(--nc-text);">🧭 Explore</span>
                 </div>
               </div>
 
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:11px;font-weight:800;">⚡ For You &amp; Trending</span>
+                <span class="nc-pill" style="padding:2px 8px;font-size:8.5px;font-weight:700;color:var(--nc-accent-text);">⚡ FYP + 24h Feed</span>
+              </div>
+
               <div class="nc-story-tray">
-                <div class="nc-story-item"><div class="nc-story-ring">🦊</div><span>Kuroha</span></div>
-                <div class="nc-story-item"><div class="nc-story-ring">🤖</div><span>Vesper</span></div>
-                <div class="nc-story-item"><div class="nc-story-ring">🧙‍♀️</div><span>Seraph</span></div>
-                <div class="nc-story-item"><div class="nc-story-ring">⚔️</div><span>Kael</span></div>
-                <div class="nc-story-item"><div class="nc-story-ring">🌸</div><span>Yuki</span></div>
+                <div class="nc-story-item">
+                  <div class="nc-story-ring" style="position:relative;">🦊<span style="position:absolute;bottom:-4px;background:var(--nc-accent);color:var(--nc-on-accent);font-size:7px;font-weight:800;padding:0 4px;border-radius:4px;">FYP</span></div>
+                  <span>Bis - Okegom</span>
+                </div>
+                <div class="nc-story-item">
+                  <div class="nc-story-ring" style="position:relative;">🤖<span style="position:absolute;bottom:-4px;background:var(--nc-accent);color:var(--nc-on-accent);font-size:7px;font-weight:800;padding:0 4px;border-radius:4px;">FYP</span></div>
+                  <span>Mosquito G...</span>
+                </div>
+                <div class="nc-story-item">
+                  <div class="nc-story-ring" style="position:relative;">🤠<span style="position:absolute;bottom:-4px;background:var(--nc-accent);color:var(--nc-on-accent);font-size:7px;font-weight:800;padding:0 4px;border-radius:4px;">FYP</span></div>
+                  <span>Arizona Girl</span>
+                </div>
+                <div style="display:flex;align-items:center;padding-bottom:12px;">
+                  <span class="nc-pill" style="padding:3px 7px;font-size:8px;font-weight:700;white-space:nowrap;">⏱ 24h Trending</span>
+                </div>
+                <div class="nc-story-item"><div class="nc-story-ring">🧔</div><span>Owen Broo...</span></div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;align-items:baseline;gap:6px;">
+                  <span style="font-size:13px;font-weight:800;">My Chats</span>
+                  <span style="font-size:9.5px;color:var(--nc-text-sec);">23 active</span>
+                </div>
+                <div class="nc-pill nc-source-switch">
+                  <span class="nc-source-tab active">⊞</span>
+                  <span class="nc-source-tab">☰</span>
+                </div>
               </div>
 
               <div class="nc-search-row">
@@ -1182,44 +1212,68 @@
                   <span>🔍</span>
                   <span>Search characters or sessions...</span>
                 </div>
-                <span class="nc-pill active" style="padding:4px 8px;font-size:9.5px;font-weight:700;">⊞</span>
+                <span class="nc-btn" style="padding:5px 8px;font-size:9.5px;font-weight:700;">🗃️ Active</span>
               </div>
 
               <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:var(--nc-text-sec);">
-                <span>● Today</span>
-                <span>2 ⌄</span>
+                <span><span style="color:var(--nc-accent-text);">●</span> Today</span>
+                <span>3 ⌄</span>
               </div>
 
-              <div class="nc-discover-grid">
-                <div class="nc-card nc-bento-card" style="background:linear-gradient(145deg,#432371,#faae7b);">
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;">
+                <div class="nc-card nc-bento-card" style="height:152px;background:linear-gradient(145deg,#4c1d95,#ec4899);">
                   <div class="nc-bento-scrim"></div>
-                  <div class="nc-bento-top">
-                    <span class="nc-tok-pill">💬 1</span>
-                    <span class="nc-tok-pill">♡</span>
+                  <div class="nc-bento-top" style="padding:5px;">
+                    <span class="nc-tok-pill" style="font-size:8px;">💬 1</span>
+                    <span class="nc-tok-pill" style="font-size:8px;">♡</span>
                   </div>
-                  <div style="position:relative;z-index:1;text-align:center;font-size:38px;">🦊</div>
-                  <div class="nc-bento-bottom">
-                    <div style="font-size:11.5px;font-weight:800;">Kuroha Tavern</div>
-                    <div style="font-size:9px;color:#facc15;">Created by @kitsuneoni</div>
-                    <div style="display:flex;justify-content:space-between;font-size:8.5px;opacity:0.8;margin-top:3px;">
-                      <span>#RPG</span><span>2m ago</span>
+                  <div style="position:relative;z-index:1;text-align:center;font-size:30px;">🌸</div>
+                  <div class="nc-bento-bottom" style="padding:6px;">
+                    <div style="font-size:9.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Could You Save Her?</div>
+                    <div style="font-size:7.5px;color:var(--nc-accent);">Created by @Dumboy11</div>
+                    <div style="display:flex;justify-content:space-between;font-size:7px;opacity:0.8;margin-top:2px;">
+                      <span>#Anime</span><span>40m ago</span>
                     </div>
                   </div>
                 </div>
-                <div class="nc-card nc-bento-card" style="background:linear-gradient(145deg,#111827,#dc2626);">
+                <div class="nc-card nc-bento-card" style="height:152px;background:linear-gradient(145deg,#1e1b4b,#b45309);">
                   <div class="nc-bento-scrim"></div>
-                  <div class="nc-bento-top">
-                    <span class="nc-tok-pill">💬 3</span>
-                    <span class="nc-tok-pill">♡</span>
+                  <div class="nc-bento-top" style="padding:5px;">
+                    <span class="nc-tok-pill" style="font-size:8px;">💬 1</span>
+                    <span class="nc-tok-pill" style="font-size:8px;">♡</span>
                   </div>
-                  <div style="position:relative;z-index:1;text-align:center;font-size:38px;">⚔️</div>
-                  <div class="nc-bento-bottom">
-                    <div style="font-size:11.5px;font-weight:800;">Infinite Spire RPG</div>
-                    <div style="font-size:9px;color:#facc15;">Created by @merkx</div>
-                    <div style="display:flex;justify-content:space-between;font-size:8.5px;opacity:0.8;margin-top:3px;">
-                      <span>#Fantasy</span><span>1h ago</span>
+                  <div style="position:relative;z-index:1;text-align:center;font-size:30px;">⚔️</div>
+                  <div class="nc-bento-bottom" style="padding:6px;">
+                    <div style="font-size:9.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">PICK ME UP! — LIVI...</div>
+                    <div style="font-size:7.5px;color:var(--nc-accent);">Created by @Merkash</div>
+                    <div style="display:flex;justify-content:space-between;font-size:7px;opacity:0.8;margin-top:2px;">
+                      <span>#RPG</span><span>5h ago</span>
                     </div>
                   </div>
+                </div>
+                <div class="nc-card nc-bento-card" style="height:152px;background:linear-gradient(145deg,#7f1d1d,#111827);">
+                  <div class="nc-bento-scrim"></div>
+                  <div class="nc-bento-top" style="padding:5px;">
+                    <span class="nc-tok-pill" style="font-size:8px;">💬 1</span>
+                    <span class="nc-tok-pill" style="font-size:8px;">♡</span>
+                  </div>
+                  <div style="position:relative;z-index:1;text-align:center;font-size:30px;">🎴</div>
+                  <div class="nc-bento-bottom" style="padding:6px;">
+                    <div style="font-size:9.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Kakegurui RPG</div>
+                    <div style="font-size:7.5px;color:var(--nc-accent);">Created by @shycat4</div>
+                    <div style="display:flex;justify-content:space-between;font-size:7px;opacity:0.8;margin-top:2px;">
+                      <span>#gambler</span><span>7h ago</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:6px;margin-top:2px;font-size:10px;color:var(--nc-text-sec);">
+                <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--nc-border);">
+                  <span><span style="color:var(--nc-accent-text);">●</span> 29 Nov 2026</span><span>2 &gt;</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--nc-border);">
+                  <span><span style="color:var(--nc-accent-text);">●</span> 27 Nov 2026</span><span>2 &gt;</span>
                 </div>
               </div>
             </div>
@@ -1328,8 +1382,8 @@
             <!-- CAPSULE DOCK -->
             <div id="previewDockWrap" style="padding: 0 10px 10px;">
               <div class="preview-dock" id="previewDock">
-                <span class="dock-item" id="dockChats" onclick="setPreviewView('chats')"><span>💬</span><span>Chats</span></span>
-                <span class="dock-item active" id="dockDiscover" onclick="setPreviewView('discover')"><span>🧭</span><span>Discover</span></span>
+                <span class="dock-item active" id="dockChats" onclick="setPreviewView('chats')"><span>💬</span><span>Chats</span></span>
+                <span class="dock-item" id="dockDiscover" onclick="setPreviewView('discover')"><span>🧭</span><span>Discover</span></span>
                 <span class="dock-item" id="dockChat" onclick="setPreviewView('chat')"><span>🎭</span><span>Chat</span></span>
                 <span class="dock-item" id="dockSettings" onclick="setPreviewView('settings')"><span>⚙️</span><span>Settings</span></span>
               </div>
@@ -1828,6 +1882,7 @@
       frame.style.setProperty('--nc-subtle', isGlass ? rgba(p.bgSurfaceSubtle, 0.58) : p.bgSurfaceSubtle);
       frame.style.setProperty('--nc-accent', p.accent);
       frame.style.setProperty('--nc-accent-muted', p.accentMuted);
+      frame.style.setProperty('--nc-accent-rgb', hexToRgb(p.accent).join(', '));
       frame.style.setProperty('--nc-text', cardText);
       frame.style.setProperty('--nc-text-sec', secText);
       frame.style.setProperty('--nc-text-muted', mutedText);
