@@ -312,18 +312,47 @@
       color: #cbd5e1;
     }
 
-    /* LIVE NEKOCHAT PHONE PREVIEW */
+    /* LIVE NEKOCHAT PHONE PREVIEW (CSS-variable driven, matches actual NekoChat UI) */
     .preview-sticky { position: sticky; top: 74px; }
     .preview-switcher {
       display: flex;
       justify-content: center;
+      flex-wrap: wrap;
       gap: 6px;
       margin-bottom: 12px;
     }
     .phone-frame {
+      --nc-bg: #0c0e14;
+      --nc-surface: #12151e;
+      --nc-subtle: #181c28;
+      --nc-accent: #d4ff00;
+      --nc-accent-muted: #99cc00;
+      --nc-text: #f8fafc;
+      --nc-text-sec: #94a3b8;
+      --nc-text-muted: #64748b;
+      --nc-border: rgba(255, 255, 255, 0.1);
+      --nc-on-accent: #0b0d12;
+      --nc-accent-text: #d4ff00;
+      --nc-card-radius: 16px;
+      --nc-btn-radius: 12px;
+      --nc-pill-radius: 999px;
+      --nc-input-radius: 12px;
+      --nc-bubble-radius: 16px;
+      --nc-dock-radius: 22px;
+      --nc-bw: 1px;
+      --nc-border-color: rgba(255, 255, 255, 0.1);
+      --nc-shadow: none;
+      --nc-btn-shadow: none;
+      --nc-blur: none;
+      --nc-user-bubble: #1d2414;
+      --nc-ai-bubble: #12151e;
+      --nc-user-text: #f8fafc;
+      --nc-ai-text: #f8fafc;
+      --nc-dock-bg: rgba(18, 20, 26, 0.92);
+
       position: relative;
       width: 100%;
-      max-width: 390px;
+      max-width: 396px;
       margin: 0 auto;
       border-radius: 30px;
       border: 2px solid rgba(255, 255, 255, 0.16);
@@ -331,7 +360,9 @@
       box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62);
       display: flex;
       flex-direction: column;
-      min-height: 615px;
+      height: 660px;
+      background: var(--nc-bg);
+      color: var(--nc-text);
       transition: background 0.2s ease, color 0.2s ease;
     }
     .ambient-bg {
@@ -353,92 +384,396 @@
       display: flex;
       flex-direction: column;
       flex: 1;
-    }
-    .phone-header {
-      padding: 14px 16px 11px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 13px;
-      font-weight: 700;
-      backdrop-filter: blur(14px);
+      min-height: 0;
     }
     .phone-body {
       flex: 1;
-      padding: 14px;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px 12px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 9px;
     }
-    .discover-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
+    .phone-body::-webkit-scrollbar { width: 4px; }
+    .phone-body::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.25); border-radius: 4px; }
+
+    /* Shared CSS-driven NekoChat Primitives */
+    .nc-card {
+      background: var(--nc-surface);
+      color: var(--nc-text);
+      border-radius: var(--nc-card-radius);
+      border: var(--nc-bw) solid var(--nc-border-color);
+      box-shadow: var(--nc-shadow);
+      backdrop-filter: var(--nc-blur);
+      -webkit-backdrop-filter: var(--nc-blur);
+      transition: all 0.18s ease;
     }
-    .char-card {
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      position: relative;
-      transition: all 0.2s ease;
+    .nc-btn {
+      background: var(--nc-subtle);
+      color: var(--nc-text);
+      border-radius: var(--nc-btn-radius);
+      border: var(--nc-bw) solid var(--nc-border-color);
+      box-shadow: var(--nc-btn-shadow);
+      backdrop-filter: var(--nc-blur);
+      -webkit-backdrop-filter: var(--nc-blur);
+      transition: all 0.18s ease;
     }
-    .char-art {
-      height: 102px;
-      border-radius: 8px;
-      display: grid;
-      place-items: center;
-      font-size: 32px;
-      position: relative;
-      overflow: hidden;
+    .nc-btn-accent {
+      background: var(--nc-accent);
+      color: var(--nc-on-accent);
+      border-radius: var(--nc-btn-radius);
+      border: var(--nc-bw) solid var(--nc-border-color);
+      box-shadow: var(--nc-btn-shadow);
     }
-    .char-badge {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      font-size: 9px;
-      font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 999px;
+    .nc-pill {
+      background: var(--nc-subtle);
+      color: var(--nc-text-sec);
+      border-radius: var(--nc-pill-radius);
+      border: 1px solid var(--nc-border-color);
+      transition: all 0.18s ease;
     }
-    .char-name { font-size: 13px; font-weight: 700; }
-    .char-sub { font-size: 11px; opacity: 0.78; }
-    .tag-row { display: flex; gap: 4px; flex-wrap: wrap; }
-    .mini-tag {
-      font-size: 9.5px;
-      font-weight: 700;
-      padding: 2px 6px;
-      border-radius: 999px;
+    .nc-pill.active {
+      background: var(--nc-accent);
+      color: var(--nc-on-accent);
+      border-color: var(--nc-accent);
+    }
+    .nc-input {
+      background: var(--nc-subtle);
+      color: var(--nc-text);
+      border-radius: var(--nc-input-radius);
+      border: var(--nc-bw) solid var(--nc-border-color);
+      transition: all 0.18s ease;
     }
 
-    .bubble {
-      max-width: 84%;
-      padding: 10px 13px;
-      font-size: 13px;
-      line-height: 1.45;
-      transition: all 0.2s ease;
+    /* Frame overrides synced with themes/index.ts */
+    .frame-win95_bevel .nc-card,
+    .frame-win95_bevel .nc-btn,
+    .frame-win95_bevel .nc-btn-accent {
+      border-top: 2px solid rgba(255, 255, 255, 0.88) !important;
+      border-left: 2px solid rgba(255, 255, 255, 0.88) !important;
+      border-right: 2px solid rgba(0, 0, 0, 0.72) !important;
+      border-bottom: 2px solid rgba(0, 0, 0, 0.72) !important;
     }
-    .bubble.ai { align-self: flex-start; }
-    .bubble.user { align-self: flex-end; }
-    .chat-meta {
-      font-size: 10.5px;
-      font-weight: 700;
-      opacity: 0.72;
-      margin-bottom: 3px;
+    .frame-win95_bevel .nc-input {
+      border-top: 2px solid rgba(0, 0, 0, 0.72) !important;
+      border-left: 2px solid rgba(0, 0, 0, 0.72) !important;
+      border-right: 2px solid rgba(255, 255, 255, 0.85) !important;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.85) !important;
     }
+    .frame-accent_left .nc-card { border-left: 4px solid var(--nc-accent) !important; }
+    .frame-hud_dual_edge .nc-card {
+      border-top: 2px solid var(--nc-accent) !important;
+      border-bottom: 2px solid var(--nc-accent-muted) !important;
+    }
+    .frame-keycap .nc-card { border-bottom-width: 3.5px !important; border-bottom-color: rgba(0, 0, 0, 0.52) !important; }
+    .frame-glass_rim .nc-card { border-top-color: rgba(255, 255, 255, 0.42) !important; }
 
-    .preview-composer {
-      margin: 0 12px 10px;
-      padding: 8px 10px;
+    /* ── DISCOVER PAGE ── */
+    .nc-top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      font-size: 12px;
-      transition: all 0.2s ease;
+      gap: 6px;
     }
-    .macropad-keys { display: flex; gap: 5px; align-items: center; }
+    .nc-mode-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .nc-source-switch {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      gap: 2px;
+    }
+    .nc-source-tab {
+      padding: 4px 8px;
+      font-size: 9.5px;
+      font-weight: 700;
+      border-radius: calc(var(--nc-btn-radius) - 2px);
+    }
+    .nc-source-tab.active {
+      background: var(--nc-accent);
+      color: var(--nc-on-accent);
+    }
+    .nc-search-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nc-search-box {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      font-size: 10.5px;
+      color: var(--nc-text-sec);
+    }
+    .nc-enter-kbd {
+      font-size: 8px;
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--nc-border);
+      color: var(--nc-text-muted);
+    }
+    .nc-filter-strip {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .nc-filter-strip::-webkit-scrollbar { display: none; }
+    .nc-filter-chip {
+      padding: 4px 9px;
+      font-size: 9.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .nc-discover-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+    .nc-char-card {
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .nc-char-art {
+      height: 112px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      font-size: 40px;
+      overflow: hidden;
+    }
+    .nc-art-badge-left {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 8.5px;
+      font-weight: 800;
+    }
+    .nc-sfw-pill {
+      background: #059669;
+      color: #ffffff;
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+    .nc-tok-pill {
+      background: rgba(12, 14, 20, 0.72);
+      color: #f8fafc;
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+    .nc-art-bookmark {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(12, 14, 20, 0.65);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+    }
+    .nc-char-body {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .nc-char-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--nc-text);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nc-char-subtitle {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--nc-accent-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nc-creator-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 9px;
+      color: var(--nc-text-muted);
+    }
+    .nc-follow-pill {
+      padding: 2px 6px;
+      font-size: 8.5px;
+      font-weight: 700;
+    }
+    .nc-char-bio {
+      font-size: 9.5px;
+      color: var(--nc-text-sec);
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .nc-tag-row { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 2px; }
+    .nc-mini-tag {
+      font-size: 8.5px;
+      font-weight: 600;
+      padding: 1.5px 5px;
+      border-radius: 4px;
+      background: var(--nc-subtle);
+      color: var(--nc-text-sec);
+      border: 1px solid var(--nc-border);
+    }
+    .nc-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 6px;
+      margin-top: auto;
+      border-top: 1px solid var(--nc-border);
+      font-size: 9.5px;
+      color: var(--nc-text-muted);
+    }
+    .nc-play-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    /* ── CHATS PAGE ── */
+    .nc-story-tray {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 2px 0;
+    }
+    .nc-story-tray::-webkit-scrollbar { display: none; }
+    .nc-story-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 9px;
+      color: var(--nc-text-sec);
+      flex-shrink: 0;
+    }
+    .nc-story-ring {
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      padding: 2px;
+      border: 2px solid var(--nc-accent);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      background: var(--nc-subtle);
+    }
+    .nc-bento-card {
+      position: relative;
+      height: 175px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .nc-bento-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.86) 100%);
+      pointer-events: none;
+    }
+    .nc-bento-top {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      justify-content: space-between;
+      padding: 7px;
+      font-size: 9px;
+      color: #ffffff;
+    }
+    .nc-bento-bottom {
+      position: relative;
+      z-index: 1;
+      padding: 8px;
+      color: #ffffff;
+    }
+
+    /* ── CHAT ROOM PAGE ── */
+    .nc-chat-header {
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--nc-border);
+      background: var(--nc-surface);
+      backdrop-filter: var(--nc-blur);
+    }
+    .bubble {
+      max-width: 85%;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      border-radius: var(--nc-bubble-radius);
+      box-shadow: var(--nc-shadow);
+      backdrop-filter: var(--nc-blur);
+      transition: all 0.18s ease;
+    }
+    .bubble.ai {
+      align-self: flex-start;
+      background: var(--nc-ai-bubble);
+      color: var(--nc-ai-text);
+      border: var(--nc-bw) solid var(--nc-border-color);
+    }
+    .bubble.user {
+      align-self: flex-end;
+      background: var(--nc-user-bubble);
+      color: var(--nc-user-text);
+      border: var(--nc-bw) solid var(--nc-border-color);
+    }
+    .chat-meta {
+      font-size: 10px;
+      font-weight: 800;
+      opacity: 0.78;
+      margin-bottom: 3px;
+    }
+    .preview-composer {
+      margin: 0 10px 8px;
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      font-size: 11.5px;
+    }
+    .macropad-keys { display: flex; gap: 4px; align-items: center; }
     .macro-key {
       width: 24px;
       height: 24px;
@@ -446,28 +781,62 @@
       display: grid;
       place-items: center;
       font-size: 11px;
-      background: rgba(128, 128, 128, 0.16);
-      border: 1px solid rgba(128, 128, 128, 0.25);
+      background: var(--nc-subtle);
+      border: 1px solid var(--nc-border);
+      color: var(--nc-text);
     }
 
+    /* ── SETTINGS PAGE ── */
+    .nc-settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+    .nc-bento-tile {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 92px;
+      gap: 6px;
+    }
+    .nc-tile-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--nc-subtle);
+      border: 1px solid var(--nc-border);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+    }
+
+    /* ── CAPSULE DOCK ── */
     .preview-dock {
       display: flex;
       justify-content: space-around;
       align-items: center;
-      padding: 8px 10px;
-      font-size: 10.5px;
+      padding: 6px 8px;
+      font-size: 10px;
       font-weight: 700;
+      background: var(--nc-dock-bg);
+      color: var(--nc-text);
+      border-radius: var(--nc-dock-radius);
+      border: var(--nc-bw) solid var(--nc-border-color);
+      box-shadow: var(--nc-shadow);
+      backdrop-filter: var(--nc-blur);
       transition: all 0.2s ease;
     }
     .dock-item {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 2px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      opacity: 0.68;
+      gap: 1px;
+      padding: 5px 12px;
+      border-radius: var(--nc-pill-radius);
+      opacity: 0.65;
       cursor: pointer;
+      transition: all 0.15s ease;
     }
     .dock-item.active { opacity: 1; }
 
@@ -677,9 +1046,10 @@
       <!-- LIVE PHONE PREVIEW -->
       <div class="preview-sticky">
         <div class="preview-switcher">
-          <button class="tab-btn active" id="viewBtnBoth" onclick="setPreviewView('both')">✨ Mixed Preview</button>
-          <button class="tab-btn" id="viewBtnDiscover" onclick="setPreviewView('discover')">🃏 Discover</button>
-          <button class="tab-btn" id="viewBtnChat" onclick="setPreviewView('chat')">💬 Chat</button>
+          <button class="tab-btn active" id="viewBtnDiscover" onclick="setPreviewView('discover')">🧭 Discover</button>
+          <button class="tab-btn" id="viewBtnChats" onclick="setPreviewView('chats')">💬 Chats</button>
+          <button class="tab-btn" id="viewBtnChat" onclick="setPreviewView('chat')">🎭 Chat Room</button>
+          <button class="tab-btn" id="viewBtnSettings" onclick="setPreviewView('settings')">⚙️ Settings</button>
         </div>
 
         <div class="phone-frame" id="phoneFrame">
@@ -689,66 +1059,279 @@
           </div>
 
           <div class="phone-content">
-            <div class="phone-header" id="phoneHeader">
-              <span id="previewTitle">Midnight Cyber</span>
-              <span id="previewBadge" style="font-size:10.5px;padding:2px 8px;border-radius:999px;">Custom</span>
-            </div>
-
-            <div class="phone-body">
-              <div class="discover-grid" id="discoverSection">
-                <div class="char-card" id="previewCard1">
-                  <div class="char-art" id="charArt1">
-                    <span>🦊</span>
-                    <span class="char-badge" id="charBadge1">Chub</span>
+            <!-- PAGE 1: DISCOVER (EXACT NEKOCHAT CATALOG) -->
+            <div class="phone-body" id="pageDiscover">
+              <div class="nc-top-bar">
+                <span class="nc-btn-accent nc-mode-btn">▦ Catalog ▾</span>
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <div class="nc-pill nc-source-switch">
+                    <span class="nc-source-tab">JanitorAI</span>
+                    <span class="nc-source-tab active">Chub.ai</span>
                   </div>
-                  <div class="char-name">Kuroha</div>
-                  <div class="char-sub">Neon Tavern Keeper</div>
-                  <div class="tag-row">
-                    <span class="mini-tag" id="miniTag1">Fantasy</span>
-                    <span class="mini-tag" id="miniTag2">Cozy</span>
-                  </div>
-                </div>
-                <div class="char-card" id="previewCard2">
-                  <div class="char-art" id="charArt2">
-                    <span>🤖</span>
-                    <span class="char-badge" id="charBadge2">Local</span>
-                  </div>
-                  <div class="char-name">Vesper-7</div>
-                  <div class="char-sub">Orbital Navigator</div>
-                  <div class="tag-row">
-                    <span class="mini-tag" id="miniTag3">Sci-Fi</span>
-                    <span class="mini-tag" id="miniTag4">Lore</span>
-                  </div>
+                  <span class="nc-btn" style="padding:4px 7px;font-size:10px;">↻</span>
                 </div>
               </div>
 
-              <div id="chatSection" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="nc-search-row">
+                <div class="nc-input nc-search-box">
+                  <span>🔍</span>
+                  <span style="flex:1;">Search characters, tags...</span>
+                  <span class="nc-enter-kbd">Enter</span>
+                </div>
+                <span class="nc-btn" style="padding:5px 8px;font-size:11px;">🎛️</span>
+              </div>
+
+              <div class="nc-filter-strip">
+                <span class="nc-pill active nc-filter-chip">✨ Explore All</span>
+                <span class="nc-pill nc-filter-chip">🔖 Library (22)</span>
+                <span class="nc-pill nc-filter-chip">🔥 Trending ▾</span>
+                <span class="nc-pill nc-filter-chip">👁️ SFW</span>
+                <span class="nc-pill nc-filter-chip">All Tags</span>
+              </div>
+
+              <div class="nc-discover-grid">
+                <div class="nc-card nc-char-card">
+                  <div class="nc-char-art" style="background:linear-gradient(135deg,#3b2f63,#d97757);">
+                    <span>🦊</span>
+                    <div class="nc-art-badge-left">
+                      <span class="nc-sfw-pill">SFW</span>
+                      <span class="nc-tok-pill">⚡ 1.1k</span>
+                    </div>
+                    <span class="nc-art-bookmark">🔖</span>
+                  </div>
+                  <div class="nc-char-body">
+                    <div class="nc-char-title">Kuroha, Lantern Keeper</div>
+                    <div class="nc-char-subtitle">Kuroha — Cozy Tavern RPG</div>
+                    <div class="nc-creator-row">
+                      <span>by @kitsuneoni</span>
+                      <span class="nc-pill nc-follow-pill">+ Follow</span>
+                    </div>
+                    <div class="nc-char-bio">A diplomatic midnight tavern tucked between starlit alleys where travelers trade secrets.</div>
+                    <div class="nc-tag-row">
+                      <span class="nc-mini-tag">#Fantasy</span>
+                      <span class="nc-mini-tag">#Cozy</span>
+                      <span class="nc-mini-tag">+3</span>
+                    </div>
+                    <div class="nc-card-footer">
+                      <span>♡ 25 · 💬 25</span>
+                      <div style="display:flex;gap:4px;align-items:center;">
+                        <span class="nc-btn" style="width:24px;height:24px;display:grid;place-items:center;font-size:10px;">♡</span>
+                        <span class="nc-btn-accent nc-play-btn">▶</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="nc-card nc-char-card">
+                  <div class="nc-char-art" style="background:linear-gradient(135deg,#0f172a,#0284c7);">
+                    <span>🤖</span>
+                    <div class="nc-art-badge-left">
+                      <span class="nc-sfw-pill">SFW</span>
+                      <span class="nc-tok-pill">⚡ 840</span>
+                    </div>
+                    <span class="nc-art-bookmark">🔖</span>
+                  </div>
+                  <div class="nc-char-body">
+                    <div class="nc-char-title">Vesper-7 Orbital AI</div>
+                    <div class="nc-char-subtitle">Vesper-7 — Deep Space</div>
+                    <div class="nc-creator-row">
+                      <span>by @merkx</span>
+                      <span class="nc-pill nc-follow-pill">+ Follow</span>
+                    </div>
+                    <div class="nc-char-bio">Awakening aboard a drifting relay station with fragmented star charts and quiet humor.</div>
+                    <div class="nc-tag-row">
+                      <span class="nc-mini-tag">#Sci-Fi</span>
+                      <span class="nc-mini-tag">#Lore</span>
+                      <span class="nc-mini-tag">+2</span>
+                    </div>
+                    <div class="nc-card-footer">
+                      <span>♡ 19 · 💬 19</span>
+                      <div style="display:flex;gap:4px;align-items:center;">
+                        <span class="nc-btn" style="width:24px;height:24px;display:grid;place-items:center;font-size:10px;">♡</span>
+                        <span class="nc-btn-accent nc-play-btn">▶</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PAGE 2: CHATS (STORY TRAY + BENTO CHAT CARDS) -->
+            <div class="phone-body hidden" id="pageChats">
+              <div class="nc-top-bar">
+                <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:14px;">
+                  <span style="color:var(--nc-accent-text);">🐾</span>
+                  <span id="previewTitle">NekoChat</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="nc-btn" style="padding:4px 7px;font-size:10px;">🔔</span>
+                  <span class="nc-pill" style="padding:4px 8px;font-size:9.5px;font-weight:700;">👤 Rei</span>
+                </div>
+              </div>
+
+              <div class="nc-story-tray">
+                <div class="nc-story-item"><div class="nc-story-ring">🦊</div><span>Kuroha</span></div>
+                <div class="nc-story-item"><div class="nc-story-ring">🤖</div><span>Vesper</span></div>
+                <div class="nc-story-item"><div class="nc-story-ring">🧙‍♀️</div><span>Seraph</span></div>
+                <div class="nc-story-item"><div class="nc-story-ring">⚔️</div><span>Kael</span></div>
+                <div class="nc-story-item"><div class="nc-story-ring">🌸</div><span>Yuki</span></div>
+              </div>
+
+              <div class="nc-search-row">
+                <div class="nc-input nc-search-box">
+                  <span>🔍</span>
+                  <span>Search characters or sessions...</span>
+                </div>
+                <span class="nc-pill active" style="padding:4px 8px;font-size:9.5px;font-weight:700;">⊞</span>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:var(--nc-text-sec);">
+                <span>● Today</span>
+                <span>2 ⌄</span>
+              </div>
+
+              <div class="nc-discover-grid">
+                <div class="nc-card nc-bento-card" style="background:linear-gradient(145deg,#432371,#faae7b);">
+                  <div class="nc-bento-scrim"></div>
+                  <div class="nc-bento-top">
+                    <span class="nc-tok-pill">💬 1</span>
+                    <span class="nc-tok-pill">♡</span>
+                  </div>
+                  <div style="position:relative;z-index:1;text-align:center;font-size:38px;">🦊</div>
+                  <div class="nc-bento-bottom">
+                    <div style="font-size:11.5px;font-weight:800;">Kuroha Tavern</div>
+                    <div style="font-size:9px;color:#facc15;">Created by @kitsuneoni</div>
+                    <div style="display:flex;justify-content:space-between;font-size:8.5px;opacity:0.8;margin-top:3px;">
+                      <span>#RPG</span><span>2m ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="nc-card nc-bento-card" style="background:linear-gradient(145deg,#111827,#dc2626);">
+                  <div class="nc-bento-scrim"></div>
+                  <div class="nc-bento-top">
+                    <span class="nc-tok-pill">💬 3</span>
+                    <span class="nc-tok-pill">♡</span>
+                  </div>
+                  <div style="position:relative;z-index:1;text-align:center;font-size:38px;">⚔️</div>
+                  <div class="nc-bento-bottom">
+                    <div style="font-size:11.5px;font-weight:800;">Infinite Spire RPG</div>
+                    <div style="font-size:9px;color:#facc15;">Created by @merkx</div>
+                    <div style="display:flex;justify-content:space-between;font-size:8.5px;opacity:0.8;margin-top:3px;">
+                      <span>#Fantasy</span><span>1h ago</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PAGE 3: CHAT ROOM (BUBBLES + COMPOSER) -->
+            <div class="phone-body hidden" id="pageChat" style="padding:0;gap:0;">
+              <div class="nc-chat-header">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span style="font-size:14px;">←</span>
+                  <div style="width:28px;height:28px;border-radius:999px;background:var(--nc-subtle);display:grid;place-items:center;font-size:15px;">🦊</div>
+                  <div>
+                    <div style="font-size:12px;font-weight:800;">Kuroha</div>
+                    <div style="font-size:9.5px;color:var(--nc-text-sec);">@kitsuneoni · Custom</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:5px;">
+                  <span class="nc-btn" style="padding:4px 7px;font-size:10px;">📑</span>
+                  <span class="nc-btn" style="padding:4px 7px;font-size:10px;">⋯</span>
+                </div>
+              </div>
+
+              <div style="flex:1;padding:12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;">
                 <div class="bubble ai" id="previewAiBubble">
                   <div class="chat-meta">Kuroha</div>
-                  She slides a warm mug across the counter, eyes glinting under the neon sign.
+                  <em style="opacity:0.82;">She slides a warm mug across the counter, eyes glinting under the lantern glow.</em> "You're late, traveler. Still chasing rumors?"
+                </div>
+                <div style="display:flex;gap:5px;margin-top:-4px;">
+                  <span class="nc-btn" style="padding:3px 8px;font-size:10px;">↻</span>
+                  <span class="nc-btn" style="padding:3px 8px;font-size:10px;">✏️</span>
+                  <span class="nc-btn" style="padding:3px 8px;font-size:10px;">🔊</span>
+                  <span class="nc-btn" style="padding:3px 8px;font-size:10px;">📋</span>
                 </div>
                 <div class="bubble user" id="previewUserBubble">
                   <div class="chat-meta">You</div>
-                  I sit down and open my weathered travel journal.
+                  I set my weathered travel journal on the oak bar and smile. "Only the ones worth writing down."
+                </div>
+              </div>
+
+              <div class="nc-card preview-composer" id="previewComposer">
+                <div class="macropad-keys" id="macroKeys">
+                  <span class="macro-key">＋</span>
+                  <span class="macro-key">✨</span>
+                </div>
+                <span style="flex:1;color:var(--nc-text-sec);">Message Kuroha...</span>
+                <span id="previewSendBtn" class="nc-btn-accent" style="padding:5px 11px;font-weight:800;font-size:11px;">Send</span>
+              </div>
+            </div>
+
+            <!-- PAGE 4: SETTINGS (HEALTH + BENTO CONTROL PANEL) -->
+            <div class="phone-body hidden" id="pageSettings">
+              <div class="nc-card" style="padding:10px;display:flex;flex-direction:column;gap:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:11px;font-weight:800;">⚡ Service Health</span>
+                  <span class="nc-btn-accent" style="padding:3px 8px;font-size:9.5px;font-weight:800;">↻ Test All</span>
+                </div>
+                <div class="nc-input" style="padding:6px 9px;display:flex;justify-content:space-between;font-size:10px;">
+                  <span>● LLM Engine (DeepSeek)</span>
+                  <span style="color:var(--nc-accent-text);font-weight:800;">682ms</span>
+                </div>
+                <div class="nc-input" style="padding:6px 9px;display:flex;justify-content:space-between;font-size:10px;">
+                  <span>● Chub.ai Catalog</span>
+                  <span style="color:var(--nc-accent-text);font-weight:800;">344ms</span>
+                </div>
+              </div>
+
+              <div style="font-size:9.5px;font-weight:800;letter-spacing:0.6px;color:var(--nc-text-sec);">
+                SETTINGS &amp; CONTROL PANEL
+              </div>
+
+              <div class="nc-settings-grid">
+                <div class="nc-card nc-bento-tile">
+                  <div class="nc-tile-icon">🔑</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:800;">AI Engines</div>
+                    <div style="font-size:9px;color:var(--nc-text-sec);">LLM, Scene Art &amp; TTS</div>
+                  </div>
+                  <span class="nc-pill active" style="align-self:flex-start;padding:2px 6px;font-size:8.5px;font-weight:800;">2 Active</span>
+                </div>
+                <div class="nc-card nc-bento-tile">
+                  <div class="nc-tile-icon">🎨</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:800;">Appearance</div>
+                    <div style="font-size:9px;color:var(--nc-text-sec);">Themes &amp; UI Skins</div>
+                  </div>
+                  <span class="nc-pill" id="previewBadge" style="align-self:flex-start;padding:2px 6px;font-size:8.5px;font-weight:700;">Custom</span>
+                </div>
+                <div class="nc-card nc-bento-tile">
+                  <div class="nc-tile-icon">🧠</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:800;">For You &amp; Taste</div>
+                    <div style="font-size:9px;color:var(--nc-text-sec);">On-device signals</div>
+                  </div>
+                  <span class="nc-pill" style="align-self:flex-start;padding:2px 6px;font-size:8.5px;font-weight:700;">16 Tags</span>
+                </div>
+                <div class="nc-card nc-bento-tile">
+                  <div class="nc-tile-icon">🛡️</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:800;">Backup &amp; Vault</div>
+                    <div style="font-size:9px;color:var(--nc-text-sec);">Local export &amp; PIN</div>
+                  </div>
+                  <span class="nc-pill" style="align-self:flex-start;padding:2px 6px;font-size:8.5px;font-weight:700;">Sanitized</span>
                 </div>
               </div>
             </div>
 
-            <div class="preview-composer" id="previewComposer">
-              <div class="macropad-keys" id="macroKeys">
-                <span class="macro-key">＋</span>
-                <span class="macro-key">✨</span>
-              </div>
-              <span style="flex:1;">Message Kuroha...</span>
-              <span id="previewSendBtn" style="padding:5px 11px;border-radius:8px;font-weight:700;font-size:11.5px;">Send</span>
-            </div>
-
-            <div id="previewDockWrap" style="padding: 0 12px 12px;">
+            <!-- CAPSULE DOCK -->
+            <div id="previewDockWrap" style="padding: 0 10px 10px;">
               <div class="preview-dock" id="previewDock">
-                <span class="dock-item active" id="dockActive"><span>🧭</span><span>Discover</span></span>
-                <span class="dock-item"><span>💬</span><span>Chats</span></span>
-                <span class="dock-item"><span>🎨</span><span>Studio</span></span>
-                <span class="dock-item"><span>⚙️</span><span>Settings</span></span>
+                <span class="dock-item" id="dockChats" onclick="setPreviewView('chats')"><span>💬</span><span>Chats</span></span>
+                <span class="dock-item active" id="dockDiscover" onclick="setPreviewView('discover')"><span>🧭</span><span>Discover</span></span>
+                <span class="dock-item" id="dockChat" onclick="setPreviewView('chat')"><span>🎭</span><span>Chat</span></span>
+                <span class="dock-item" id="dockSettings" onclick="setPreviewView('settings')"><span>⚙️</span><span>Settings</span></span>
               </div>
             </div>
           </div>
@@ -1085,12 +1668,18 @@
     };
 
     window.setPreviewView = function (view) {
-      state.previewView = view;
-      $('viewBtnBoth').classList.toggle('active', view === 'both');
-      $('viewBtnDiscover').classList.toggle('active', view === 'discover');
-      $('viewBtnChat').classList.toggle('active', view === 'chat');
-      $('discoverSection').classList.toggle('hidden', view === 'chat');
-      $('chatSection').classList.toggle('hidden', view === 'discover');
+      const normalized = view === 'both' ? 'discover' : view;
+      state.previewView = normalized;
+      ['discover', 'chats', 'chat', 'settings'].forEach((v) => {
+        const cap = v.charAt(0).toUpperCase() + v.slice(1);
+        const btn = $('viewBtn' + cap);
+        const page = $('page' + cap);
+        const dockItem = $('dock' + cap);
+        if (btn) btn.classList.toggle('active', normalized === v);
+        if (page) page.classList.toggle('hidden', normalized !== v);
+        if (dockItem) dockItem.classList.toggle('active', normalized === v);
+      });
+      render();
     };
 
     function buildPack() {
@@ -1191,10 +1780,14 @@
       const frameStyle = s.cardFrameStyle;
 
       const surfaceLight = isLightColor(p.bgSurface);
-      const cardText = surfaceLight ? '#111827' : '#F1F5F9';
-      const userLight = isLightColor(p.userBubbleBg);
-      const userText = userLight ? '#111827' : '#F1F5F9';
-      const accentText = isLightColor(p.accent) ? '#0B0D12' : '#FFFFFF';
+      const cardText = surfaceLight ? '#0F172A' : '#F8FAFC';
+      const secText = surfaceLight ? '#475569' : '#94A3B8';
+      const mutedText = '#64748B';
+      const userText = isLightColor(p.userBubbleBg) ? '#0F172A' : '#F8FAFC';
+      const aiText = isLightColor(p.aiBubbleBg) ? '#0F172A' : '#F8FAFC';
+      const accentIsLight = isLightColor(p.accent);
+      const onAccent = accentIsLight ? '#0B0D12' : '#FFFFFF';
+      const accentText = surfaceLight && accentIsLight ? (isLightColor(p.accentMuted) ? '#0F172A' : p.accentMuted) : p.accent;
 
       $('cardRadVal').textContent = pack.geometry.cardRadius;
       $('bubbleRadVal').textContent = pack.geometry.bubbleRadius;
@@ -1205,124 +1798,82 @@
       $('shBlurVal').textContent = $('shadowBlur').value;
       $('shOpVal').textContent = $('shadowOpacity').value;
 
-      $('phoneFrame').style.background = p.bgDark;
+      const frame = $('phoneFrame');
+      frame.className = `phone-frame frame-${frameStyle}`;
+
+      const shOp = s.cardShadowOpacity ?? 0;
+      let boxShadowCss = shOp > 0
+        ? `${s.cardShadowOffsetX ?? 0}px ${s.cardShadowOffsetY ?? 0}px ${s.cardShadowRadius ?? 0}px ${rgba(s.cardShadowColor || '#000000', shOp)}`
+        : (isGlass ? 'inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 24px rgba(0,0,0,0.28)' : 'none');
+      if (frameStyle === 'neumorphic') {
+        boxShadowCss = `${s.cardShadowOffsetX ?? 6}px ${s.cardShadowOffsetY ?? 6}px ${s.cardShadowRadius ?? 14}px ${rgba(s.cardShadowColor || '#000000', shOp || 0.5)}, -4px -4px 10px rgba(255,255,255,0.05)`;
+      }
+      const btnShadowCss = frameStyle === 'neo_brutal'
+        ? `2px 2px 0px ${s.cardShadowColor || '#000000'}`
+        : (frameStyle === 'mac_classic' ? '1px 1px 0px #000000' : 'none');
+
+      const cardBg = isGlass
+        ? rgba(p.bgSurface, s.surfaceMode === 'frosted' ? 0.56 : 0.42)
+        : p.bgSurface;
+      const bw = frameStyle === 'neo_brutal' ? Math.max(2, pack.geometry.cardBorderWidth) : pack.geometry.cardBorderWidth;
+      const borderCol = frameStyle === 'neon_frame'
+        ? p.accent
+        : (s.cardBorderColor || (frameStyle === 'neo_brutal' ? '#000000' : (surfaceLight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.1)')));
+      const pillRad = frameStyle === 'win95_bevel' ? 0 : (frameStyle === 'neo_brutal' ? Math.min(8, pack.geometry.cardRadius + 2) : 999);
+      const btnRad = Math.min(14, pack.geometry.cardRadius);
+      const isFloatingDock = pack.dock.placement === 'floating';
+
+      frame.style.setProperty('--nc-bg', p.bgDark);
+      frame.style.setProperty('--nc-surface', cardBg);
+      frame.style.setProperty('--nc-subtle', isGlass ? rgba(p.bgSurfaceSubtle, 0.58) : p.bgSurfaceSubtle);
+      frame.style.setProperty('--nc-accent', p.accent);
+      frame.style.setProperty('--nc-accent-muted', p.accentMuted);
+      frame.style.setProperty('--nc-text', cardText);
+      frame.style.setProperty('--nc-text-sec', secText);
+      frame.style.setProperty('--nc-text-muted', mutedText);
+      frame.style.setProperty('--nc-border', surfaceLight ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.09)');
+      frame.style.setProperty('--nc-on-accent', onAccent);
+      frame.style.setProperty('--nc-accent-text', accentText);
+      frame.style.setProperty('--nc-card-radius', `${pack.geometry.cardRadius}px`);
+      frame.style.setProperty('--nc-btn-radius', `${btnRad}px`);
+      frame.style.setProperty('--nc-pill-radius', `${pillRad}px`);
+      frame.style.setProperty('--nc-input-radius', `${Math.min(12, pack.geometry.cardRadius)}px`);
+      frame.style.setProperty('--nc-bubble-radius', `${pack.geometry.bubbleRadius}px`);
+      frame.style.setProperty('--nc-dock-radius', isFloatingDock ? `${pack.dock.radius}px` : '0px');
+      frame.style.setProperty('--nc-bw', `${bw}px`);
+      frame.style.setProperty('--nc-border-color', borderCol);
+      frame.style.setProperty('--nc-shadow', boxShadowCss);
+      frame.style.setProperty('--nc-btn-shadow', btnShadowCss);
+      frame.style.setProperty('--nc-blur', isGlass ? 'blur(18px)' : 'none');
+      frame.style.setProperty('--nc-user-bubble', isGlass ? rgba(p.userBubbleBg, 0.62) : p.userBubbleBg);
+      frame.style.setProperty('--nc-ai-bubble', isGlass ? rgba(p.aiBubbleBg, 0.50) : p.aiBubbleBg);
+      frame.style.setProperty('--nc-user-text', userText);
+      frame.style.setProperty('--nc-ai-text', aiText);
+      frame.style.setProperty('--nc-dock-bg', p.dockBg);
+
       $('ambientBg').style.opacity = isGlass ? '1' : '0';
       $('blob1').style.background = rgba(p.accent, s.surfaceMode === 'frosted' ? 0.34 : 0.25);
       $('blob2').style.background = rgba(p.accentMuted, 0.22);
-
-      const header = $('phoneHeader');
-      header.style.background = isGlass ? rgba(p.bgSurface, 0.55) : p.bgSurface;
-      header.style.color = cardText;
-      $('previewTitle').textContent = pack.name;
-
-      const badge = $('previewBadge');
-      badge.textContent = pack.badge;
-      badge.style.background = surfaceLight ? p.accent : rgba(p.accent, 0.16);
-      badge.style.color = surfaceLight ? accentText : p.accent;
-      badge.style.border = `1px solid ${rgba(p.accent, 0.45)}`;
-
-      const shOp = s.cardShadowOpacity ?? 0;
-      const boxShadowCss = shOp > 0
-        ? `${s.cardShadowOffsetX ?? 0}px ${s.cardShadowOffsetY ?? 0}px ${s.cardShadowRadius ?? 0}px ${rgba(s.cardShadowColor || '#000000', shOp)}`
-        : (isGlass ? 'inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 24px rgba(0,0,0,0.28)' : 'none');
-
-      const cardBg = isGlass
-        ? rgba(p.bgSurface, s.surfaceMode === 'frosted' ? 0.48 : 0.36)
-        : p.bgSurface;
-      const cardBlur = isGlass ? 'blur(18px)' : 'none';
-      const bw = pack.geometry.cardBorderWidth;
-
-      ['previewCard1', 'previewCard2'].forEach((cid, idx) => {
-        const card = $(cid);
-        card.style.background = cardBg;
-        card.style.color = cardText;
-        card.style.backdropFilter = cardBlur;
-        card.style.webkitBackdropFilter = cardBlur;
-        card.style.borderRadius = `${pack.geometry.cardRadius}px`;
-        card.style.boxShadow = boxShadowCss;
-        card.style.border = `${bw}px solid ${s.cardBorderColor || (surfaceLight ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.1)')}`;
-
-        if (frameStyle === 'neo_brutal') {
-          card.style.border = `${Math.max(2, bw)}px solid ${s.cardBorderColor || '#000000'}`;
-        } else if (frameStyle === 'win95_bevel') {
-          card.style.borderTop = '2px solid rgba(255,255,255,0.9)';
-          card.style.borderLeft = '2px solid rgba(255,255,255,0.9)';
-          card.style.borderRight = '2px solid rgba(0,0,0,0.75)';
-          card.style.borderBottom = '2px solid rgba(0,0,0,0.75)';
-        } else if (frameStyle === 'mac_classic') {
-          card.style.border = `1.5px solid ${s.cardBorderColor || '#262626'}`;
-        } else if (frameStyle === 'neon_frame') {
-          card.style.border = `${Math.max(1.5, bw)}px solid ${p.accent}`;
-        } else if (frameStyle === 'accent_left') {
-          card.style.borderLeft = `4px solid ${p.accent}`;
-        } else if (frameStyle === 'hud_dual_edge') {
-          card.style.borderTop = `2px solid ${p.accent}`;
-          card.style.borderBottom = `2px solid ${rgba(p.accent, 0.55)}`;
-        } else if (frameStyle === 'keycap') {
-          card.style.borderBottom = '3.5px solid rgba(0,0,0,0.55)';
-        } else if (frameStyle === 'neumorphic') {
-          card.style.boxShadow = `${s.cardShadowOffsetX ?? 6}px ${s.cardShadowOffsetY ?? 6}px ${s.cardShadowRadius ?? 14}px ${rgba(s.cardShadowColor || '#000000', shOp || 0.5)}, -4px -4px 10px rgba(255,255,255,0.05)`;
-        }
-
-        const art = $(idx === 0 ? 'charArt1' : 'charArt2');
-        art.style.background = isGlass ? rgba(p.bgSurfaceSubtle, 0.65) : p.bgSurfaceSubtle;
-        const cb = $(idx === 0 ? 'charBadge1' : 'charBadge2');
-        cb.style.background = surfaceLight ? p.accent : rgba(p.accent, 0.2);
-        cb.style.color = surfaceLight ? accentText : p.accent;
-      });
-
-      ['miniTag1', 'miniTag2', 'miniTag3', 'miniTag4'].forEach((tid) => {
-        $(tid).style.background = surfaceLight ? rgba(p.accent, 0.2) : rgba(p.accent, 0.14);
-        $(tid).style.color = surfaceLight ? '#111827' : p.accent;
-      });
-
-      const aiB = $('previewAiBubble');
-      aiB.style.background = isGlass ? rgba(p.aiBubbleBg, 0.45) : p.aiBubbleBg;
-      aiB.style.color = isLightColor(p.aiBubbleBg) ? '#111827' : '#F1F5F9';
-      aiB.style.backdropFilter = cardBlur;
-      aiB.style.borderRadius = `${pack.geometry.bubbleRadius}px`;
-      aiB.style.border = frameStyle === 'neo_brutal' ? `2px solid ${s.cardBorderColor || '#000'}` : `1px solid ${surfaceLight ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.12)'}`;
-      aiB.style.boxShadow = boxShadowCss;
-
-      const userB = $('previewUserBubble');
-      userB.style.background = isGlass ? rgba(p.userBubbleBg, 0.58) : p.userBubbleBg;
-      userB.style.color = userText;
-      userB.style.backdropFilter = cardBlur;
-      userB.style.borderRadius = `${pack.geometry.bubbleRadius}px`;
-      userB.style.border = frameStyle === 'neo_brutal' ? `2px solid ${s.cardBorderColor || '#000'}` : `1px solid ${rgba(p.accent, 0.42)}`;
-      userB.style.boxShadow = boxShadowCss;
+      if ($('previewTitle')) $('previewTitle').textContent = pack.name;
+      if ($('previewBadge')) $('previewBadge').textContent = pack.badge;
 
       const comp = $('previewComposer');
       const cStyle = pack.layout.composerStyle;
-      comp.style.background = isGlass ? rgba(p.bgSurface, 0.52) : p.bgSurface;
-      comp.style.color = cardText;
-      comp.style.backdropFilter = cardBlur;
       comp.style.borderRadius = cStyle === 'classic_pill' || cStyle === 'material_pill' || cStyle === 'ios_glass' ? '999px' : `${Math.min(14, pack.geometry.cardRadius)}px`;
-      comp.style.border = frameStyle === 'neo_brutal' ? `2px solid ${s.cardBorderColor || '#000'}` : `1px solid ${surfaceLight ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.12)'}`;
-      comp.style.boxShadow = boxShadowCss;
       $('macroKeys').style.display = cStyle === 'bento_macropad' ? 'flex' : 'none';
+      $('previewSendBtn').style.borderRadius = cStyle === 'bento_macropad' ? `${Math.min(8, pack.geometry.cardRadius)}px` : '999px';
 
-      const sendBtn = $('previewSendBtn');
-      sendBtn.style.background = p.accent;
-      sendBtn.style.color = accentText;
-      sendBtn.style.borderRadius = cStyle === 'bento_macropad' ? `${Math.min(8, pack.geometry.cardRadius)}px` : '999px';
-
-      const dockWrap = $('previewDockWrap');
-      const dock = $('previewDock');
-      const isFloating = pack.dock.placement === 'floating';
-      dockWrap.style.padding = isFloating ? '0 12px 12px' : '0';
-      dock.style.background = p.dockBg;
-      dock.style.color = cardText;
-      dock.style.backdropFilter = isGlass ? 'blur(18px)' : 'none';
-      dock.style.borderRadius = isFloating ? `${pack.dock.radius}px` : '0px';
-      dock.style.border = frameStyle === 'neo_brutal' ? `2px solid ${s.cardBorderColor || '#000'}` : `1px solid ${surfaceLight ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.1)'}`;
-
-      const dockActive = $('dockActive');
+      $('previewDockWrap').style.padding = isFloatingDock ? '0 10px 10px' : '0';
       const ind = pack.dock.indicatorStyle;
-      dockActive.style.background = ind === 'pill' || ind === 'filled_block' ? rgba(p.accent, 0.22) : 'transparent';
-      dockActive.style.color = surfaceLight ? (ind === 'filled_block' ? '#111827' : p.accent) : p.accent;
-      dockActive.style.borderBottom = ind === 'underline' ? `2px solid ${p.accent}` : 'none';
-      dockActive.style.borderTop = ind === 'top_line' ? `2px solid ${p.accent}` : 'none';
+      ['dockChats', 'dockDiscover', 'dockChat', 'dockSettings'].forEach((id) => {
+        const el = $(id);
+        if (!el) return;
+        const isActive = el.classList.contains('active');
+        el.style.background = isActive && (ind === 'pill' || ind === 'filled_block') ? rgba(p.accent, 0.22) : 'transparent';
+        el.style.color = isActive ? accentText : cardText;
+        el.style.borderBottom = isActive && ind === 'underline' ? `2px solid ${p.accent}` : 'none';
+        el.style.borderTop = isActive && ind === 'top_line' ? `2px solid ${p.accent}` : 'none';
+      });
 
       $('jsonOut').textContent = JSON.stringify(pack, null, 2);
     }
