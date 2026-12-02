@@ -811,21 +811,95 @@
       font-size: 13px;
     }
 
+    /* ── REALITY CHECK & CUSTOM CSS STUDIO EXTRAS ── */
+    .reality-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-size: 11.5px;
+    }
+    @media (max-width: 640px) { .reality-box { grid-template-columns: 1fr; } }
+    .reality-col {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .reality-col strong { display: block; margin-bottom: 4px; font-size: 12px; }
+    .reality-col ul { margin: 0; padding-left: 16px; color: var(--muted); }
+    .reality-col li { margin-bottom: 3px; }
+    .css-editor {
+      width: 100%;
+      min-height: 118px;
+      background: #080a0f;
+      color: #a5f3fc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+      resize: vertical;
+    }
+    .css-warn {
+      margin-top: 6px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      background: rgba(250, 204, 21, 0.12);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      color: #fde68a;
+    }
+    .snippet-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .snippet-btn {
+      background: var(--subtle);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .snippet-btn:hover { border-color: var(--accent); color: var(--accent); }
+
     /* ── CAPSULE DOCK ── */
     .preview-dock {
       display: flex;
       justify-content: space-around;
       align-items: center;
+      min-height: var(--nc-dock-height, 54px);
       padding: 6px 8px;
       font-size: 10px;
       font-weight: 700;
       background: var(--nc-dock-bg);
       color: var(--nc-text);
       border-radius: var(--nc-dock-radius);
-      border: var(--nc-bw) solid var(--nc-border-color);
-      box-shadow: var(--nc-shadow);
-      backdrop-filter: var(--nc-blur);
+      border: var(--nc-dock-bw, var(--nc-bw)) solid var(--nc-dock-border-color, var(--nc-border-color));
+      box-shadow: var(--nc-dock-shadow, var(--nc-shadow));
+      opacity: var(--nc-dock-opacity, 1);
+      backdrop-filter: var(--nc-dock-blur, var(--nc-blur));
+      -webkit-backdrop-filter: var(--nc-dock-blur, var(--nc-blur));
       transition: all 0.2s ease;
+    }
+    .preview-dock.shape-split {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      padding: 0 !important;
+      gap: var(--nc-dock-gap, 8px);
+    }
+    .preview-dock.shape-split .dock-item {
+      flex: 1;
+      min-height: var(--nc-dock-height, 54px);
+      background: var(--nc-dock-bg);
+      border: var(--nc-dock-bw, var(--nc-bw)) solid var(--nc-dock-border-color, var(--nc-border-color));
+      border-radius: var(--nc-dock-radius);
+      box-shadow: var(--nc-dock-shadow, var(--nc-shadow));
+      backdrop-filter: var(--nc-dock-blur, var(--nc-blur));
+      -webkit-backdrop-filter: var(--nc-dock-blur, var(--nc-blur));
     }
     .dock-item {
       display: flex;
@@ -962,10 +1036,130 @@
           </div>
         </div>
 
-        <!-- STEP 3: NAME & EXPORT -->
+        <!-- REALITY CHECK: WHAT CAN & CANNOT BE CHANGED -->
         <div class="panel">
           <div class="step-head">
-            <div class="step-title"><span class="step-num">3</span> Name &amp; Export to NekoChat</div>
+            <div class="step-title"><span class="step-num">✓</span> App Parity: What Can &amp; Cannot Be Changed</div>
+          </div>
+          <div class="reality-box" style="margin-bottom:0;">
+            <div class="reality-col">
+              <strong style="color:#4ade80;">Can Customize Live in NekoChat</strong>
+              <ul>
+                <li>Colors, <code>rgba(...)</code> alpha &amp; <code>dock.bgAlpha</code></li>
+                <li>Dock blur (<code>dock.blur</code> + <code>blurIntensity</code> 0–100)</li>
+                <li>Dock shape (<code>standard</code>, <code>top_rounded</code>, <code>split_pills</code>, <code>notched</code>), size, gaps, indicators &amp; labels</li>
+                <li>Card frame styles, hard/soft shadows, radii &amp; safe <code>.nc-*</code> CSS</li>
+              </ul>
+            </div>
+            <div class="reality-col">
+              <strong style="color:#fb7185;">Not Supported (Stripped by App)</strong>
+              <ul>
+                <li>Arbitrary HTML layout, <code>display</code> / <code>grid</code> / <code>position</code> CSS</li>
+                <li>External images (<code>url(...)</code>), custom fonts (<code>@font-face</code>)</li>
+                <li>CSS <code>@keyframes</code> / <code>@import</code> or custom JS</li>
+                <li>Live backdrop blur on Android &lt; 12 (uses translucent fallback)</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 3: DOCK, ALPHA & BLUR -->
+        <div class="panel">
+          <div class="step-head">
+            <div class="step-title"><span class="step-num">3</span> Dock, Alpha &amp; Blur</div>
+          </div>
+          <div class="fields">
+            <div class="field">
+              <label>Dock Shape</label>
+              <select id="dockShape">
+                <option value="standard">standard</option>
+                <option value="top_rounded">top_rounded</option>
+                <option value="split_pills">split_pills</option>
+                <option value="notched">notched</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Dock Placement</label>
+              <select id="dockPlacement">
+                <option value="floating">floating</option>
+                <option value="docked">docked</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Dock Indicator</label>
+              <select id="indicatorStyle">
+                <option value="pill">pill</option>
+                <option value="underline">underline</option>
+                <option value="top_line">top_line</option>
+                <option value="dot">dot</option>
+                <option value="filled_block">filled_block</option>
+                <option value="none">none</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Tab Labels</label>
+              <select id="dockLabelMode">
+                <option value="always">always</option>
+                <option value="active_only">active_only</option>
+                <option value="hidden">hidden (icons only)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Border Position</label>
+              <select id="dockBorderPosition">
+                <option value="all">all</option>
+                <option value="top_only">top_only</option>
+                <option value="none">none</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Dock Blur Effect</label>
+              <select id="dockBlur">
+                <option value="false">Solid (Off)</option>
+                <option value="true">Frosted Blur (On)</option>
+              </select>
+            </div>
+            <div class="field"><label>Dock Alpha: <span id="dockAlphaVal">1.00</span></label><input id="dockBgAlpha" type="range" min="0" max="1" step="0.05" value="1" /></div>
+            <div class="field"><label>Blur Intensity: <span id="dockBlurIntVal">65</span>%</label><input id="dockBlurIntensity" type="range" min="0" max="100" step="5" value="65" /></div>
+            <div class="field"><label>Dock Radius: <span id="dockRadVal">22</span>px</label><input id="dockRadius" type="range" min="0" max="32" value="22" /></div>
+            <div class="field"><label>Dock Height: <span id="dockHeightVal">58</span>px</label><input id="dockHeight" type="range" min="52" max="78" value="58" /></div>
+            <div class="field"><label>Split Pill Gap: <span id="dockGapVal">8</span>px</label><input id="dockItemGap" type="range" min="0" max="16" value="8" /></div>
+            <div class="field"><label>Dock Border: <span id="dockBwVal">1.25</span>px</label><input id="dockBorderWidth" type="range" min="0" max="4" step="0.25" value="1.25" /></div>
+            <div class="field"><label>Dock Glow: <span id="dockGlowVal">0.00</span></label><input id="dockGlowOpacity" type="range" min="0" max="1" step="0.05" value="0" /></div>
+            <div class="field">
+              <label>Uppercase Labels</label>
+              <select id="dockUppercase">
+                <option value="false">Normal Case</option>
+                <option value="true">UPPERCASE</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 4: CUSTOM CSS CODE -->
+        <div class="panel">
+          <div class="step-head">
+            <div class="step-title"><span class="step-num">4</span> Custom CSS Overrides (<code>customCss</code>)</div>
+          </div>
+          <div class="snippet-row">
+            <button type="button" class="snippet-btn" onclick="insertCssSnippet('glassDock')">✨ Glass Blur Dock</button>
+            <button type="button" class="snippet-btn" onclick="insertCssSnippet('brutal')">⬛ Brutal Dock &amp; Cards</button>
+            <button type="button" class="snippet-btn" onclick="insertCssSnippet('neon')">⚡ Neon Dock Glow</button>
+            <button type="button" class="snippet-btn" onclick="insertCssSnippet('clear')">🧹 Clear</button>
+          </div>
+          <textarea
+            id="customCssInput"
+            class="css-editor"
+            spellcheck="false"
+            placeholder="/* Allowed selectors: .nc-dock, .nc-card, .nc-bubble, .nc-button, .nc-input */&#10;.nc-dock {&#10;  background: rgba(18, 20, 30, 0.55);&#10;  backdrop-filter: blur(24px);&#10;  border-color: rgba(255, 255, 255, 0.25);&#10;}"
+          ></textarea>
+          <div id="customCssStatus" class="css-warn hidden"></div>
+        </div>
+
+        <!-- STEP 5: NAME & EXPORT -->
+        <div class="panel">
+          <div class="step-head">
+            <div class="step-title"><span class="step-num">5</span> Name &amp; Export to NekoChat</div>
           </div>
           <div class="fields">
             <div class="field"><label>Skin Name</label><input id="name" type="text" value="Midnight Cyber" /></div>
@@ -1011,29 +1205,10 @@
                 <option value="ios_glass">ios_glass</option>
               </select>
             </div>
-            <div class="field">
-              <label>Dock Placement</label>
-              <select id="dockPlacement">
-                <option value="floating">floating</option>
-                <option value="docked">docked</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Dock Indicator</label>
-              <select id="indicatorStyle">
-                <option value="pill">pill</option>
-                <option value="underline">underline</option>
-                <option value="top_line">top_line</option>
-                <option value="dot">dot</option>
-                <option value="filled_block">filled_block</option>
-                <option value="none">none</option>
-              </select>
-            </div>
             <div class="field"><label>Card Border Color</label><input id="cardBorderColor" type="text" placeholder="Auto" /></div>
             <div class="field"><label>Border Width: <span id="borderWidthVal">1.2</span>px</label><input id="cardBorderWidth" type="range" min="0" max="5" step="0.5" value="1.2" /></div>
             <div class="field"><label>Card Radius: <span id="cardRadVal">16</span>px</label><input id="cardRadius" type="range" min="0" max="32" value="16" /></div>
             <div class="field"><label>Bubble Radius: <span id="bubbleRadVal">16</span>px</label><input id="bubbleRadius" type="range" min="0" max="28" value="16" /></div>
-            <div class="field"><label>Dock Radius: <span id="dockRadVal">22</span>px</label><input id="dockRadius" type="range" min="0" max="32" value="22" /></div>
             <div class="field"><label>Shadow X: <span id="shXVal">0</span>px</label><input id="shadowX" type="range" min="-16" max="16" value="0" /></div>
             <div class="field"><label>Shadow Y: <span id="shYVal">0</span>px</label><input id="shadowY" type="range" min="-16" max="16" value="0" /></div>
             <div class="field"><label>Shadow Blur: <span id="shBlurVal">0</span>px</label><input id="shadowBlur" type="range" min="0" max="32" value="0" /></div>
@@ -1403,11 +1578,13 @@
         </ul>
       </div>
       <div class="help-card">
-        <h3>🎨 2. Installing Custom Skins</h3>
+        <h3>🎨 2. Installing Custom Skins &amp; Safe CSS</h3>
         <ul>
-          <li>Design your theme in the <strong>Skin Studio</strong> tab and tap <strong>Download Skin (.json)</strong>.</li>
-          <li>In NekoChat, open <strong>Settings → Appearance → Theme Store → Import JSON</strong>.</li>
-          <li>All 11 aesthetic templates, shadows, and frame styles render identically in NekoChat!</li>
+          <li>Design your theme + dock + safe <code>customCss</code> in the <strong>Skin Studio</strong> tab and tap <strong>Download Skin (.json)</strong>.</li>
+          <li>In NekoChat, open <strong>Settings → Theming → Theme Store → Upload/Import</strong> (<code>.json</code> or <code>.jsonc</code>).</li>
+          <li><strong>Supported CSS selectors:</strong> <code>.nc-dock</code>, <code>.nc-card</code>, <code>.nc-bubble</code>, <code>.nc-button</code>, <code>.nc-input</code>.</li>
+          <li><strong>Supported CSS properties:</strong> <code>background</code> / <code>background-color</code> (including <code>rgba(...)</code> alpha), <code>border-color</code>, <code>border-width</code>, <code>border-radius</code>, <code>opacity</code>, <code>box-shadow</code>, <code>backdrop-filter: blur(Npx)</code>, and <code>height</code> (dock).</li>
+          <li>Unsupported CSS (<code>url(...)</code>, <code>@keyframes</code>, <code>@font-face</code>, grid/position shifts) is safely ignored so previews never mislead you.</li>
         </ul>
       </div>
       <div class="help-card">
@@ -1628,6 +1805,10 @@
       $('shadowY').value = t.shadowY;
       $('shadowBlur').value = t.shadowBlur;
       $('shadowOpacity').value = t.shadowOpacity;
+      const glassTpl = t.surfaceMode === 'glass' || t.surfaceMode === 'frosted';
+      $('dockBlur').value = String(glassTpl);
+      $('dockBgAlpha').value = glassTpl ? '0.58' : '1';
+      $('dockShape').value = 'standard';
 
       if (!state.idEdited) {
         $('name').value = t.label;
@@ -1665,8 +1846,12 @@
       document.querySelectorAll('#surfaceChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.surface === mode));
       if (mode === 'glass' || mode === 'frosted') {
         $('cardFrameStyle').value = 'glass_rim';
-      } else if ($('cardFrameStyle').value === 'glass_rim') {
-        $('cardFrameStyle').value = 'default';
+        $('dockBlur').value = 'true';
+        $('dockBgAlpha').value = '0.58';
+      } else {
+        if ($('cardFrameStyle').value === 'glass_rim') $('cardFrameStyle').value = 'default';
+        $('dockBlur').value = 'false';
+        $('dockBgAlpha').value = '1';
       }
       render();
       if (!silent) showToast(`Surface: ${mode}`);
@@ -1740,9 +1925,10 @@
       const name = $('name').value.trim() || 'Custom Neko Skin';
       const id = ($('id').value.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')).replace(/^-|-$/g, '') || 'custom-neko-skin';
       const accentRgb = hexToRgb(state.accent).join(', ');
-      const dockBg = state.surfaceMode === 'glass' || state.surfaceMode === 'frosted'
-        ? rgba(state.bgSurface, 0.58)
-        : rgba(state.bgSurface, 0.94);
+      const dockBgAlpha = Number($('dockBgAlpha').value);
+      const dockBlurOn = $('dockBlur').value === 'true';
+      const dockBlurIntensity = Number($('dockBlurIntensity').value);
+      const dockBg = rgba(state.bgSurface, Number.isFinite(dockBgAlpha) ? dockBgAlpha : 0.94);
 
       const shOp = Number($('shadowOpacity').value) || 0;
       const shX = Number($('shadowX').value) || 0;
@@ -1773,8 +1959,9 @@
       const bubbleRadius = Number($('bubbleRadius').value);
       const dockRadius = Number($('dockRadius').value);
       const cardBorderWidth = Number($('cardBorderWidth').value);
+      const customCss = ($('customCssInput').value || '').trim();
 
-      return {
+      const pack = {
         schemaVersion: 1,
         id,
         name,
@@ -1820,11 +2007,92 @@
         layout: { composerStyle: $('composerStyle').value },
         dock: {
           placement: $('dockPlacement').value,
-          indicatorStyle: $('indicatorStyle').value,
+          shape: $('dockShape').value,
           radius: dockRadius,
+          height: Number($('dockHeight').value),
+          itemGap: Number($('dockItemGap').value),
+          bgAlpha: dockBgAlpha,
+          blur: dockBlurOn,
+          blurIntensity: dockBlurIntensity,
+          borderWidth: Number($('dockBorderWidth').value),
+          borderPosition: $('dockBorderPosition').value,
+          glowOpacity: Number($('dockGlowOpacity').value),
+          indicatorStyle: $('indicatorStyle').value,
+          labelMode: $('dockLabelMode').value,
+          uppercaseLabels: $('dockUppercase').value === 'true',
         },
       };
+      if (customCss) pack.customCss = customCss;
+      return pack;
     }
+
+    function parseStudioCustomCss(raw) {
+      const text = (raw || '').trim();
+      const warnings = [];
+      const parsed = {};
+      if (!text) return { parsed, warnings };
+      if (/(?:url\s*\(|@import|@font-face|@keyframes|<script|expression\s*\(|javascript:)/i.test(text)) {
+        return { parsed, warnings: ['Blocked: external URLs, @import, @font-face, @keyframes, or scripts are stripped by NekoChat.'] };
+      }
+      const stripped = text.replace(/\/\*[\s\S]*?\*\//g, '');
+      const allowedProps = new Set(['background', 'background-color', 'border-color', 'border-width', 'border-radius', 'opacity', 'box-shadow', 'backdrop-filter', '-webkit-backdrop-filter', 'height']);
+      const allowedSelectors = { '.nc-dock': 'dock', '.nc-card': 'card', '.nc-bubble': 'bubble', '.nc-button': 'button', '.nc-input': 'input' };
+      const ruleRe = /([^{}]+)\{([^}]*)\}/g;
+      let m;
+      while ((m = ruleRe.exec(stripped)) !== null) {
+        const sels = m[1].split(',').map((s) => s.trim().toLowerCase());
+        const body = m[2].trim();
+        const keys = [];
+        sels.forEach((s) => {
+          if (allowedSelectors[s]) keys.push(allowedSelectors[s]);
+          else if (s) warnings.push(`Selector "${s}" is ignored in NekoChat (use .nc-dock, .nc-card, .nc-bubble, .nc-button, .nc-input).`);
+        });
+        if (!keys.length) continue;
+        const block = {};
+        body.split(';').forEach((decl) => {
+          const idx = decl.indexOf(':');
+          if (idx <= 0) return;
+          const prop = decl.slice(0, idx).trim().toLowerCase();
+          const val = decl.slice(idx + 1).trim();
+          if (!allowedProps.has(prop)) {
+            warnings.push(`Property "${prop}" is ignored in NekoChat.`);
+            return;
+          }
+          if (prop === 'background' || prop === 'background-color') block.backgroundColor = val;
+          else if (prop === 'border-color') block.borderColor = val;
+          else if (prop === 'border-width') block.borderWidth = `${Math.max(0, Math.min(8, parseFloat(val) || 0))}px`;
+          else if (prop === 'border-radius') block.borderRadius = `${Math.max(0, Math.min(999, parseFloat(val) || 0))}px`;
+          else if (prop === 'opacity') block.opacity = Math.max(0, Math.min(1, parseFloat(val)));
+          else if (prop === 'box-shadow') block.boxShadow = val;
+          else if (prop === 'height') block.height = `${Math.max(44, Math.min(96, parseFloat(val) || 58))}px`;
+          else if (prop === 'backdrop-filter' || prop === '-webkit-backdrop-filter') {
+            const bm = val.match(/blur\(\s*(\d+(?:\.\d+)?)\s*px\s*\)/i);
+            if (bm) block.blur = `blur(${Math.max(0, Math.min(60, Number(bm[1])))}px)`;
+            else if (val.toLowerCase() === 'none') block.blur = 'none';
+          }
+        });
+        keys.forEach((k) => { parsed[k] = { ...(parsed[k] || {}), ...block }; });
+      }
+      return { parsed, warnings: [...new Set(warnings)] };
+    }
+
+    window.insertCssSnippet = function (kind) {
+      if (kind === 'glassDock') {
+        $('dockBlur').value = 'true';
+        $('dockBgAlpha').value = '0.55';
+        $('dockBlurIntensity').value = '75';
+        $('customCssInput').value = `.nc-dock {\n  background: rgba(18, 20, 32, 0.55);\n  backdrop-filter: blur(24px);\n  border-color: rgba(255, 255, 255, 0.24);\n}`;
+      } else if (kind === 'brutal') {
+        $('dockBlur').value = 'false';
+        $('dockBgAlpha').value = '1';
+        $('customCssInput').value = `.nc-dock, .nc-card {\n  border-color: #000000;\n  border-width: 2px;\n  box-shadow: 4px 4px 0px #000000;\n}`;
+      } else if (kind === 'neon') {
+        $('customCssInput').value = `.nc-dock {\n  border-color: ${state.accent};\n  box-shadow: 0px 0px 18px ${rgba(state.accent, 0.45)};\n}`;
+      } else {
+        $('customCssInput').value = '';
+      }
+      render();
+    };
 
     function render() {
       const pack = buildPack();
@@ -1843,6 +2111,12 @@
       const onAccent = accentIsLight ? '#0B0D12' : '#FFFFFF';
       const accentText = surfaceLight && accentIsLight ? (isLightColor(p.accentMuted) ? '#0F172A' : p.accentMuted) : p.accent;
 
+      $('dockAlphaVal').textContent = Number(pack.dock.bgAlpha).toFixed(2);
+      $('dockBlurIntVal').textContent = pack.dock.blurIntensity;
+      $('dockHeightVal').textContent = pack.dock.height;
+      $('dockGapVal').textContent = pack.dock.itemGap;
+      $('dockBwVal').textContent = pack.dock.borderWidth;
+      $('dockGlowVal').textContent = Number(pack.dock.glowOpacity).toFixed(2);
       $('cardRadVal').textContent = pack.geometry.cardRadius;
       $('bubbleRadVal').textContent = pack.geometry.bubbleRadius;
       $('dockRadVal').textContent = pack.dock.radius;
@@ -1851,6 +2125,16 @@
       $('shYVal').textContent = $('shadowY').value;
       $('shBlurVal').textContent = $('shadowBlur').value;
       $('shOpVal').textContent = $('shadowOpacity').value;
+
+      const { parsed: cssOverrides, warnings: cssWarnings } = parseStudioCustomCss(pack.customCss);
+      const cssWarnEl = $('customCssStatus');
+      if (cssWarnings.length > 0) {
+        cssWarnEl.classList.remove('hidden');
+        cssWarnEl.textContent = cssWarnings.join(' ');
+      } else {
+        cssWarnEl.classList.add('hidden');
+        cssWarnEl.textContent = '';
+      }
 
       const frame = $('phoneFrame');
       frame.className = `phone-frame frame-${frameStyle}`;
@@ -1866,16 +2150,27 @@
         ? `2px 2px 0px ${s.cardShadowColor || '#000000'}`
         : (frameStyle === 'mac_classic' ? '1px 1px 0px #000000' : 'none');
 
-      const cardBg = isGlass
+      const cardBg = cssOverrides.card?.backgroundColor || (isGlass
         ? rgba(p.bgSurface, s.surfaceMode === 'frosted' ? 0.56 : 0.42)
-        : p.bgSurface;
+        : p.bgSurface);
       const bw = frameStyle === 'neo_brutal' ? Math.max(2, pack.geometry.cardBorderWidth) : pack.geometry.cardBorderWidth;
-      const borderCol = frameStyle === 'neon_frame'
+      const borderCol = cssOverrides.card?.borderColor || (frameStyle === 'neon_frame'
         ? p.accent
-        : (s.cardBorderColor || (frameStyle === 'neo_brutal' ? '#000000' : (surfaceLight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.1)')));
+        : (s.cardBorderColor || (frameStyle === 'neo_brutal' ? '#000000' : (surfaceLight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.1)'))));
       const pillRad = frameStyle === 'win95_bevel' ? 0 : (frameStyle === 'neo_brutal' ? Math.min(8, pack.geometry.cardRadius + 2) : 999);
       const btnRad = Math.min(14, pack.geometry.cardRadius);
-      const isFloatingDock = pack.dock.placement === 'floating';
+      const isFloatingDock = pack.dock.placement === 'floating' || pack.dock.shape === 'split_pills';
+      const dockCssObj = cssOverrides.dock || {};
+      const dockShape = pack.dock.shape || 'standard';
+      const dockRadiusCss = dockCssObj.borderRadius
+        || (dockShape === 'top_rounded'
+          ? `${Math.max(16, pack.dock.radius)}px ${Math.max(16, pack.dock.radius)}px 0 0`
+          : isFloatingDock ? `${pack.dock.radius}px` : '0px');
+      const dockBlurPx = pack.dock.blur ? Math.round((pack.dock.blurIntensity / 100) * 32) : 0;
+      const dockBlurCss = dockCssObj.blur || (dockBlurPx > 0 ? `blur(${dockBlurPx}px) saturate(170%)` : 'none');
+      const dockBgCss = dockCssObj.backgroundColor || p.dockBg;
+      const dockShadowCss = dockCssObj.boxShadow
+        || (pack.dock.glowOpacity > 0 ? `0 ${isFloatingDock ? 8 : -3}px 14px ${rgba(p.accent, pack.dock.glowOpacity)}` : boxShadowCss);
 
       frame.style.setProperty('--nc-bg', p.bgDark);
       frame.style.setProperty('--nc-surface', cardBg);
@@ -1889,24 +2184,31 @@
       frame.style.setProperty('--nc-border', surfaceLight ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.09)');
       frame.style.setProperty('--nc-on-accent', onAccent);
       frame.style.setProperty('--nc-accent-text', accentText);
-      frame.style.setProperty('--nc-card-radius', `${pack.geometry.cardRadius}px`);
-      frame.style.setProperty('--nc-btn-radius', `${btnRad}px`);
+      frame.style.setProperty('--nc-card-radius', cssOverrides.card?.borderRadius || `${pack.geometry.cardRadius}px`);
+      frame.style.setProperty('--nc-btn-radius', cssOverrides.button?.borderRadius || `${btnRad}px`);
       frame.style.setProperty('--nc-pill-radius', `${pillRad}px`);
-      frame.style.setProperty('--nc-input-radius', `${Math.min(12, pack.geometry.cardRadius)}px`);
-      frame.style.setProperty('--nc-bubble-radius', `${pack.geometry.bubbleRadius}px`);
-      frame.style.setProperty('--nc-dock-radius', isFloatingDock ? `${pack.dock.radius}px` : '0px');
-      frame.style.setProperty('--nc-bw', `${bw}px`);
+      frame.style.setProperty('--nc-input-radius', cssOverrides.input?.borderRadius || `${Math.min(12, pack.geometry.cardRadius)}px`);
+      frame.style.setProperty('--nc-bubble-radius', cssOverrides.bubble?.borderRadius || `${pack.geometry.bubbleRadius}px`);
+      frame.style.setProperty('--nc-dock-radius', dockRadiusCss);
+      frame.style.setProperty('--nc-dock-height', dockCssObj.height || `${pack.dock.height}px`);
+      frame.style.setProperty('--nc-dock-gap', `${pack.dock.itemGap}px`);
+      frame.style.setProperty('--nc-dock-bw', dockCssObj.borderWidth || `${pack.dock.borderPosition === 'none' ? 0 : pack.dock.borderWidth}px`);
+      frame.style.setProperty('--nc-dock-border-color', dockCssObj.borderColor || borderCol);
+      frame.style.setProperty('--nc-dock-shadow', dockShadowCss);
+      frame.style.setProperty('--nc-dock-opacity', dockCssObj.opacity !== undefined ? String(dockCssObj.opacity) : '1');
+      frame.style.setProperty('--nc-dock-blur', dockBlurCss);
+      frame.style.setProperty('--nc-bw', cssOverrides.card?.borderWidth || `${bw}px`);
       frame.style.setProperty('--nc-border-color', borderCol);
-      frame.style.setProperty('--nc-shadow', boxShadowCss);
-      frame.style.setProperty('--nc-btn-shadow', btnShadowCss);
-      frame.style.setProperty('--nc-blur', isGlass ? 'blur(18px)' : 'none');
-      frame.style.setProperty('--nc-user-bubble', isGlass ? rgba(p.userBubbleBg, 0.62) : p.userBubbleBg);
+      frame.style.setProperty('--nc-shadow', cssOverrides.card?.boxShadow || boxShadowCss);
+      frame.style.setProperty('--nc-btn-shadow', cssOverrides.button?.boxShadow || btnShadowCss);
+      frame.style.setProperty('--nc-blur', cssOverrides.card?.blur || (isGlass ? 'blur(18px)' : 'none'));
+      frame.style.setProperty('--nc-user-bubble', cssOverrides.bubble?.backgroundColor || (isGlass ? rgba(p.userBubbleBg, 0.62) : p.userBubbleBg));
       frame.style.setProperty('--nc-ai-bubble', isGlass ? rgba(p.aiBubbleBg, 0.50) : p.aiBubbleBg);
       frame.style.setProperty('--nc-user-text', userText);
       frame.style.setProperty('--nc-ai-text', aiText);
-      frame.style.setProperty('--nc-dock-bg', p.dockBg);
+      frame.style.setProperty('--nc-dock-bg', dockBgCss);
 
-      $('ambientBg').style.opacity = isGlass ? '1' : '0';
+      $('ambientBg').style.opacity = isGlass || pack.dock.blur ? '1' : '0';
       $('blob1').style.background = rgba(p.accent, s.surfaceMode === 'frosted' ? 0.34 : 0.25);
       $('blob2').style.background = rgba(p.accentMuted, 0.22);
       if ($('previewTitle')) $('previewTitle').textContent = pack.name;
@@ -1919,15 +2221,28 @@
       $('previewSendBtn').style.borderRadius = cStyle === 'bento_macropad' ? `${Math.min(8, pack.geometry.cardRadius)}px` : '999px';
 
       $('previewDockWrap').style.padding = isFloatingDock ? '0 10px 10px' : '0';
+      const dockEl = $('previewDock');
+      dockEl.className = `preview-dock${dockShape === 'split_pills' ? ' shape-split' : ''}`;
       const ind = pack.dock.indicatorStyle;
+      const lblMode = pack.dock.labelMode || 'always';
+      const upper = pack.dock.uppercaseLabels === true;
       ['dockChats', 'dockDiscover', 'dockChat', 'dockSettings'].forEach((id) => {
         const el = $(id);
         if (!el) return;
         const isActive = el.classList.contains('active');
-        el.style.background = isActive && (ind === 'pill' || ind === 'filled_block') ? rgba(p.accent, 0.22) : 'transparent';
-        el.style.color = isActive ? accentText : cardText;
-        el.style.borderBottom = isActive && ind === 'underline' ? `2px solid ${p.accent}` : 'none';
-        el.style.borderTop = isActive && ind === 'top_line' ? `2px solid ${p.accent}` : 'none';
+        el.style.background = isActive && ind === 'filled_block'
+          ? p.accent
+          : isActive && ind === 'pill'
+            ? rgba(p.accent, 0.22)
+            : dockShape === 'split_pills' ? dockBgCss : 'transparent';
+        el.style.color = isActive && ind === 'filled_block' ? onAccent : (isActive ? accentText : cardText);
+        el.style.borderBottom = isActive && ind === 'underline' ? `2px solid ${p.accent}` : '';
+        el.style.borderTop = isActive && ind === 'top_line' ? `2px solid ${p.accent}` : '';
+        const textSpan = el.querySelectorAll('span')[1];
+        if (textSpan) {
+          textSpan.style.display = (lblMode === 'hidden' || (lblMode === 'active_only' && !isActive)) ? 'none' : '';
+          textSpan.style.textTransform = upper ? 'uppercase' : '';
+        }
       });
 
       $('jsonOut').textContent = JSON.stringify(pack, null, 2);
@@ -1949,7 +2264,7 @@
       render();
     });
 
-    document.querySelectorAll('#tab-studio input, #tab-studio select').forEach((el) => {
+    document.querySelectorAll('#tab-studio input, #tab-studio select, #tab-studio textarea').forEach((el) => {
       el.addEventListener('input', render);
       el.addEventListener('change', render);
     });
@@ -1991,6 +2306,23 @@
         if (parsed.surfaces?.cardShadowOffsetY !== undefined) $('shadowY').value = parsed.surfaces.cardShadowOffsetY;
         if (parsed.surfaces?.cardShadowRadius !== undefined) $('shadowBlur').value = parsed.surfaces.cardShadowRadius;
         if (parsed.surfaces?.cardShadowOpacity !== undefined) $('shadowOpacity').value = parsed.surfaces.cardShadowOpacity;
+        if (parsed.dock) {
+          if (parsed.dock.placement) $('dockPlacement').value = parsed.dock.placement;
+          if (parsed.dock.shape) $('dockShape').value = parsed.dock.shape;
+          if (parsed.dock.radius !== undefined) $('dockRadius').value = parsed.dock.radius;
+          if (parsed.dock.height !== undefined) $('dockHeight').value = parsed.dock.height;
+          if (parsed.dock.itemGap !== undefined) $('dockItemGap').value = parsed.dock.itemGap;
+          if (parsed.dock.bgAlpha !== undefined) $('dockBgAlpha').value = parsed.dock.bgAlpha;
+          if (parsed.dock.blur !== undefined) $('dockBlur').value = String(Boolean(parsed.dock.blur));
+          if (parsed.dock.blurIntensity !== undefined) $('dockBlurIntensity').value = parsed.dock.blurIntensity;
+          if (parsed.dock.borderWidth !== undefined) $('dockBorderWidth').value = parsed.dock.borderWidth;
+          if (parsed.dock.borderPosition) $('dockBorderPosition').value = parsed.dock.borderPosition;
+          if (parsed.dock.glowOpacity !== undefined) $('dockGlowOpacity').value = parsed.dock.glowOpacity;
+          if (parsed.dock.indicatorStyle) $('indicatorStyle').value = parsed.dock.indicatorStyle;
+          if (parsed.dock.labelMode) $('dockLabelMode').value = parsed.dock.labelMode;
+          if (parsed.dock.uppercaseLabels !== undefined) $('dockUppercase').value = String(Boolean(parsed.dock.uppercaseLabels));
+        }
+        if (typeof parsed.customCss === 'string') $('customCssInput').value = parsed.customCss;
         const pal = parsed.palette || (Array.isArray(parsed.palettes) ? parsed.palettes[0] : null);
         if (pal) {
           if (pal.accent) { state.accent = pal.accent; $('accentPicker').value = pal.accent; }
