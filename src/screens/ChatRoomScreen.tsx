@@ -118,7 +118,7 @@ import {
   getSubtleSurfaceBg,
   getSurfaceBg,
 } from '../theme/skins';
-import { runTabFadeAnimation, runToggleAnimation } from '../theme/animations';
+import { configureSkinLayoutAnimation, runTabFadeAnimation, runToggleAnimation } from '../theme/animations';
 import { useTranslation } from '../i18n/LanguageContext';
 import { imageGenService, IMAGE_STYLE_OPTIONS, ImageStylePreset } from '../services/imageGenService';
 import { ttsService, TtsPlaybackState } from '../services/ttsService';
@@ -318,6 +318,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [newPresetName, setNewPresetName] = useState('');
   const [newPresetBody, setNewPresetBody] = useState('');
+  const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
   const [settingsSubView, setSettingsSubView] = useState<'main' | 'generation' | 'custom_prompt' | 'new_custom_prompt' | 'prefill' | 'forbidden_words' | 'lorebooks'>('main');
   const [showAdvancedControls, setShowAdvancedControls] = useState(false);
   const [attachedLorebookIds, setAttachedLorebookIds] = useState<string[]>(character.lorebookIds || []);
@@ -1053,6 +1054,28 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     const trimmedName = newPresetName.trim();
     const trimmedBody = newPresetBody.trim();
     if (!trimmedName || !trimmedBody) return;
+
+    if (editingPresetId) {
+      const existingPreset = promptPresets.find(p => p.id === editingPresetId);
+      const next = promptPresets.map(p =>
+        p.id === editingPresetId
+          ? { ...p, name: trimmedName, prompt: trimmedBody, updatedAt: Date.now() }
+          : p
+      );
+      setPromptPresets(next);
+      await AsyncStorage.setItem('@nekochat:custom_prompt_presets', JSON.stringify(next));
+      const wasActive =
+        activePresetId === editingPresetId ||
+        Boolean(existingPreset && customPrompt.trim() === existingPreset.prompt.trim());
+      if (wasActive) {
+        await handleApplyCustomPrompt(trimmedBody, editingPresetId);
+      }
+      setEditingPresetId(null);
+      setNewPresetName('');
+      setNewPresetBody('');
+      return;
+    }
+
     const newPreset = {
       id: `preset_${Date.now()}`,
       name: trimmedName,
@@ -3753,7 +3776,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     >
                       <TouchableOpacity
                         style={[styles.novelRow, isSelected && styles.novelRowSelected]}
-                        onPress={() => setSelectedMessageId(isSelected ? null : msg.id)}
+                        onPress={() => {
+                          configureSkinLayoutAnimation(skin.animation, 'collapsible');
+                          setSelectedMessageId(isSelected ? null : msg.id);
+                        }}
                         activeOpacity={0.9}
                       >
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -3884,7 +3910,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       )}
 
                       {/* Action Bar on Tap */}
-                      {isSelected && (
+                      <AnimatedCollapsible expanded={isSelected} slideOffset={-6}>
                         <View style={styles.bubbleActionRow}>
                           <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleCopyMessage(msg)}>
                             <Copy size={13} color={palette.accent} style={{ marginRight: 4 }} />
@@ -3901,7 +3927,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           {isUser ? (
                             <>
                               <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleStartEdit(msg)}>
-                                <Edit2 size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
+                                <Edit2 size={13} color={contrast.textPrimary} style={{ marginRight: 4 }} />
                                 <Text style={styles.bubbleActionText}>{t('chat.edit')}</Text>
                               </TouchableOpacity>
                               <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleRegenerate(idx)}>
@@ -3912,7 +3938,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           ) : (
                             <>
                               <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleStartEdit(msg)}>
-                                <Edit2 size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
+                                <Edit2 size={13} color={contrast.textPrimary} style={{ marginRight: 4 }} />
                                 <Text style={styles.bubbleActionText}>{t('chat.edit')}</Text>
                               </TouchableOpacity>
                               <TouchableOpacity
@@ -3932,7 +3958,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                 )}
                               </TouchableOpacity>
                               <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleRegenerate(idx)}>
-                                <RotateCcw size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
+                                <RotateCcw size={13} color={contrast.textPrimary} style={{ marginRight: 4 }} />
                                 <Text style={styles.bubbleActionText}>{t('chat.regenerate')}</Text>
                               </TouchableOpacity>
                               {isLastAssistant && (
@@ -3952,7 +3978,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                             <Text style={[styles.bubbleActionText, { color: '#FF6B6B' }]}>{t('chat.delete')}</Text>
                           </TouchableOpacity>
                         </View>
-                      )}
+                      </AnimatedCollapsible>
                     </TouchableOpacity>
                     </Animated.View>
                   </View>
@@ -4002,7 +4028,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           getBubbleSurfaceStyle(palette, skin, isUser),
                           isSelected && styles.bubbleSelected,
                         ]}
-                      onPress={() => setSelectedMessageId(isSelected ? null : msg.id)}
+                      onPress={() => {
+                        configureSkinLayoutAnimation(skin.animation, 'collapsible');
+                        setSelectedMessageId(isSelected ? null : msg.id);
+                      }}
                       activeOpacity={0.9}
                     >
                       {isWaitingPlaceholder ? (
@@ -4106,7 +4135,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     )}
 
                     {/* Action Bar on Tap */}
-                    {isSelected && (
+                    <AnimatedCollapsible
+                      expanded={isSelected}
+                      slideOffset={-6}
+                      style={isUser ? { alignSelf: 'flex-end' } : { alignSelf: 'flex-start' }}
+                    >
                       <View style={[styles.bubbleActionRow, isUser ? { alignSelf: 'flex-end' } : { alignSelf: 'flex-start' }]}>
                         <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleCopyMessage(msg)}>
                           <Copy size={13} color={palette.accent} style={{ marginRight: 4 }} />
@@ -4123,7 +4156,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         {isUser ? (
                           <>
                             <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleStartEdit(msg)}>
-                              <Edit2 size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
+                              <Edit2 size={13} color={contrast.textPrimary} style={{ marginRight: 4 }} />
                               <Text style={styles.bubbleActionText}>{t('chat.edit')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleRegenerate(idx)}>
@@ -4134,7 +4167,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         ) : (
                           <>
                             <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleStartEdit(msg)}>
-                              <Edit2 size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
+                              <Edit2 size={13} color={contrast.textPrimary} style={{ marginRight: 4 }} />
                               <Text style={styles.bubbleActionText}>{t('chat.edit')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
@@ -4154,7 +4187,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                               )}
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.bubbleActionBtn} onPress={() => handleRegenerate(idx)}>
-                              <RotateCcw size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
+                              <RotateCcw size={13} color={contrast.textPrimary} style={{ marginRight: 4 }} />
                               <Text style={styles.bubbleActionText}>{t('chat.regenerate')}</Text>
                             </TouchableOpacity>
                             {isLastAssistant && (
@@ -4174,7 +4207,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           <Text style={[styles.bubbleActionText, { color: '#FF6B6B' }]}>{t('chat.delete')}</Text>
                         </TouchableOpacity>
                       </View>
-                    )}
+                    </AnimatedCollapsible>
                   </View>
                   </Animated.View>
                 </View>
@@ -6388,6 +6421,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       <Text style={{ color: '#94a3b8', fontSize: 12.5, fontWeight: '600' }}>Prompts</Text>
                       <TouchableOpacity
                         onPress={() => {
+                          setEditingPresetId(null);
                           setNewPresetName('');
                           setNewPresetBody('');
                           setSettingsSubView('new_custom_prompt');
@@ -6447,8 +6481,21 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                                   {isSelected && <Check size={16} color={contrast.accentText} />}
                                   <TouchableOpacity
+                                    onPress={() => {
+                                      setEditingPresetId(preset.id);
+                                      setNewPresetName(preset.name);
+                                      setNewPresetBody(preset.prompt);
+                                      setSettingsSubView('new_custom_prompt');
+                                    }}
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    accessibilityLabel="Edit prompt"
+                                  >
+                                    <Edit2 size={14} color={contrast.textSecondary} />
+                                  </TouchableOpacity>
+                                  <TouchableOpacity
                                     onPress={() => handleDeletePreset(preset.id)}
                                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    accessibilityLabel="Delete prompt"
                                   >
                                     <Trash2 size={14} color={contrast.textMuted} />
                                   </TouchableOpacity>
@@ -6466,16 +6513,21 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   </View>
                 )}
 
-                {/* ── SUB-VIEW: NEW CUSTOM PROMPT (Image 4) ── */}
+                {/* ── SUB-VIEW: NEW / EDIT CUSTOM PROMPT (Image 4) ── */}
                 {settingsSubView === 'new_custom_prompt' && (
                   <View>
                     <TouchableOpacity
                       style={styles.settingsSubHeader}
-                      onPress={() => setSettingsSubView('custom_prompt')}
+                      onPress={() => {
+                        setEditingPresetId(null);
+                        setSettingsSubView('custom_prompt');
+                      }}
                       activeOpacity={0.75}
                     >
                       <ChevronLeft size={18} color={contrast.textPrimary} />
-                      <Text style={styles.settingsSubHeaderTitle}>New custom prompt</Text>
+                      <Text style={styles.settingsSubHeaderTitle}>
+                        {editingPresetId ? 'Edit custom prompt' : 'New custom prompt'}
+                      </Text>
                     </TouchableOpacity>
 
                     <Text style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '600', marginBottom: 6 }}>Name</Text>
@@ -6513,7 +6565,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                             borderWidth: 1,
                             borderColor: contrast.borderSubtle,
                           }}
-                          onPress={() => setSettingsSubView('custom_prompt')}
+                          onPress={() => {
+                            setEditingPresetId(null);
+                            setSettingsSubView('custom_prompt');
+                          }}
                         >
                           <Text style={{ color: contrast.textSecondary, fontSize: 12.5, fontWeight: '600' }}>Cancel</Text>
                         </TouchableOpacity>
@@ -6522,7 +6577,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                             paddingHorizontal: 16,
                             paddingVertical: 8,
                             borderRadius: 10,
-                            backgroundColor: newPresetName.trim() && newPresetBody.trim() ? palette.accent : 'rgba(255,255,255,0.1)',
+                            backgroundColor:
+                              newPresetName.trim() && newPresetBody.trim() ? palette.accent : contrast.surfaceSubtle,
                           }}
                           onPress={async () => {
                             await handleSaveNewPreset();
@@ -6532,12 +6588,15 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         >
                           <Text
                             style={{
-                              color: newPresetName.trim() && newPresetBody.trim() ? palette.bgDark : '#64748b',
+                              color:
+                                newPresetName.trim() && newPresetBody.trim()
+                                  ? contrast.onAccent
+                                  : contrast.textMuted,
                               fontSize: 12.5,
                               fontWeight: '700',
                             }}
                           >
-                            Save
+                            {editingPresetId ? 'Update' : 'Save'}
                           </Text>
                         </TouchableOpacity>
                       </View>

@@ -23,6 +23,11 @@ import crtPhosphorRaw from '../../themes/packs/crt-phosphor.json';
 import draculaObsidianRaw from '../../themes/packs/dracula-obsidian.json';
 import aegisScifiRaw from '../../themes/packs/aegis-scifi-hud.json';
 import auroraPrismGlassRaw from '../../themes/packs/aurora-prism-glass.json';
+import neoBrutalPopRaw from '../../themes/packs/neo-brutal-pop.json';
+import sageGlassPulseRaw from '../../themes/packs/sage-glass-pulse.json';
+import monolithLimeRaw from '../../themes/packs/monolith-lime.json';
+import trantorMintRaw from '../../themes/packs/trantor-mint.json';
+import obsidianSheetRaw from '../../themes/packs/obsidian-sheet.json';
 
 export const THEME_CATALOG_URL =
   'https://raw.githubusercontent.com/JustBadThinker/Nekochat/main/themes/index.json';
@@ -31,6 +36,20 @@ const INSTALLED_PACKS_KEY = '@nekochat_installed_theme_packs_v1';
 const CATALOG_CACHE_KEY = '@nekochat_theme_catalog_cache_v1';
 
 const STARTER_CATALOG: ThemePackManifestItem[] = validateThemeCatalog(starterCatalogRaw);
+
+function mergeCatalogItems(
+  primary: ThemePackManifestItem[],
+  fallback: ThemePackManifestItem[]
+): ThemePackManifestItem[] {
+  const seen = new Set<string>();
+  const out: ThemePackManifestItem[] = [];
+  for (const item of [...primary, ...fallback]) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
+  }
+  return out;
+}
 
 const STARTER_PACK_MAP: Record<string, NekoThemePack> = (() => {
   const map: Record<string, NekoThemePack> = {};
@@ -43,6 +62,11 @@ const STARTER_PACK_MAP: Record<string, NekoThemePack> = (() => {
     draculaObsidianRaw,
     aegisScifiRaw,
     auroraPrismGlassRaw,
+    neoBrutalPopRaw,
+    sageGlassPulseRaw,
+    monolithLimeRaw,
+    trantorMintRaw,
+    obsidianSheetRaw,
   ]) {
     const validated = validateThemePack(raw);
     if (validated) map[validated.id] = validated;
@@ -98,7 +122,7 @@ export async function hydrateInstalledThemePacks(): Promise<NekoThemePack[]> {
     if (rawCatalog) {
       const parsedCatalog = validateThemeCatalog(JSON.parse(rawCatalog));
       if (parsedCatalog.length > 0) {
-        cachedCatalog = parsedCatalog;
+        cachedCatalog = mergeCatalogItems(parsedCatalog, STARTER_CATALOG);
       }
     }
   } catch {
@@ -179,15 +203,17 @@ export async function refreshThemeCatalog(): Promise<{
   error?: string;
 }> {
   try {
-    const json = await fetchJsonWithTimeout(THEME_CATALOG_URL, 6500);
-    const items = validateThemeCatalog(json);
-    if (items.length === 0) {
+    const cacheBuster = THEME_CATALOG_URL.includes('?') ? `&t=${Date.now()}` : `?t=${Date.now()}`;
+    const json = await fetchJsonWithTimeout(`${THEME_CATALOG_URL}${cacheBuster}`, 6500);
+    const rawItems = validateThemeCatalog(json);
+    if (rawItems.length === 0) {
       return {
         items: getCatalogSync(),
         fromNetwork: false,
         error: 'Remote catalog returned no valid themes.',
       };
     }
+    const items = mergeCatalogItems(rawItems, STARTER_CATALOG);
     cachedCatalog = items;
     await AsyncStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(items)).catch(() => {});
     return { items, fromNetwork: true };

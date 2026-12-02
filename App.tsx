@@ -131,6 +131,7 @@ function AppContent() {
           }
           body, #root {
             background-color: #050608 !important;
+            transition: background-color 220ms ease, border-color 220ms ease, color 180ms ease;
             user-select: none;
             -webkit-user-select: none;
             -webkit-tap-highlight-color: transparent;
@@ -142,7 +143,7 @@ function AppContent() {
           /* Interactive tap physics & card spring transitions */
           [role="button"], button {
             cursor: pointer !important;
-            transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease !important;
+            transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease, background-color 220ms ease, border-color 220ms ease, color 180ms ease !important;
           }
           [role="button"]:active, button:active {
             transform: scale(0.97) !important;
@@ -764,15 +765,13 @@ function AppContent() {
               );
             })()}
 
-            {/* Minimalist Floating Capsule Dock (hidden in Discover Match/For You modes) */}
-            {!(activeTab === 'discover' && isDiscoverMatchMode) && (
-              <CapsuleDock
-                activeTab={activeTab}
-                onTabChange={handleTabChange}
-                blurTargetRef={mainPagerBlurTargetRef}
-                visible={isDockVisible}
-              />
-            )}
+            {/* Minimalist Floating Capsule Dock (slides away cleanly in Discover Match/For You modes) */}
+            <CapsuleDock
+              activeTab={activeTab}
+              onTabChange={handleTabChange}
+              blurTargetRef={mainPagerBlurTargetRef}
+              visible={isDockVisible && !(activeTab === 'discover' && isDiscoverMatchMode)}
+            />
 
             <ActivityInboxModal
               visible={inboxVisible}

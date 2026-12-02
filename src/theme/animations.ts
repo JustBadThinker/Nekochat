@@ -6,11 +6,17 @@
  * speed scale, and easing curves consistently across the entire app.
  */
 
-import { Animated, Easing, type EasingFunction } from 'react-native';
+import * as ReactNative from 'react-native';
 import type { SkinAnimationConfig } from './themes/types';
 import type { ThemeEasingSpec } from './themePackSchema';
 
-export function resolveEasing(spec?: ThemeEasingSpec): EasingFunction {
+const { Animated, Easing, LayoutAnimation, Platform, UIManager } = ReactNative;
+
+if (Platform?.OS === 'android' && UIManager?.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+export function resolveEasing(spec?: ThemeEasingSpec): ReactNative.EasingFunction {
   if (Array.isArray(spec) && spec.length === 4) {
     return Easing.bezier(spec[0], spec[1], spec[2], spec[3]);
   }
@@ -38,7 +44,7 @@ function scaleDuration(ms: number, cfg: SkinAnimationConfig): number {
   return Math.max(30, Math.round(ms * scale));
 }
 
-export function runEnterAnimation(anim: Animated.Value, cfg: SkinAnimationConfig): void {
+export function runEnterAnimation(anim: ReactNative.Animated.Value, cfg: SkinAnimationConfig): void {
   if (cfg.mode === 'timing') {
     Animated.timing(anim, {
       toValue: 1,
@@ -56,7 +62,7 @@ export function runEnterAnimation(anim: Animated.Value, cfg: SkinAnimationConfig
   }).start();
 }
 
-export function runPressInAnimation(anim: Animated.Value, cfg: SkinAnimationConfig): void {
+export function runPressInAnimation(anim: ReactNative.Animated.Value, cfg: SkinAnimationConfig): void {
   if (cfg.mode === 'timing') {
     Animated.timing(anim, {
       toValue: cfg.pressScale,
@@ -74,7 +80,7 @@ export function runPressInAnimation(anim: Animated.Value, cfg: SkinAnimationConf
   }).start();
 }
 
-export function runPressOutAnimation(anim: Animated.Value, cfg: SkinAnimationConfig): void {
+export function runPressOutAnimation(anim: ReactNative.Animated.Value, cfg: SkinAnimationConfig): void {
   if (cfg.mode === 'timing') {
     Animated.timing(anim, {
       toValue: 1,
@@ -93,7 +99,7 @@ export function runPressOutAnimation(anim: Animated.Value, cfg: SkinAnimationCon
 }
 
 export function runDockSlideAnimation(
-  slideAnim: Animated.Value,
+  slideAnim: ReactNative.Animated.Value,
   toValue: number,
   cfg: SkinAnimationConfig
 ): void {
@@ -115,7 +121,7 @@ export function runDockSlideAnimation(
 }
 
 export function runDockIconScale(
-  scaleAnim: Animated.Value,
+  scaleAnim: ReactNative.Animated.Value,
   isActive: boolean,
   cfg: SkinAnimationConfig
 ): void {
@@ -138,7 +144,7 @@ export function runDockIconScale(
 }
 
 export function runToggleAnimation(
-  anim: Animated.Value,
+  anim: ReactNative.Animated.Value,
   isOpen: boolean,
   cfg: SkinAnimationConfig
 ): void {
@@ -162,8 +168,8 @@ export function runToggleAnimation(
 }
 
 export function runSheetOpenAnimation(
-  translateY: Animated.Value,
-  backdropOpacity: Animated.Value,
+  translateY: ReactNative.Animated.Value,
+  backdropOpacity: ReactNative.Animated.Value,
   cfg: SkinAnimationConfig
 ): void {
   const duration = scaleDuration(cfg.sheetOpenDuration, cfg);
@@ -186,8 +192,8 @@ export function runSheetOpenAnimation(
 }
 
 export function runSheetCloseAnimation(
-  translateY: Animated.Value,
-  backdropOpacity: Animated.Value,
+  translateY: ReactNative.Animated.Value,
+  backdropOpacity: ReactNative.Animated.Value,
   cfg: SkinAnimationConfig,
   onDone: () => void
 ): void {
@@ -209,7 +215,7 @@ export function runSheetCloseAnimation(
 }
 
 export function runSheetSnapBackAnimation(
-  translateY: Animated.Value,
+  translateY: ReactNative.Animated.Value,
   cfg: SkinAnimationConfig
 ): void {
   if (cfg.mode === 'timing') {
@@ -230,7 +236,7 @@ export function runSheetSnapBackAnimation(
 }
 
 export function runScreenEnterAnimation(
-  anim: Animated.Value,
+  anim: ReactNative.Animated.Value,
   cfg: SkinAnimationConfig
 ): void {
   anim.setValue(0);
@@ -252,7 +258,7 @@ export function runScreenEnterAnimation(
 }
 
 export function runScreenExitAnimation(
-  anim: Animated.Value,
+  anim: ReactNative.Animated.Value,
   cfg: SkinAnimationConfig,
   onDone?: () => void
 ): void {
@@ -265,7 +271,7 @@ export function runScreenExitAnimation(
 }
 
 export function runSwitchAnimation(
-  anim: Animated.Value,
+  anim: ReactNative.Animated.Value,
   toValue: number,
   cfg: SkinAnimationConfig
 ): void {
@@ -287,7 +293,7 @@ export function runSwitchAnimation(
 }
 
 export function runTabFadeAnimation(
-  anim: Animated.Value,
+  anim: ReactNative.Animated.Value,
   cfg: SkinAnimationConfig,
   startFrom = 0
 ): void {
@@ -301,7 +307,7 @@ export function runTabFadeAnimation(
 }
 
 export function runComposerAnimation(
-  anim: Animated.Value,
+  anim: ReactNative.Animated.Value,
   toValue: number,
   cfg: SkinAnimationConfig,
   useNativeDriver = false
@@ -315,7 +321,7 @@ export function runComposerAnimation(
 }
 
 export function runCollapsibleAnimation(
-  anim: Animated.Value,
+  anim: ReactNative.Animated.Value,
   toValue: number,
   cfg: SkinAnimationConfig,
   useNativeDriver = true,
@@ -327,4 +333,62 @@ export function runCollapsibleAnimation(
     easing: cfg.easing,
     useNativeDriver,
   }).start(({ finished }) => onDone?.(finished));
+}
+
+export function configureSkinLayoutAnimation(
+  cfg: SkinAnimationConfig,
+  kind: 'dock' | 'collapsible' | 'theme' = 'collapsible'
+): void {
+  if (Platform?.OS === 'web' || !LayoutAnimation) return;
+  const baseMs =
+    kind === 'dock'
+      ? cfg.tabFadeDuration
+      : kind === 'theme'
+        ? Math.min(280, cfg.enterDuration)
+        : cfg.collapsibleDuration;
+  const duration = Math.max(80, Math.min(420, scaleDuration(baseMs, cfg)));
+  const animType =
+    cfg.mode === 'spring'
+      ? LayoutAnimation.Types.spring
+      : LayoutAnimation.Types.easeInEaseOut;
+
+  LayoutAnimation.configureNext({
+    duration,
+    create: {
+      type: animType,
+      property: LayoutAnimation.Properties.opacity,
+      ...(cfg.mode === 'spring' ? { springDamping: 0.78 } : {}),
+    },
+    update: {
+      type: animType,
+      ...(cfg.mode === 'spring' ? { springDamping: 0.78 } : {}),
+    },
+    delete: {
+      type: animType,
+      property: LayoutAnimation.Properties.opacity,
+    },
+  });
+}
+
+export function runDockActiveProgress(
+  anim: ReactNative.Animated.Value,
+  isActive: boolean,
+  cfg: SkinAnimationConfig
+): void {
+  const toValue = isActive ? 1 : 0;
+  if (cfg.mode === 'timing') {
+    Animated.timing(anim, {
+      toValue,
+      duration: scaleDuration(180, cfg),
+      easing: cfg.easing,
+      useNativeDriver: true,
+    }).start();
+    return;
+  }
+  Animated.spring(anim, {
+    toValue,
+    useNativeDriver: true,
+    friction: cfg.dockSpringFriction,
+    tension: cfg.dockSpringTension,
+  }).start();
 }

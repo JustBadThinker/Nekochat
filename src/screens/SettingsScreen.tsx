@@ -17,7 +17,6 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  LayoutAnimation,
   Platform,
   Image,
 } from 'react-native';
@@ -91,6 +90,7 @@ import {
 import type { NekoThemePack } from '../theme/themePackSchema';
 import { openSafeExternalUrl } from '../utils/safeExternalUrl';
 import { useTheme } from '../theme/ThemeContext';
+import { configureSkinLayoutAnimation } from '../theme/animations';
 import { showNoticeAlert } from '../utils/platformAlert';
 import { useTranslation } from '../i18n/LanguageContext';
 import { LANGUAGE_OPTIONS, UiLanguage, getDefaultLanguagePrompt } from '../i18n/translations';
@@ -666,6 +666,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const handleSelectSkinAndTheme = async (skinId: UiSkinId, themeId?: string) => {
+    configureSkinLayoutAnimation(skin.animation, 'theme');
     const installedPalettes = getAllInstalledPalettesSync();
     const installedPacks = getInstalledThemePacksSync();
     const compatibleColorIds = new Set<string>(Object.keys(THEME_PALETTES));
@@ -709,6 +710,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     pack: NekoThemePack,
     options?: { keepCurrentColors?: boolean; paletteId?: string }
   ) => {
+    configureSkinLayoutAnimation(skin.animation, 'theme');
     const nextThemeId =
       options?.paletteId
         ? options.paletteId
@@ -732,6 +734,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const handleApplyStoreColorScheme = async (pack: NekoThemePack, paletteId: string) => {
+    configureSkinLayoutAnimation(skin.animation, 'theme');
     const installedPalettes = getAllInstalledPalettesSync();
     const nextPalette = resolvePaletteWithPack(paletteId, pack, installedPalettes);
     setSelectedSkin(pack.baseSkin);
@@ -1391,7 +1394,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         paddingVertical: 12,
                         paddingHorizontal: 14,
                         borderBottomWidth: idx < controlItems.length - 1 ? 0.5 : 0,
-                        borderBottomColor: 'rgba(255, 255, 255, 0.10)',
+                        borderBottomColor: contrast.borderSubtle,
                         gap: 12,
                       }}
                     >
@@ -1405,7 +1408,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           justifyContent: 'center',
                         }}
                       >
-                        <IconComp size={16} color={item.accentBadge ? '#000000' : palette.accent} />
+                        <IconComp size={16} color={item.accentBadge ? contrast.onAccent : contrast.accentText} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ color: contrast.textPrimary, fontSize: 15, fontWeight: '500' }}>{item.title}</Text>
@@ -1416,7 +1419,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <Text style={{ color: contrast.textSecondary, fontSize: 13, marginRight: 2 }} numberOfLines={1}>
                         {item.badge}
                       </Text>
-                      <ChevronRight size={16} color="rgba(235, 235, 245, 0.35)" />
+                      <ChevronRight size={16} color={contrast.textMuted} />
                     </TouchableOpacity>
                   );
                 })}
@@ -1463,7 +1466,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       >
                         <IconComp
                           size={18}
-                          color={item.accentBadge ? palette.bgDark : palette.accent}
+                          color={item.accentBadge ? contrast.onAccent : contrast.accentText}
                         />
                       </View>
                       <View style={{ flex: 1 }}>
@@ -1486,13 +1489,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           style={{
                             fontSize: 11,
                             fontWeight: '700',
-                            color: item.accentBadge ? palette.accent : '#cbd5e1',
+                            color: item.accentBadge ? contrast.accentText : contrast.textSecondary,
                           }}
                         >
                           {item.badge}
                         </Text>
                       </View>
-                      <ChevronRight size={18} color="#94a3b8" />
+                      <ChevronRight size={18} color={contrast.textMuted} />
                     </TouchableOpacity>
                   );
                 })}
@@ -1530,7 +1533,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           { width: 44, height: 44, borderRadius: 14, marginBottom: 0 },
                         ]}
                       >
-                        <IconComp size={20} color={palette.accent} />
+                        <IconComp size={20} color={contrast.accentText} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.tileTitle}>{item.title}</Text>
@@ -1564,7 +1567,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         { borderRadius: isNekoBento ? 13 : skin.pillRadius === 999 ? 18 : 10 },
                       ]}
                     >
-                      <IconComp size={18} color={palette.accent} />
+                      <IconComp size={18} color={contrast.accentText} />
                     </View>
                     <Text style={styles.tileTitle}>{item.title}</Text>
                     <Text style={styles.tileSubtitle}>{item.subtitle}</Text>
@@ -2567,7 +2570,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           >
                             <TouchableOpacity
                               onPress={() => {
-                                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                                configureSkinLayoutAnimation(skin.animation, 'collapsible');
                                 setExpandedThemeAccordionKey(isExpanded ? '' : accKey);
                               }}
                               activeOpacity={0.8}
@@ -2629,7 +2632,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                 {renderColorCirclePicker(
                                   supportedPalettes,
                                   th => {
-                                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                                    configureSkinLayoutAnimation(skin.animation, 'theme');
                                     setExpandedThemeAccordionKey(accKey);
                                     void handleApplyThemePack(pk, { paletteId: th.id });
                                   },
@@ -2666,7 +2669,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       >
                         <TouchableOpacity
                           onPress={() => {
-                            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                            configureSkinLayoutAnimation(skin.animation, 'collapsible');
                             setExpandedThemeAccordionKey(isExpanded ? '' : accKey);
                           }}
                           activeOpacity={0.8}
@@ -2717,7 +2720,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                             {renderColorCirclePicker(
                               compatiblePalettes,
                               th => {
-                                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                                configureSkinLayoutAnimation(skin.animation, 'theme');
                                 setExpandedThemeAccordionKey(accKey);
                                 void handleSelectSkinAndTheme(sk.id, th.id);
                               },

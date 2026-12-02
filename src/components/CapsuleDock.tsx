@@ -12,7 +12,12 @@ import { MessageSquare, Compass, User, Settings } from 'lucide-react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { isLightColor } from '../theme/colors';
 import { getFrameShadowStyle, getM3TonalContainer } from '../theme/skins';
-import { runDockIconScale, runDockSlideAnimation } from '../theme/animations';
+import {
+  configureSkinLayoutAnimation,
+  runDockActiveProgress,
+  runDockIconScale,
+  runDockSlideAnimation,
+} from '../theme/animations';
 import { useTranslation } from '../i18n/LanguageContext';
 import { TranslationKey } from '../i18n/translations';
 
@@ -92,8 +97,36 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
   const activeIdx = Math.max(0, TAB_ITEMS.findIndex(t => t.key === activeTab));
   const [slideAnim] = useState(() => new Animated.Value(activeIdx * STEP_WIDTH));
   const [scaleAnims] = useState(() => TAB_ITEMS.map((_, i) => new Animated.Value(i === activeIdx ? 1.08 : 1)));
+  const [tabActiveAnims] = useState(() => TAB_ITEMS.map((_, i) => new Animated.Value(i === activeIdx ? 1 : 0)));
   const [m3PillAnims] = useState(() => TAB_ITEMS.map((_, i) => new Animated.Value(i === activeIdx ? 1 : 0)));
   const [dockVisibilityAnim] = useState(() => new Animated.Value(visible ? 1 : 0));
+  const webNoOutline: ViewStyle | null =
+    Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null;
+  const webDockShellTransition: ViewStyle | null =
+    Platform.OS === 'web'
+      ? ({
+        transition:
+          'background-color 220ms ease, border-color 220ms ease, border-radius 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease',
+      } as any)
+      : null;
+  const webDockItemTransition: ViewStyle | null =
+    Platform.OS === 'web'
+      ? ({
+        transition:
+          'flex 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, border-color 200ms ease, color 180ms ease, box-shadow 200ms ease',
+      } as any)
+      : null;
+
+  const handleSelectTab = (tab: TabScreen) => {
+    if (
+      tab !== activeTab &&
+      (skin.dockConfig?.activePillLayout === 'expanding_row' ||
+        skin.dockConfig?.labelMode === 'active_only')
+    ) {
+      configureSkinLayoutAnimation(skin.animation, 'dock');
+    }
+    onTabChange(tab);
+  };
 
   useEffect(() => {
     Animated.timing(dockVisibilityAnim, {
@@ -123,15 +156,17 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
     runDockSlideAnimation(slideAnim, activeIdx * STEP_WIDTH, skin.animation);
 
     TAB_ITEMS.forEach((_, idx) => {
-      runDockIconScale(scaleAnims[idx], idx === activeIdx, skin.animation);
+      const isItemActive = idx === activeIdx;
+      runDockIconScale(scaleAnims[idx], isItemActive, skin.animation);
+      runDockActiveProgress(tabActiveAnims[idx], isItemActive, skin.animation);
       Animated.spring(m3PillAnims[idx], {
-        toValue: idx === activeIdx ? 1 : 0,
+        toValue: isItemActive ? 1 : 0,
         useNativeDriver: true,
         friction: 6.5,
         tension: 150,
       }).start();
     });
-  }, [activeIdx, skin.animation, slideAnim, scaleAnims, m3PillAnims]);
+  }, [activeIdx, skin.animation, slideAnim, scaleAnims, tabActiveAnims, m3PillAnims]);
 
   if (skin.dockConfig) {
     const dock = skin.dockConfig;
@@ -263,8 +298,8 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               return (
                 <TouchableOpacity
                   key={key}
-                  style={{ flex: 1 }}
-                  onPress={() => onTabChange(key)}
+                  style={[{ flex: 1 }, webNoOutline, webDockItemTransition]}
+                  onPress={() => handleSelectTab(key)}
                   activeOpacity={0.82}
                 >
                   <Animated.View
@@ -286,6 +321,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                         ...(dockCss?.opacity !== undefined ? { opacity: dockCss.opacity } : null),
                         ...dockCornerStyle,
                         ...borderStyle,
+                        ...webDockShellTransition,
                         ...(isActive && !isFilledBlock
                           ? {
                             borderColor: `rgba(${palette.accentRgb}, ${Math.max(0.55, accentMix)})`,
@@ -320,7 +356,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                       />
                     )}
                     {isActive && indicatorStyle === 'top_line' && (
-                      <View
+                      <Animated.View
                         pointerEvents="none"
                         style={{
                           position: 'absolute',
@@ -329,6 +365,15 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           height: 2.5,
                           borderRadius: 2,
                           backgroundColor: palette.accent,
+                          opacity: tabActiveAnims[idx],
+                          transform: [
+                            {
+                              scaleX: tabActiveAnims[idx].interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [0.25, 1],
+                              }),
+                            },
+                          ],
                         }}
                       />
                     )}
@@ -376,7 +421,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                       </Text>
                     )}
                     {isActive && indicatorStyle === 'underline' && (
-                      <View
+                      <Animated.View
                         pointerEvents="none"
                         style={{
                           marginTop: 3,
@@ -384,11 +429,20 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           height: 2,
                           borderRadius: 2,
                           backgroundColor: palette.accent,
+                          opacity: tabActiveAnims[idx],
+                          transform: [
+                            {
+                              scaleX: tabActiveAnims[idx].interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [0.25, 1],
+                              }),
+                            },
+                          ],
                         }}
                       />
                     )}
                     {isActive && indicatorStyle === 'dot' && (
-                      <View
+                      <Animated.View
                         pointerEvents="none"
                         style={{
                           marginTop: 3,
@@ -396,6 +450,8 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           height: 4,
                           borderRadius: 2,
                           backgroundColor: palette.accent,
+                          opacity: tabActiveAnims[idx],
+                          transform: [{ scale: tabActiveAnims[idx] }],
                         }}
                       />
                     )}
@@ -440,6 +496,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                 overflow: 'hidden',
                 ...dockCornerStyle,
                 ...borderStyle,
+                ...webDockShellTransition,
                 ...(useBlur && Platform.OS === 'web'
                   ? ({ backdropFilter: `blur(${blurPx}px) saturate(170%)` } as any)
                   : null),
@@ -459,30 +516,15 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
             )}
           </View>
 
-          {isNotched && (
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                top: 0,
-                alignSelf: 'center',
-                width: 44,
-                height: 3,
-                borderRadius: 999,
-                backgroundColor: `rgba(${palette.accentRgb}, 0.55)`,
-              }}
-            />
-          )}
-
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: isExpandingRow ? 'space-between' : 'space-around',
-              gap: isExpandingRow ? (dock.itemGap ?? 6) : 0,
+              gap: isExpandingRow ? Math.max(8, dock.itemGap ?? 8) : 0,
               width: '100%',
               minHeight: dockHeight,
-              paddingHorizontal: isExpandingRow ? 6 : (isFloating ? 8 : 6),
+              paddingHorizontal: isExpandingRow ? 7 : (isFloating ? 8 : 6),
               paddingTop: isExpandingRow ? 4 : (isFloating ? 4 : 6),
               paddingBottom: isExpandingRow ? 4 : (isFloating ? 4 : 8),
             }}
@@ -495,7 +537,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               const isFilledBlock = isActive && indicatorStyle === 'filled_block';
 
               if (isExpandingRow) {
-                const circleSize = Math.min(48, Math.max(40, dockHeight - 12));
+                const circleSize = Math.min(44, Math.max(38, dockHeight - 14));
                 const showExpandedLabel = isActive && labelMode !== 'hidden';
                 const expandedHasActiveFill =
                   isFilledBlock || isNotchedActive || (indicatorStyle === 'pill' && Boolean(activeIndicatorColor));
@@ -515,20 +557,30 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                 return (
                   <TouchableOpacity
                     key={key}
-                    style={
+                    style={[
                       isActive
                         ? { flex: 1 }
-                        : { alignItems: 'center', justifyContent: 'center' }
-                    }
-                    onPress={() => onTabChange(key)}
+                        : { alignItems: 'center', justifyContent: 'center' },
+                      webNoOutline,
+                      webDockItemTransition,
+                    ]}
+                    onPress={() => handleSelectTab(key)}
                     activeOpacity={0.82}
                   >
                     <Animated.View
                       style={{
-                        transform: [
-                          ...(isNotchedActive ? [{ translateY: -6 }] : []),
-                          { scale: scaleAnims[idx] },
-                        ],
+                        ...(isNotched
+                          ? {
+                            transform: [
+                              {
+                                translateY: tabActiveAnims[idx].interpolate({
+                                  inputRange: [0, 1],
+                                  outputRange: [0, -6],
+                                }),
+                              },
+                            ],
+                          }
+                          : null),
                         flexDirection: isActive ? 'row' : 'column',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -538,6 +590,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                         paddingHorizontal: isActive ? 12 : 0,
                         borderRadius: isNotchedActive ? 999 : indicatorRadius,
                         backgroundColor: expandedBg,
+                        ...webDockItemTransition,
                         borderWidth: isNotchedActive
                           ? 1.5
                           : isActive && indicatorStyle === 'pill' && !activeIndicatorColor
@@ -555,21 +608,35 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                         color={isActive ? activeContentColor : resolvedInactiveText}
                       />
                       {showExpandedLabel && (
-                        <Text
-                          numberOfLines={1}
+                        <Animated.View
                           style={{
-                            fontSize: uppercase ? 10.5 : 12,
-                            fontWeight: '700',
-                            letterSpacing: uppercase ? 0.65 : 0.1,
-                            color: expandedHasActiveFill
-                              ? resolvedActiveFillText
-                              : inactiveItemBg
-                                ? (isLightColor(inactiveItemBg) ? '#0F172A' : '#FFFFFF')
-                                : dockActiveTextColor,
+                            opacity: tabActiveAnims[idx],
+                            transform: [
+                              {
+                                translateX: tabActiveAnims[idx].interpolate({
+                                  inputRange: [0, 1],
+                                  outputRange: [-6, 0],
+                                }),
+                              },
+                            ],
                           }}
                         >
-                          {labelText}
-                        </Text>
+                          <Text
+                            numberOfLines={1}
+                            style={{
+                              fontSize: uppercase ? 10.5 : 12,
+                              fontWeight: '700',
+                              letterSpacing: uppercase ? 0.65 : 0.1,
+                              color: expandedHasActiveFill
+                                ? resolvedActiveFillText
+                                : inactiveItemBg
+                                  ? (isLightColor(inactiveItemBg) ? '#0F172A' : '#FFFFFF')
+                                  : dockActiveTextColor,
+                            }}
+                          >
+                            {labelText}
+                          </Text>
+                        </Animated.View>
                       )}
                     </Animated.View>
                   </TouchableOpacity>
@@ -612,40 +679,55 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               return (
                 <TouchableOpacity
                   key={key}
-                  style={styles.dockedTabItem}
-                  onPress={() => onTabChange(key)}
+                  style={[styles.dockedTabItem, webNoOutline, webDockItemTransition]}
+                  onPress={() => handleSelectTab(key)}
                   activeOpacity={0.8}
                 >
                   <Animated.View
                     style={{
                       transform: [
-                        ...(isNotchedActive ? [{ translateY: -6 }] : []),
+                        ...(isNotched
+                          ? [
+                            {
+                              translateY: tabActiveAnims[idx].interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [0, -6],
+                              }),
+                            },
+                          ]
+                          : []),
                         { scale: scaleAnims[idx] },
                       ],
                       alignItems: 'center',
                       justifyContent: 'center',
-                      minWidth: isCompactIconCircle ? (isNotchedActive ? 46 : 44) : undefined,
-                      minHeight: isCompactIconCircle ? (isNotchedActive ? 46 : 42) : undefined,
-                      paddingVertical: isNotchedActive ? 7 : isCompactIconCircle ? 8 : 5,
-                      paddingHorizontal: isNotchedActive ? 14 : isCompactIconCircle ? 16 : 12,
+                      width: isCompactIconCircle && isNotchedActive ? 46 : undefined,
+                      minWidth: isCompactIconCircle ? (isNotchedActive ? 46 : 52) : undefined,
+                      height: isCompactIconCircle ? (isNotchedActive ? 46 : 42) : undefined,
+                      paddingVertical: isCompactIconCircle ? 0 : isNotchedActive ? 7 : 5,
+                      paddingHorizontal: isCompactIconCircle
+                        ? (isNotchedActive ? 0 : 14)
+                        : isNotchedActive
+                          ? 14
+                          : 12,
                       borderRadius: isNotchedActive ? 999 : indicatorRadius,
                       position: 'relative',
                       backgroundColor: stackedBg,
+                      ...webDockItemTransition,
                       borderWidth: isNotchedActive
-                        ? 1.5
+                        ? 2
                         : isActive && indicatorStyle === 'pill' && !activeIndicatorColor
                           ? 1
                           : 0,
                       borderColor: isNotchedActive
-                        ? (activeIndicatorColor || palette.accent)
+                        ? resolvedDockBg
                         : isActive && indicatorStyle === 'pill' && !activeIndicatorColor
                           ? `rgba(${palette.accentRgb}, 0.45)`
                           : 'transparent',
                       ...(isNotchedActive
                         ? {
-                          shadowColor: activeIndicatorColor || palette.accent,
+                          shadowColor: '#000000',
                           shadowOffset: { width: 0, height: 4 },
-                          shadowOpacity: 0.35,
+                          shadowOpacity: 0.28,
                           shadowRadius: 8,
                           elevation: 6,
                         }
@@ -653,7 +735,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                     }}
                   >
                     {isActive && indicatorStyle === 'top_line' && !isNotchedActive && (
-                      <View
+                      <Animated.View
                         pointerEvents="none"
                         style={{
                           position: 'absolute',
@@ -662,6 +744,15 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           height: 2.5,
                           borderRadius: 2,
                           backgroundColor: palette.accent,
+                          opacity: tabActiveAnims[idx],
+                          transform: [
+                            {
+                              scaleX: tabActiveAnims[idx].interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [0.25, 1],
+                              }),
+                            },
+                          ],
                         }}
                       />
                     )}
@@ -684,7 +775,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                       </Text>
                     )}
                     {isActive && indicatorStyle === 'underline' && !isNotchedActive && (
-                      <View
+                      <Animated.View
                         pointerEvents="none"
                         style={{
                           marginTop: 3,
@@ -692,11 +783,20 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           height: 2,
                           borderRadius: 2,
                           backgroundColor: palette.accent,
+                          opacity: tabActiveAnims[idx],
+                          transform: [
+                            {
+                              scaleX: tabActiveAnims[idx].interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [0.25, 1],
+                              }),
+                            },
+                          ],
                         }}
                       />
                     )}
                     {isActive && indicatorStyle === 'dot' && !isNotchedActive && (
-                      <View
+                      <Animated.View
                         pointerEvents="none"
                         style={{
                           marginTop: 3,
@@ -704,6 +804,8 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                           height: 4,
                           borderRadius: 2,
                           backgroundColor: palette.accent,
+                          opacity: tabActiveAnims[idx],
+                          transform: [{ scale: tabActiveAnims[idx] }],
                         }}
                       />
                     )}
@@ -737,7 +839,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
           return (
             <TouchableOpacity
               key={key}
-              style={styles.dockedTabItem}
+              style={[styles.dockedTabItem, webNoOutline]}
               onPress={() => onTabChange(key)}
               activeOpacity={0.85}
             >
@@ -810,7 +912,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
           return (
             <TouchableOpacity
               key={key}
-              style={styles.dockedTabItem}
+              style={[styles.dockedTabItem, webNoOutline]}
               onPress={() => onTabChange(key)}
               activeOpacity={0.8}
             >
@@ -951,7 +1053,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               return (
                 <TouchableOpacity
                   key={key}
-                  style={styles.dockItem}
+                  style={[styles.dockItem, webNoOutline]}
                   onPress={() => onTabChange(key)}
                   activeOpacity={0.75}
                 >
@@ -1070,7 +1172,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
           return (
             <TouchableOpacity
               key={key}
-              style={styles.dockItem}
+              style={[styles.dockItem, webNoOutline]}
               onPress={() => onTabChange(key)}
               activeOpacity={0.8}
             >

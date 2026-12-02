@@ -231,6 +231,24 @@ export function getM3TonalContainer(
   palette: ThemePalette,
   level: 'canvas' | 'low' | 'container' | 'high' | 'highest' | 'primaryContainer'
 ): string {
+  const isLight = isLightColor(palette.bgSurface || palette.bgDark);
+  if (isLight) {
+    switch (level) {
+      case 'canvas':
+        return mixM3TonalColor(243, 244, 246, palette.accentRgb, 0.03);
+      case 'low':
+        return mixM3TonalColor(248, 249, 250, palette.accentRgb, 0.03);
+      case 'container':
+        return mixM3TonalColor(255, 255, 255, palette.accentRgb, 0.04);
+      case 'high':
+        return mixM3TonalColor(236, 239, 243, palette.accentRgb, 0.08);
+      case 'highest':
+        return mixM3TonalColor(226, 230, 236, palette.accentRgb, 0.12);
+      case 'primaryContainer':
+        return mixM3TonalColor(255, 255, 255, palette.accentRgb, 0.24);
+    }
+  }
+
   switch (level) {
     case 'canvas':
       return mixM3TonalColor(17, 18, 22, palette.accentRgb, 0.04);

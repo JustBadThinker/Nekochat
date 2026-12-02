@@ -9,7 +9,6 @@ import {
   ActivityIndicator,
   Animated,
   Image,
-  LayoutAnimation,
   Platform,
   StyleSheet,
   Text,
@@ -36,7 +35,7 @@ import { AnimatedChevron, AnimatedCollapsible } from './SmoothTransition';
 import { useTheme } from '../theme/ThemeContext';
 import { getThemeContrastColors } from '../theme/colors';
 import { getCardCornerRadiiStyle, getFrameShadowStyle } from '../theme/skins';
-import { runTabFadeAnimation } from '../theme/animations';
+import { configureSkinLayoutAnimation, runTabFadeAnimation } from '../theme/animations';
 import { compareSemver } from '../services/githubUpdateService';
 import { NekoThemePack, ThemePackManifestItem, hexToRgbCsv } from '../theme/themePackSchema';
 import {
@@ -558,6 +557,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
         : existing;
       setInstalledPacks(getInstalledThemePacksSync());
       if (applyAfter) {
+        configureSkinLayoutAnimation(skin.animation, 'theme');
         await onApplyPack(pack, { keepCurrentColors });
         setNotice(
           keepCurrentColors
@@ -597,9 +597,11 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
       const resolvedName = matchedPalette?.name || pack.name;
 
       if (onApplyColorScheme) {
+        configureSkinLayoutAnimation(skin.animation, 'theme');
         await onApplyColorScheme(pack, resolvedId);
         setNotice(`${resolvedName} color scheme applied (keeping your current UI skin).`);
       } else {
+        configureSkinLayoutAnimation(skin.animation, 'theme');
         await onApplyPack(pack, { keepCurrentColors: false });
         setNotice(`${resolvedName} applied.`);
       }
@@ -828,7 +830,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
             <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: contrast.borderSubtle }}>
               <TouchableOpacity
                 onPress={() => {
-                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                  configureSkinLayoutAnimation(skin.animation, 'collapsible');
                   setExpandedStorePackId(isColorsExpanded ? null : item.id);
                 }}
                 activeOpacity={0.8}
@@ -866,7 +868,7 @@ export const ThemeStoreModal: React.FC<ThemeStoreModalProps> = ({
                         key={entry.key}
                         disabled={isColorBusy}
                         onPress={() => {
-                          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                          configureSkinLayoutAnimation(skin.animation, 'theme');
                           setExpandedStorePackId(item.id);
                           void handleInstallOrApplyColorScheme(item, entry.paletteId);
                         }}
