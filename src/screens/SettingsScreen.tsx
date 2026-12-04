@@ -3986,6 +3986,37 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(function
                 </View>
               )}
 
+              {/* Terms & Third-Party Services Disclaimer */}
+              <View
+                style={{
+                  width: '100%',
+                  marginTop: 14,
+                  padding: 12,
+                  borderRadius: Math.min(18, Math.max(10, skin.cardRadius)),
+                  backgroundColor: getSubtleSurfaceBg(palette, skin),
+                  borderWidth: skin.id === 'material' ? 0 : 1,
+                  borderColor: contrast.borderSubtle,
+                  gap: 6,
+                }}
+              >
+                <Text style={{ color: contrast.textPrimary, fontSize: 12, fontWeight: '800' }}>
+                  Terms &amp; Third-Party Services Disclaimer
+                </Text>
+                <Text style={{ color: contrast.textSecondary, fontSize: 11, lineHeight: 16 }}>
+                  NekoChat is a local BYOK client in active development (&quot;as is&quot;) and is not affiliated with external AI providers or character catalogs (Chub.ai, Datacat). You are responsible for your own API keys, provider terms, and imported cards; sexual content involving minors is strictly prohibited with best-effort local safeguards.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => openSafeExternalUrl(`${GITHUB_REPO_URL}/blob/main/TERMS.md`)}
+                  activeOpacity={0.8}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginTop: 2 }}
+                >
+                  <ExternalLink size={12} color={contrast.accentText} />
+                  <Text style={{ color: contrast.accentText, fontSize: 11.5, fontWeight: '700' }}>
+                    Read Full Terms (TERMS.md)
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
               {/* Open-Source & Ecosystem Credits */}
               <View style={{ marginTop: 18, borderTopWidth: 1, borderTopColor: 'rgba(255, 255, 255, 0.08)', paddingTop: 14 }}>
                 <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '800', letterSpacing: 0.5, marginBottom: 10 }}>
