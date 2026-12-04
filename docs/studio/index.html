@@ -1,0 +1,4286 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="amethyst">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NekoChat — Skin Studio &amp; Feature Guide</title>
+  <meta name="theme-color" content="#0e0b16" />
+  <link rel="icon" type="image/png" href="../assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root,
+    html[data-theme="amethyst"] {
+      --bg: #0e0b16;
+      --surface: #161122;
+      --surface-2: #1e172f;
+      --subtle: var(--surface-2);
+      --surface-glass: rgba(22, 17, 34, 0.78);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.2);
+      --text: #f5f3ff;
+      --text-muted: #b5adc9;
+      --muted: var(--text-muted);
+      --accent: #c084fc;
+      --accent-muted: #a855f7;
+      --accent-rgb: 192, 132, 252;
+      --on-accent: #12081d;
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --border-width: 1px;
+      --shadow-card: 0 18px 40px -24px rgba(0, 0, 0, 0.78);
+      --shadow-btn: 0 10px 26px -10px rgba(192, 132, 252, 0.52);
+      --hero-glow: rgba(192, 132, 252, 0.22);
+      color-scheme: dark;
+    }
+
+    html[data-theme="midnight"] {
+      --bg: #0c0e14;
+      --surface: #12151e;
+      --surface-2: #161a24;
+      --subtle: var(--surface-2);
+      --surface-glass: rgba(18, 21, 30, 0.8);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(212, 255, 0, 0.32);
+      --text: #f3f6fc;
+      --text-muted: #a4adc0;
+      --muted: var(--text-muted);
+      --accent: #d4ff00;
+      --accent-muted: #99cc00;
+      --accent-rgb: 212, 255, 0;
+      --on-accent: #0c0e14;
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --border-width: 1px;
+      --shadow-card: 0 18px 40px -24px rgba(0, 0, 0, 0.82);
+      --shadow-btn: 0 10px 26px -10px rgba(212, 255, 0, 0.42);
+      --hero-glow: rgba(212, 255, 0, 0.16);
+      color-scheme: dark;
+    }
+
+    html[data-theme="cyan"] {
+      --bg: #070c12;
+      --surface: #0d1520;
+      --surface-2: #121e2d;
+      --subtle: var(--surface-2);
+      --surface-glass: rgba(13, 21, 32, 0.78);
+      --border: rgba(148, 197, 255, 0.15);
+      --border-strong: rgba(56, 189, 248, 0.36);
+      --text: #eff7ff;
+      --text-muted: #9eb4ca;
+      --muted: var(--text-muted);
+      --accent: #38bdf8;
+      --accent-muted: #0ea5e9;
+      --accent-rgb: 56, 189, 248;
+      --on-accent: #04131c;
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --border-width: 1px;
+      --shadow-card: 0 18px 40px -24px rgba(0, 0, 0, 0.85);
+      --shadow-btn: 0 10px 26px -10px rgba(56, 189, 248, 0.46);
+      --hero-glow: rgba(56, 189, 248, 0.2);
+      color-scheme: dark;
+    }
+
+    html[data-theme="sakura"] {
+      --bg: #120d14;
+      --surface: #1a121e;
+      --surface-2: #221728;
+      --subtle: var(--surface-2);
+      --surface-glass: rgba(26, 18, 30, 0.8);
+      --border: rgba(251, 113, 133, 0.16);
+      --border-strong: rgba(251, 113, 133, 0.34);
+      --text: #fff3f6;
+      --text-muted: #cbb1bc;
+      --muted: var(--text-muted);
+      --accent: #fb7185;
+      --accent-muted: #f43f5e;
+      --accent-rgb: 251, 113, 133;
+      --on-accent: #1e0810;
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --border-width: 1px;
+      --shadow-card: 0 18px 40px -24px rgba(0, 0, 0, 0.82);
+      --shadow-btn: 0 10px 26px -10px rgba(251, 113, 133, 0.48);
+      --hero-glow: rgba(251, 113, 133, 0.2);
+      color-scheme: dark;
+    }
+
+    html[data-theme="emerald"] {
+      --bg: #08110d;
+      --surface: #0e1b15;
+      --surface-2: #14261e;
+      --subtle: var(--surface-2);
+      --surface-glass: rgba(14, 27, 21, 0.8);
+      --border: rgba(52, 211, 153, 0.16);
+      --border-strong: rgba(52, 211, 153, 0.34);
+      --text: #ecfdf5;
+      --text-muted: #9ec3b2;
+      --muted: var(--text-muted);
+      --accent: #34d399;
+      --accent-muted: #10b981;
+      --accent-rgb: 52, 211, 153;
+      --on-accent: #041b11;
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --border-width: 1px;
+      --shadow-card: 0 18px 40px -24px rgba(0, 0, 0, 0.82);
+      --shadow-btn: 0 10px 26px -10px rgba(52, 211, 153, 0.46);
+      --hero-glow: rgba(52, 211, 153, 0.18);
+      color-scheme: dark;
+    }
+
+    html[data-theme="neobrutal"] {
+      --bg: #f4f0e8;
+      --surface: #ffffff;
+      --surface-2: #ede7dc;
+      --subtle: var(--surface-2);
+      --surface-glass: rgba(244, 240, 232, 0.94);
+      --border: #0e0e11;
+      --border-strong: #0e0e11;
+      --text: #0e0e11;
+      --text-muted: #4b4b55;
+      --muted: var(--text-muted);
+      --accent: #ff5a1f;
+      --accent-muted: #e04810;
+      --accent-rgb: 255, 90, 31;
+      --on-accent: #ffffff;
+      --radius-card: 12px;
+      --radius-pill: 10px;
+      --border-width: 2px;
+      --shadow-card: 4px 4px 0 #0e0e11;
+      --shadow-btn: 3px 3px 0 #0e0e11;
+      --hero-glow: rgba(255, 90, 31, 0.14);
+      color-scheme: light;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.22s ease, color 0.22s ease;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .bg-mesh {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      background:
+        radial-gradient(880px 520px at 56% -6%, var(--hero-glow), transparent 64%),
+        radial-gradient(640px 440px at 8% 36%, rgba(var(--accent-rgb), 0.08), transparent 70%);
+    }
+
+    html[data-theme="neobrutal"] .bg-mesh {
+      background:
+        radial-gradient(760px 440px at 70% 0%, rgba(255, 90, 31, 0.14), transparent 62%),
+        radial-gradient(600px 380px at 10% 42%, rgba(14, 14, 17, 0.04), transparent 70%);
+    }
+
+    .container {
+      width: min(1220px, 100% - 2rem);
+      margin-inline: auto;
+    }
+
+    header.navbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: var(--surface-glass);
+      border-bottom: var(--border-width) solid var(--border);
+    }
+
+    .navbar a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      min-height: 68px;
+    }
+
+    .navbar .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.7rem;
+      flex-shrink: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-icon svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-name {
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+    }
+
+    .nav-links a {
+      padding: 0.42rem 0.85rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a:focus-visible {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
+    .nav-links a.nav-studio-link {
+      color: var(--on-accent);
+      background: var(--accent);
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .mobile-nav {
+      display: none;
+      gap: 0.45rem;
+      padding: 0 0 0.72rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .mobile-nav::-webkit-scrollbar { display: none; }
+
+    .mobile-nav a {
+      flex-shrink: 0;
+      padding: 0.36rem 0.78rem;
+      border-radius: var(--radius-pill);
+      border: var(--border-width) solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .mobile-nav a.nav-studio-link {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      position: relative;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.62rem 1.05rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.875rem;
+      font-weight: 600;
+      border: var(--border-width) solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .nav-btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+    }
+
+    a.nav-btn-primary,
+    .nav-btn-primary {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+      box-shadow: var(--shadow-btn);
+    }
+
+    html[data-theme="neobrutal"] .nav-btn-primary { border-color: #0e0e11; }
+
+    a.nav-btn-primary:hover,
+    .nav-btn-primary:hover {
+      background: var(--accent-muted);
+      border-color: var(--accent-muted);
+      color: var(--on-accent);
+    }
+
+    html[data-theme="neobrutal"] .nav-btn-primary:hover { border-color: #0e0e11; }
+
+    .theme-menu-wrap { position: relative; }
+
+    .theme-pill-btn {
+      padding: 0.52rem 0.85rem;
+      font-size: 0.82rem;
+      gap: 0.48rem;
+    }
+
+    .swatch-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 1.5px solid var(--text);
+      flex-shrink: 0;
+    }
+
+    .theme-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 240px;
+      padding: 0.45rem;
+      border-radius: var(--radius-card);
+      background: var(--surface);
+      border: var(--border-width) solid var(--border-strong);
+      box-shadow: var(--shadow-card);
+      display: none;
+      flex-direction: column;
+      gap: 0.25rem;
+      z-index: 60;
+    }
+
+    .theme-dropdown.open { display: flex; }
+
+    .theme-opt {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      width: 100%;
+      padding: 0.52rem 0.65rem;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .theme-opt:hover { background: var(--surface-2); }
+    .theme-opt.active { background: var(--surface-2); border-color: var(--accent); font-weight: 600; }
+    .theme-opt-left { display: flex; align-items: center; gap: 0.55rem; }
+    .mini-dots { display: inline-flex; gap: 3px; }
+    .mini-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(128, 128, 128, 0.35);
+    }
+
+    @media (max-width: 980px) {
+      .nav-links { display: none; }
+      .mobile-nav { display: flex; }
+    }
+
+    @media (max-width: 620px) {
+      .nav-btn-github { display: none; }
+    }
+
+    .studio-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+      padding-bottom: 18px;
+      border-bottom: var(--border-width) solid var(--border);
+    }
+
+    .studio-toolbar h1 {
+      margin: 0 0 4px;
+      font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .studio-toolbar p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--text-muted);
+      border: var(--border-width) solid var(--border);
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: rgba(var(--accent-rgb), 0.14);
+      color: var(--accent);
+      border-color: rgba(var(--accent-rgb), 0.45);
+    }
+    html[data-theme="neobrutal"] .tab-btn.active {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: #0e0e11;
+    }
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 20px 64px;
+    }
+    .hidden { display: none !important; }
+    .studio-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+    .preview-stage {
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto;
+    }
+    .editor-deck {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    .deck-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: var(--border-width) solid var(--border-strong);
+      border-radius: var(--radius-card);
+      padding: 10px 12px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 10px;
+      touch-action: pan-y;
+    }
+    .deck-arrow {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: var(--border-width) solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .deck-arrow:hover {
+      border-color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.14);
+      transform: translateY(-1px);
+    }
+    .deck-title-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 2px;
+      min-width: 0;
+    }
+    .deck-title-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .deck-counter {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: rgba(var(--accent-rgb), 0.14);
+      color: var(--accent);
+    }
+    html[data-theme="neobrutal"] .deck-counter {
+      background: var(--accent);
+      color: var(--on-accent);
+      border: 1px solid #0e0e11;
+    }
+    .deck-sub-hints {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+    .deck-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .deck-pill {
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      border: var(--border-width) solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .deck-pill:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .deck-pill.active {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+      box-shadow: var(--shadow-btn);
+    }
+    html[data-theme="neobrutal"] .deck-pill.active {
+      border-color: #0e0e11;
+    }
+    .deck-slide {
+      display: none;
+    }
+    .deck-slide.active {
+      display: block;
+    }
+    .panel {
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .step-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(var(--accent-rgb), 0.16);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+    }
+    html[data-theme="neobrutal"] .step-num {
+      background: var(--accent);
+      color: var(--on-accent);
+      border: 1.5px solid #0e0e11;
+    }
+    .sub-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin: 14px 0 8px;
+      display: block;
+    }
+    .template-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      gap: 8px;
+    }
+    .tpl-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--subtle);
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .tpl-btn:hover { border-color: var(--border-strong); }
+    .tpl-btn.active { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+
+    .choice-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .choice-grid-5 {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 560px) {
+      .choice-grid-4, .choice-grid-5 { grid-template-columns: repeat(2, 1fr); }
+    }
+    .choice-card {
+      background: var(--subtle);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 6px;
+      text-align: center;
+      cursor: pointer;
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .choice-card:hover { border-color: var(--border-strong); }
+    .choice-card.active {
+      border-color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.12);
+    }
+    .choice-card .emoji { font-size: 17px; display: block; margin-bottom: 2px; }
+    .choice-card .title { font-size: 11.5px; font-weight: 700; display: block; }
+    .choice-card .desc { font-size: 10px; color: var(--muted); display: block; }
+
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 520px) {
+      .palette-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .pal-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--subtle);
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pal-chip.active { border-color: var(--accent); background: rgba(255, 255, 255, 0.06); }
+    .pal-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .simple-colors {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 600px) {
+      .simple-colors { grid-template-columns: repeat(2, 1fr); }
+    }
+    .swatch-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--subtle);
+      border: var(--border-width) solid var(--border);
+      border-radius: 11px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease;
+      user-select: none;
+    }
+    .swatch-btn:hover,
+    .swatch-btn.active {
+      border-color: var(--accent);
+      background: var(--surface);
+      transform: translateY(-1px);
+    }
+    .swatch-btn input[type="color"] {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+      width: 0;
+      height: 0;
+    }
+    .nc-swatch-chip {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border-strong);
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    }
+    html[data-theme="neobrutal"] .nc-swatch-chip {
+      border: 1.5px solid #0e0e11;
+    }
+
+    .fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 10px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .field input[type="text"],
+    .field select {
+      width: 100%;
+      background: var(--subtle);
+      color: var(--text);
+      border: var(--border-width) solid var(--border);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 13px;
+      font-family: inherit;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .field input[type="text"]:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.2);
+    }
+
+    /* Custom NekoChat Range Sliders */
+    #tab-studio input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 7px;
+      margin: 9px 0 6px;
+      padding: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent) var(--pct, 50%), var(--surface-2) var(--pct, 50%));
+      border: 1px solid var(--border);
+      cursor: pointer;
+      outline: none;
+    }
+    html[data-theme="neobrutal"] #tab-studio input[type="range"] {
+      height: 9px;
+      border: 1.5px solid #0e0e11;
+    }
+    #tab-studio input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2.5px solid var(--surface);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.14s ease;
+    }
+    #tab-studio input[type="range"]:hover::-webkit-slider-thumb,
+    #tab-studio input[type="range"]:active::-webkit-slider-thumb {
+      transform: scale(1.14);
+    }
+    html[data-theme="neobrutal"] #tab-studio input[type="range"]::-webkit-slider-thumb {
+      border: 2px solid #0e0e11;
+      box-shadow: 2px 2px 0 #0e0e11;
+    }
+    #tab-studio input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2.5px solid var(--surface);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.14s ease;
+    }
+    html[data-theme="neobrutal"] #tab-studio input[type="range"]::-moz-range-thumb {
+      border: 2px solid #0e0e11;
+      box-shadow: 2px 2px 0 #0e0e11;
+    }
+
+    /* Custom NekoChat Dropdown Select */
+    .nc-select {
+      position: relative;
+      width: 100%;
+    }
+    .nc-select.open {
+      z-index: 80;
+    }
+    .nc-native-select {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+      width: 0;
+      height: 0;
+    }
+    .nc-select-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--subtle);
+      color: var(--text);
+      border: var(--border-width) solid var(--border);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .nc-select-trigger:hover,
+    .nc-select.open .nc-select-trigger {
+      border-color: var(--accent);
+      background: var(--surface);
+    }
+    .nc-select-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .nc-select-chevron {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      color: var(--text-muted);
+      transition: transform 0.18s ease, color 0.18s ease;
+    }
+    .nc-select.open .nc-select-chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+    .nc-select-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      z-index: 75;
+      background: var(--surface);
+      border: var(--border-width) solid var(--border-strong);
+      border-radius: 12px;
+      padding: 5px;
+      box-shadow: var(--shadow-card);
+      max-height: 230px;
+      overflow-y: auto;
+      display: none;
+    }
+    .nc-select.open .nc-select-menu {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .nc-select-opt {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .nc-select-opt:hover {
+      background: var(--surface-2);
+    }
+    .nc-select-opt.active {
+      background: rgba(var(--accent-rgb), 0.14);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    html[data-theme="neobrutal"] .nc-select-opt.active {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: #0e0e11;
+    }
+
+    /* Custom Floating Color Picker Popover */
+    .nc-color-popover {
+      position: fixed;
+      z-index: 95;
+      width: 260px;
+      display: none;
+      background: var(--surface);
+      border: var(--border-width) solid var(--border-strong);
+      border-radius: var(--radius-card);
+      padding: 12px;
+      box-shadow: var(--shadow-card);
+    }
+    .nc-color-popover.open {
+      display: block;
+    }
+    .nc-cp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .nc-cp-title {
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .nc-cp-close {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    .nc-cp-close:hover {
+      border-color: var(--accent);
+    }
+    .nc-cp-sv {
+      position: relative;
+      width: 100%;
+      height: 142px;
+      border-radius: 10px;
+      background-color: #ff0000;
+      background-image:
+        linear-gradient(to top, #000000, rgba(0, 0, 0, 0)),
+        linear-gradient(to right, #ffffff, rgba(255, 255, 255, 0));
+      border: 1px solid var(--border-strong);
+      cursor: crosshair;
+      touch-action: none;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .nc-cp-thumb {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1.5px #000000;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .nc-cp-hue {
+      position: relative;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);
+      border: 1px solid var(--border);
+      cursor: ew-resize;
+      touch-action: none;
+      margin-bottom: 10px;
+    }
+    .nc-cp-hue-thumb {
+      position: absolute;
+      top: 50%;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #0e0e11;
+      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .nc-cp-hex-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .nc-cp-preview {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+    .nc-cp-hex-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--subtle);
+      color: var(--text);
+      border: var(--border-width) solid var(--border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .nc-cp-hex-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .nc-cp-presets {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 5px;
+    }
+    .nc-cp-preset {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 6px;
+      border: 1.5px solid var(--border-strong);
+      padding: 0;
+      cursor: pointer;
+    }
+    .nc-cp-preset:hover {
+      transform: scale(1.1);
+    }
+
+    .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    .btn {
+      background: var(--subtle);
+      color: var(--text);
+      border: var(--border-width) solid var(--border);
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--border-strong); }
+    .btn-accent {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+      box-shadow: var(--shadow-btn);
+    }
+    html[data-theme="neobrutal"] .btn-accent { border-color: #0e0e11; }
+
+    details.advanced {
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      padding: 14px 18px;
+    }
+    details.advanced summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      user-select: none;
+    }
+    details.advanced[open] summary { color: var(--text); margin-bottom: 14px; }
+
+    pre.json-out {
+      background: #090b10;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 11.5px;
+      overflow: auto;
+      max-height: 240px;
+      margin: 12px 0 0;
+      color: #cbd5e1;
+    }
+
+    /* LIVE NEKOCHAT PHONE PREVIEW (CSS-variable driven, matches actual NekoChat UI) */
+    .preview-meta-row {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .preview-switcher {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .phone-frame {
+      --nc-bg: #0c0e14;
+      --nc-surface: #12151e;
+      --nc-subtle: #181c28;
+      --nc-accent: #d4ff00;
+      --nc-accent-muted: #99cc00;
+      --nc-text: #f8fafc;
+      --nc-text-sec: #94a3b8;
+      --nc-text-muted: #64748b;
+      --nc-border: rgba(255, 255, 255, 0.1);
+      --nc-on-accent: #0b0d12;
+      --nc-accent-text: #d4ff00;
+      --nc-card-radius: 16px;
+      --nc-btn-radius: 12px;
+      --nc-pill-radius: 999px;
+      --nc-input-radius: 12px;
+      --nc-bubble-radius: 16px;
+      --nc-dock-radius: 22px;
+      --nc-bw: 1px;
+      --nc-border-color: rgba(255, 255, 255, 0.1);
+      --nc-shadow: none;
+      --nc-btn-shadow: none;
+      --nc-dock-bg: rgba(18, 20, 26, 0.92);
+
+      position: relative;
+      width: 100%;
+      max-width: 372px;
+      margin: 0 auto;
+      border-radius: 30px;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62);
+      display: flex;
+      flex-direction: column;
+      height: 610px;
+      background: var(--nc-bg);
+      color: var(--nc-text);
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .ambient-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 0;
+    }
+    .ambient-blob {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(48px);
+    }
+    .phone-content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    .phone-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .phone-body::-webkit-scrollbar { width: 4px; }
+    .phone-body::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.25); border-radius: 4px; }
+
+    /* Shared CSS-driven NekoChat Primitives (strict 1:1 app parity — blur only on Dock/chrome, never regular cards) */
+    .nc-card {
+      background: var(--nc-surface);
+      color: var(--nc-text);
+      border-radius: var(--nc-card-radius);
+      border: var(--nc-bw) solid var(--nc-border-color);
+      box-shadow: var(--nc-shadow);
+      opacity: var(--nc-card-opacity, 1);
+      transition: all 0.18s ease;
+    }
+    .nc-btn {
+      background: var(--nc-btn-bg, var(--nc-subtle));
+      color: var(--nc-text);
+      border-radius: var(--nc-btn-radius);
+      border: var(--nc-btn-bw, var(--nc-bw)) solid var(--nc-btn-border-color, var(--nc-border-color));
+      box-shadow: var(--nc-btn-shadow);
+      opacity: var(--nc-btn-opacity, 1);
+      transition: all 0.18s ease;
+    }
+    .nc-btn-accent {
+      background: var(--nc-accent);
+      color: var(--nc-on-accent);
+      border-radius: var(--nc-btn-radius);
+      border: var(--nc-btn-bw, var(--nc-bw)) solid var(--nc-btn-border-color, var(--nc-border-color));
+      box-shadow: var(--nc-btn-shadow);
+    }
+    .nc-pill {
+      background: var(--nc-subtle);
+      color: var(--nc-text-sec);
+      border-radius: var(--nc-pill-radius);
+      border: 1px solid var(--nc-border-color);
+      transition: all 0.18s ease;
+    }
+    .nc-pill.active {
+      background: var(--nc-accent);
+      color: var(--nc-on-accent);
+      border-color: var(--nc-accent);
+    }
+    .nc-input {
+      background: var(--nc-input-bg, var(--nc-subtle));
+      color: var(--nc-text);
+      border-radius: var(--nc-input-radius);
+      border: var(--nc-input-bw, var(--nc-bw)) solid var(--nc-input-border-color, var(--nc-border-color));
+      box-shadow: var(--nc-input-shadow, none);
+      opacity: var(--nc-input-opacity, 1);
+      transition: all 0.18s ease;
+    }
+
+    /* Frame overrides synced with themes/index.ts */
+    .frame-win95_bevel .nc-card,
+    .frame-win95_bevel .nc-btn,
+    .frame-win95_bevel .nc-btn-accent {
+      border-top: 2px solid rgba(255, 255, 255, 0.88) !important;
+      border-left: 2px solid rgba(255, 255, 255, 0.88) !important;
+      border-right: 2px solid rgba(0, 0, 0, 0.72) !important;
+      border-bottom: 2px solid rgba(0, 0, 0, 0.72) !important;
+    }
+    .frame-win95_bevel .nc-input {
+      border-top: 2px solid rgba(0, 0, 0, 0.72) !important;
+      border-left: 2px solid rgba(0, 0, 0, 0.72) !important;
+      border-right: 2px solid rgba(255, 255, 255, 0.85) !important;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.85) !important;
+    }
+    .frame-accent_left .nc-card { border-left: 4px solid var(--nc-accent) !important; }
+    .frame-hud_dual_edge .nc-card {
+      border-top: 2px solid var(--nc-accent) !important;
+      border-bottom: 2px solid var(--nc-accent-muted) !important;
+    }
+    .frame-keycap .nc-card { border-bottom-width: 3.5px !important; border-bottom-color: rgba(0, 0, 0, 0.52) !important; }
+    .frame-glass_rim .nc-card { border-top-color: rgba(255, 255, 255, 0.42) !important; }
+
+    /* ── DISCOVER PAGE ── */
+    .nc-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .nc-mode-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .nc-source-switch {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      gap: 2px;
+    }
+    .nc-source-tab {
+      padding: 4px 8px;
+      font-size: 9.5px;
+      font-weight: 700;
+      border-radius: calc(var(--nc-btn-radius) - 2px);
+    }
+    .nc-source-tab.active {
+      background: var(--nc-accent);
+      color: var(--nc-on-accent);
+    }
+    .nc-search-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nc-search-box {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      font-size: 10.5px;
+      color: var(--nc-text-sec);
+    }
+    .nc-enter-kbd {
+      font-size: 8px;
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--nc-border);
+      color: var(--nc-text-muted);
+    }
+    .nc-filter-strip {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .nc-filter-strip::-webkit-scrollbar { display: none; }
+    .nc-filter-chip {
+      padding: 4px 9px;
+      font-size: 9.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .nc-discover-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+    .nc-char-card {
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .nc-char-art {
+      height: 112px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      font-size: 40px;
+      overflow: hidden;
+    }
+    .nc-art-badge-left {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 8.5px;
+      font-weight: 800;
+    }
+    .nc-sfw-pill {
+      background: #059669;
+      color: #ffffff;
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+    .nc-tok-pill {
+      background: rgba(12, 14, 20, 0.72);
+      color: #f8fafc;
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+    .nc-art-bookmark {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(12, 14, 20, 0.65);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+    }
+    .nc-char-body {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .nc-char-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--nc-text);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nc-char-subtitle {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--nc-accent-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nc-creator-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 9px;
+      color: var(--nc-text-muted);
+    }
+    .nc-follow-pill {
+      padding: 2px 6px;
+      font-size: 8.5px;
+      font-weight: 700;
+    }
+    .nc-char-bio {
+      font-size: 9.5px;
+      color: var(--nc-text-sec);
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .nc-tag-row { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 2px; }
+    .nc-mini-tag {
+      font-size: 8.5px;
+      font-weight: 600;
+      padding: 1.5px 5px;
+      border-radius: 4px;
+      background: var(--nc-subtle);
+      color: var(--nc-text-sec);
+      border: 1px solid var(--nc-border);
+    }
+    .nc-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 6px;
+      margin-top: auto;
+      border-top: 1px solid var(--nc-border);
+      font-size: 9.5px;
+      color: var(--nc-text-muted);
+    }
+    .nc-play-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    /* ── CHATS PAGE ── */
+    .nc-story-tray {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 2px 0;
+    }
+    .nc-story-tray::-webkit-scrollbar { display: none; }
+    .nc-story-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 9px;
+      color: var(--nc-text-sec);
+      flex-shrink: 0;
+    }
+    .nc-story-ring {
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      padding: 2px;
+      border: 2px solid var(--nc-accent);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      background: var(--nc-subtle);
+    }
+    .nc-bento-card {
+      position: relative;
+      height: 175px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .nc-bento-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.86) 100%);
+      pointer-events: none;
+    }
+    .nc-bento-top {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      justify-content: space-between;
+      padding: 7px;
+      font-size: 9px;
+      color: #ffffff;
+    }
+    .nc-bento-bottom {
+      position: relative;
+      z-index: 1;
+      padding: 8px;
+      color: #ffffff;
+    }
+
+    /* ── CHAT ROOM PAGE ── */
+    .nc-chat-header {
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--nc-border);
+      background: var(--nc-surface);
+      backdrop-filter: var(--nc-blur);
+    }
+    .bubble {
+      max-width: 85%;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      border-radius: var(--nc-bubble-radius);
+      box-shadow: var(--nc-bubble-shadow, var(--nc-shadow));
+      opacity: var(--nc-bubble-opacity, 1);
+      transition: all 0.18s ease;
+    }
+    .bubble.ai {
+      align-self: flex-start;
+      background: var(--nc-ai-bubble);
+      color: var(--nc-ai-text);
+      border: var(--nc-bubble-bw, var(--nc-bw)) solid var(--nc-bubble-border-color, var(--nc-border-color));
+    }
+    .bubble.user {
+      align-self: flex-end;
+      background: var(--nc-user-bubble);
+      color: var(--nc-user-text);
+      border: var(--nc-bubble-bw, var(--nc-bw)) solid var(--nc-bubble-border-color, var(--nc-border-color));
+    }
+    .chat-meta {
+      font-size: 10px;
+      font-weight: 800;
+      opacity: 0.78;
+      margin-bottom: 3px;
+    }
+    .preview-composer {
+      margin: 0 10px 8px;
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      font-size: 11.5px;
+    }
+    .macropad-keys { display: flex; gap: 4px; align-items: center; }
+    .macro-key {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      background: var(--nc-subtle);
+      border: 1px solid var(--nc-border);
+      color: var(--nc-text);
+    }
+
+    /* ── SETTINGS PAGE ── */
+    .nc-settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+    .nc-bento-tile {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 92px;
+      gap: 6px;
+    }
+    .nc-tile-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--nc-subtle);
+      border: 1px solid var(--nc-border);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+    }
+
+    /* ── REALITY CHECK & CUSTOM CSS STUDIO EXTRAS ── */
+    .reality-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-size: 11.5px;
+    }
+    @media (max-width: 640px) { .reality-box { grid-template-columns: 1fr; } }
+    .reality-col {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .reality-col strong { display: block; margin-bottom: 4px; font-size: 12px; }
+    .reality-col ul { margin: 0; padding-left: 16px; color: var(--muted); }
+    .reality-col li { margin-bottom: 3px; }
+    .css-editor {
+      width: 100%;
+      min-height: 118px;
+      background: #080a0f;
+      color: #a5f3fc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+      resize: vertical;
+    }
+    .css-warn {
+      margin-top: 6px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      background: rgba(250, 204, 21, 0.12);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      color: #fde68a;
+    }
+    html[data-theme="neobrutal"] .css-warn {
+      background: #fef3c7;
+      border: 1.5px solid #0e0e11;
+      color: #78350f;
+    }
+    .snippet-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .snippet-btn {
+      background: var(--subtle);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .snippet-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── CAPSULE DOCK ── */
+    .preview-dock {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      min-height: var(--nc-dock-height, 54px);
+      padding: 6px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--nc-dock-bg);
+      color: var(--nc-text);
+      border-radius: var(--nc-dock-radius);
+      border-style: solid;
+      border-color: var(--nc-dock-border-color, var(--nc-border-color));
+      border-top-width: var(--nc-dock-bt, var(--nc-dock-bw, var(--nc-bw)));
+      border-right-width: var(--nc-dock-br, var(--nc-dock-bw, var(--nc-bw)));
+      border-bottom-width: var(--nc-dock-bb, var(--nc-dock-bw, var(--nc-bw)));
+      border-left-width: var(--nc-dock-bl, var(--nc-dock-bw, var(--nc-bw)));
+      box-shadow: var(--nc-dock-shadow, var(--nc-shadow));
+      opacity: var(--nc-dock-opacity, 1);
+      backdrop-filter: var(--nc-dock-blur, none);
+      -webkit-backdrop-filter: var(--nc-dock-blur, none);
+      transition: all 0.2s ease;
+    }
+    .preview-dock.shape-split {
+      background: transparent !important;
+      border-width: 0 !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding: 0 !important;
+      gap: var(--nc-dock-gap, 8px);
+    }
+    .preview-dock.shape-split .dock-item {
+      flex: 1;
+      min-height: var(--nc-dock-height, 54px);
+      justify-content: center;
+      background: var(--nc-dock-bg);
+      border-style: solid;
+      border-color: var(--nc-dock-border-color, var(--nc-border-color));
+      border-top-width: var(--nc-dock-bt, var(--nc-dock-bw, var(--nc-bw)));
+      border-right-width: var(--nc-dock-br, var(--nc-dock-bw, var(--nc-bw)));
+      border-bottom-width: var(--nc-dock-bb, var(--nc-dock-bw, var(--nc-bw)));
+      border-left-width: var(--nc-dock-bl, var(--nc-dock-bw, var(--nc-bw)));
+      border-radius: var(--nc-dock-radius);
+      box-shadow: var(--nc-dock-shadow, var(--nc-shadow));
+      backdrop-filter: var(--nc-dock-blur, none);
+      -webkit-backdrop-filter: var(--nc-dock-blur, none);
+    }
+    .preview-dock.shape-notched .dock-item.active {
+      transform: translateY(-5px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+    .preview-dock.expanding-row .dock-item.active {
+      flex-direction: row;
+      gap: 5px;
+      padding: 6px 12px;
+    }
+    .preview-dock.expanding-row .dock-item:not(.active) .dock-label {
+      display: none !important;
+    }
+    .dock-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      padding: 5px 12px;
+      border-radius: var(--nc-pill-radius);
+      opacity: 0.65;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .dock-item.active { opacity: 1; }
+    .dock-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--nc-accent);
+      display: none;
+      margin-top: 2px;
+    }
+
+    .help-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .help-card {
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      padding: 18px;
+    }
+    .help-card h3 { margin: 0 0 8px; font-size: 16px; }
+    .help-card p, .help-card li { color: var(--muted); font-size: 13.5px; }
+    .help-card ul { margin: 8px 0 0; padding-left: 18px; }
+    .help-card li { margin-bottom: 5px; }
+    .help-card code {
+      background: var(--subtle);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 12px;
+    }
+    .guide-code {
+      background: #090b10;
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.48;
+      overflow: auto;
+      margin: 10px 0 0;
+    }
+    .toast { font-size: 12px; color: var(--accent); font-weight: 600; }
+    .guide-code-wrap { position: relative; }
+    .guide-copy-btn { position: absolute; top: 8px; right: 8px; z-index: 2; font: 600 11px inherit; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+    .guide-copy-btn:hover { background: var(--accent); color: #fff; }
+    .nc-svg { width: 1em; height: 1em; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.125em; flex: none; }
+  </style>
+</head>
+<body>
+  <div class="bg-mesh" aria-hidden="true"></div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 2000 2000" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+            <g transform="matrix(1.096004,0,0,1.202199,-96.003926,-202.199004)">
+              <g transform="matrix(2.599535,0,0,2.599535,-348.208038,88.060443)">
+                <path d="M389.621,580.792C381.306,584.585 328.614,608.64 327.69,608.924C319.653,611.401 288.406,632.361 270.341,617.706C251.512,602.432 268.552,578.619 280.006,549.302C293.241,515.423 296.745,514.556 292.307,509.673C228.785,439.793 225.656,343.092 282.622,257.583C342.763,167.309 457.621,122.663 556.592,150.189C563.63,152.146 603.74,163.302 638.57,190.406C699.665,237.951 717.055,290.457 717.836,292.352C756.563,386.329 723.667,475.935 664.158,534.15C586.984,609.647 482.577,612.32 416.568,589.312C394.268,581.539 394.516,580.873 392.504,580.476C391.005,580.079 391.008,580.214 389.621,580.792ZM286.564,342.519C286.659,342.33 298.431,280.286 358.501,231.502C370.318,221.905 370.667,222.558 371.666,221.707C385.275,210.124 423.313,193.782 431.599,191.881C438.441,190.311 459.16,183.669 483.516,182.827C517.202,181.663 553.094,185.77 595.301,208.843C605.68,214.516 624.04,228.972 625.625,230.356C632.489,236.349 672.869,271.606 688.015,325.647C720.443,441.355 627.967,514.016 627.473,514.47C598.652,540.976 552.112,559.079 516.46,562.036C441.774,568.231 404.211,539.568 395.479,538.687C387.629,537.895 387.941,539.917 335.39,564.268C333.472,565.156 313.939,574.207 311.516,575.609C310.572,574.749 310.681,574.741 310.5,573.5C311.906,570.558 311.94,570.607 312.03,570.341C316.303,557.698 318.129,557.302 318.922,553.65C319.35,551.679 323.288,543.665 323.745,541.604C324.038,540.287 324.625,540.681 325.065,539.34C327.907,530.665 328.877,531.111 329.088,530.351C331.428,521.925 333.92,518.606 334.014,518.285C335.466,513.311 341.14,505.138 333.851,497.186C321.112,483.288 320.557,483.826 309.233,468.68C308.411,467.582 301.286,458.052 299.957,454.255C298.302,449.527 285.625,428.252 282.837,400.451C279.671,368.875 283.44,357.916 286.059,345.394L286.564,342.519Z" />
+                <path d="M419.541,500.974C415.56,501.15 396.689,504.485 379.451,486.547C361.655,468.027 362.259,430.057 398.83,403.955C415.429,392.107 416.585,393.802 434.227,379.169C443.685,371.326 443.596,371.221 454.589,365.664C477.431,354.116 518.558,355.695 541.884,395.275C557.699,422.109 578.522,433.095 578.268,466.498C578.004,501.095 541.224,533.142 498.255,503.851C465.627,481.608 439.263,498.64 419.541,500.974Z" />
+                <path d="M721.567,80.418C733.831,92.546 722.025,133.752 774.581,147.153C781.705,148.97 800.704,150.929 793.519,161.515C786.895,171.276 742.909,160.576 729.426,213.478C727.394,221.452 725.2,241.031 714.494,236.513C701.625,231.082 714.699,179.434 656.447,167.789C651.892,166.879 636.365,164.723 639.5,155.5C643.288,144.354 672.975,153.733 694.24,126.309C710.104,105.85 705.166,70.688 721.567,80.418Z" />
+                <path d="M543.689,255.765C548.569,252.515 561.483,243.304 579.495,249.515C589.249,252.879 595.361,261.203 597.22,264.663C619.9,306.876 573.004,369.618 531.717,342.185C514.547,330.777 507.313,282.974 543.689,255.765Z" />
+                <path d="M366.415,288.032C416.031,281.821 431.064,338.254 413.278,365.364C394.378,394.173 354.864,388.303 338.679,354.417C325.691,327.223 338.652,294.182 366.415,288.032Z" />
+                <path d="M472.569,232.087C528.237,244.467 509.168,349.194 454.608,333.125C412.061,320.594 415.896,226.947 472.569,232.087Z" />
+                <path d="M659.796,390.623C640.511,434.243 579.872,436.676 570.746,400.441C558.75,352.811 628.895,311.421 658.323,353.614C667.737,367.112 660.744,387.816 659.796,390.623Z" />
+              </g>
+            </g>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">NekoChat</span>
+          <span class="brand-sub">Skin Studio</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="../index.html">Home</a>
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#screenshots">Screenshots</a>
+        <a href="../index.html#themes">Themes</a>
+        <a href="#" class="nav-studio-link" aria-current="page">Skin Studio</a>
+        <a href="../index.html#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="theme-menu-wrap">
+          <button
+            type="button"
+            class="nav-btn theme-pill-btn"
+            id="themeToggleBtn"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-label="Switch page theme"
+          >
+            <span class="swatch-dot" aria-hidden="true"></span>
+            <span id="activeThemeLabel">Amethyst</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </button>
+          <div class="theme-dropdown" id="themeDropdown" role="menu" aria-label="Theme palettes">
+            <button type="button" class="theme-opt" data-theme-pick="amethyst" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#0e0b16"></span><span style="background:#c084fc"></span></span>
+                Amethyst Night
+              </span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-pick="midnight" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#0c0e14"></span><span style="background:#d4ff00"></span></span>
+                Midnight Cyber
+              </span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-pick="cyan" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#070c12"></span><span style="background:#38bdf8"></span></span>
+                Cyber Cyan
+              </span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-pick="sakura" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#120d14"></span><span style="background:#fb7185"></span></span>
+                Sakura Dusk
+              </span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-pick="emerald" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#08110d"></span><span style="background:#34d399"></span></span>
+                Matcha Forest
+              </span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-pick="neobrutal" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#f4f0e8"></span><span style="background:#ff5a1f"></span></span>
+                Neo-Brutal Paper
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <a
+          class="nav-btn nav-btn-github"
+          href="https://github.com/JustBadThinker/Nekochat"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.76 2.69 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+          GitHub
+        </a>
+
+        <a class="nav-btn nav-btn-primary" href="../index.html#home">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Download
+        </a>
+      </div>
+    </div>
+    <nav class="container mobile-nav" aria-label="Mobile navigation">
+      <a href="../index.html">Home</a>
+      <a href="../index.html#features">Features</a>
+      <a href="../index.html#screenshots">Screenshots</a>
+      <a href="../index.html#themes">Themes</a>
+      <a href="#" class="nav-studio-link" aria-current="page">Skin Studio</a>
+      <a href="../index.html#faq">FAQ</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="studio-toolbar">
+      <div>
+        <h1>NekoChat Skin Studio</h1>
+        <p>Design custom Theme Packs with live preview and export <code>.json</code> directly into the app.</p>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="studio">🎨 Skin Studio</button>
+        <button class="tab-btn" data-tab="help">📖 Feature Guide</button>
+      </div>
+    </div>
+
+    <section id="tab-studio" class="studio-stage">
+      <!-- LIVE PHONE PREVIEW ON TOP -->
+      <div class="preview-stage">
+        <div class="preview-meta-row">
+          <div class="preview-switcher">
+            <button class="tab-btn active" id="viewBtnChats" onclick="setPreviewView('chats')">💬 Chats</button>
+            <button class="tab-btn" id="viewBtnDiscover" onclick="setPreviewView('discover')">🧭 Discover</button>
+            <button class="tab-btn" id="viewBtnChat" onclick="setPreviewView('chat')">🎭 Chat Room</button>
+            <button class="tab-btn" id="viewBtnSettings" onclick="setPreviewView('settings')">⚙️ Settings</button>
+          </div>
+          <span id="statusToast" class="toast" aria-live="polite"></span>
+        </div>
+
+        <div class="phone-frame" id="phoneFrame">
+          <div class="ambient-bg" id="ambientBg">
+            <div class="ambient-blob" id="blob1" style="width:220px;height:220px;top:-40px;left:-40px;"></div>
+            <div class="ambient-blob" id="blob2" style="width:240px;height:240px;bottom:60px;right:-60px;"></div>
+          </div>
+
+          <div class="phone-content">
+            <!-- PAGE 1: DISCOVER (EXACT NEKOCHAT CATALOG) -->
+            <div class="phone-body hidden" id="pageDiscover">
+              <div class="nc-top-bar">
+                <span class="nc-btn-accent nc-mode-btn">▦ Catalog ▾</span>
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <div class="nc-pill nc-source-switch">
+                    <span class="nc-source-tab">JanitorAI</span>
+                    <span class="nc-source-tab active">Chub.ai</span>
+                  </div>
+                  <span class="nc-btn" style="padding:4px 7px;font-size:10px;">↻</span>
+                </div>
+              </div>
+
+              <div class="nc-search-row">
+                <div class="nc-input nc-search-box">
+                  <svg class="nc-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                  <span style="flex:1;">Search characters, tags...</span>
+                  <span class="nc-enter-kbd">Enter</span>
+                </div>
+                <span class="nc-btn" style="padding:5px 8px;font-size:11px;"><svg class="nc-svg" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>
+              </div>
+
+              <div class="nc-filter-strip">
+                <span class="nc-pill active nc-filter-chip">✨ Explore All</span>
+                <span class="nc-pill nc-filter-chip">🔖 Library (22)</span>
+                <span class="nc-pill nc-filter-chip">🔥 Trending ▾</span>
+                <span class="nc-pill nc-filter-chip">👁️ SFW</span>
+                <span class="nc-pill nc-filter-chip">All Tags</span>
+              </div>
+
+              <div class="nc-discover-grid">
+                <div class="nc-card nc-char-card">
+                  <div class="nc-char-art" style="background:linear-gradient(135deg,#3b2f63,#d97757);">
+                    <span>🦊</span>
+                    <div class="nc-art-badge-left">
+                      <span class="nc-sfw-pill">SFW</span>
+                      <span class="nc-tok-pill">⚡ 1.1k</span>
+                    </div>
+                    <span class="nc-art-bookmark">🔖</span>
+                  </div>
+                  <div class="nc-char-body">
+                    <div class="nc-char-title">Kuroha, Lantern Keeper</div>
+                    <div class="nc-char-subtitle">Kuroha — Cozy Tavern RPG</div>
+                    <div class="nc-creator-row">
+                      <span>by @kitsuneoni</span>
+                      <span class="nc-pill nc-follow-pill">+ Follow</span>
+                    </div>
+                    <div class="nc-char-bio">A diplomatic midnight tavern tucked between starlit alleys where travelers trade secrets.</div>
+                    <div class="nc-tag-row">
+                      <span class="nc-mini-tag">#Fantasy</span>
+                      <span class="nc-mini-tag">#Cozy</span>
+                      <span class="nc-mini-tag">+3</span>
+                    </div>
+                    <div class="nc-card-footer">
+                      <span>♡ 25 · 💬 25</span>
+                      <div style="display:flex;gap:4px;align-items:center;">
+                        <span class="nc-btn" style="width:24px;height:24px;display:grid;place-items:center;font-size:10px;">♡</span>
+                        <span class="nc-btn-accent nc-play-btn">▶</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="nc-card nc-char-card">
+                  <div class="nc-char-art" style="background:linear-gradient(135deg,#0f172a,#0284c7);">
+                    <span>🤖</span>
+                    <div class="nc-art-badge-left">
+                      <span class="nc-sfw-pill">SFW</span>
+                      <span class="nc-tok-pill">⚡ 840</span>
+                    </div>
+                    <span class="nc-art-bookmark">🔖</span>
+                  </div>
+                  <div class="nc-char-body">
+                    <div class="nc-char-title">Vesper-7 Orbital AI</div>
+                    <div class="nc-char-subtitle">Vesper-7 — Deep Space</div>
+                    <div class="nc-creator-row">
+                      <span>by @merkx</span>
+                      <span class="nc-pill nc-follow-pill">+ Follow</span>
+                    </div>
+                    <div class="nc-char-bio">Awakening aboard a drifting relay station with fragmented star charts and quiet humor.</div>
+                    <div class="nc-tag-row">
+                      <span class="nc-mini-tag">#Sci-Fi</span>
+                      <span class="nc-mini-tag">#Lore</span>
+                      <span class="nc-mini-tag">+2</span>
+                    </div>
+                    <div class="nc-card-footer">
+                      <span>♡ 19 · 💬 19</span>
+                      <div style="display:flex;gap:4px;align-items:center;">
+                        <span class="nc-btn" style="width:24px;height:24px;display:grid;place-items:center;font-size:10px;">♡</span>
+                        <span class="nc-btn-accent nc-play-btn">▶</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PAGE 2: CHATS (EXACT NEKOCHAT CHATS SCREEN) -->
+            <div class="phone-body" id="pageChats">
+              <div class="nc-top-bar">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="width:28px;height:28px;border-radius:9px;background:rgba(var(--nc-accent-rgb),0.14);border:1px solid var(--nc-accent);display:grid;place-items:center;font-size:14px;color:var(--nc-accent-text);"><svg class="nc-svg" viewBox="0 0 24 24"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="4" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg></div>
+                  <div>
+                    <div style="font-size:14px;font-weight:800;line-height:1.1;">NekoChat</div>
+                    <div style="font-size:9px;color:var(--nc-text-sec);">AI Companion &amp; Roleplay</div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <span class="nc-btn" style="padding:4px 7px;font-size:10px;"><svg class="nc-svg" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+                  <span class="nc-pill" style="padding:4px 9px;font-size:9.5px;font-weight:700;color:var(--nc-text);"><svg class="nc-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.8 5.41-5.41 1.8 1.8-5.41Z"/></svg> Explore</span>
+                </div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:11px;font-weight:800;">⚡ For You &amp; Trending</span>
+                <span class="nc-pill" style="padding:2px 8px;font-size:8.5px;font-weight:700;color:var(--nc-accent-text);">⚡ FYP + 24h Feed</span>
+              </div>
+
+              <div class="nc-story-tray">
+                <div class="nc-story-item">
+                  <div class="nc-story-ring" style="position:relative;">🦊<span style="position:absolute;bottom:-4px;background:var(--nc-accent);color:var(--nc-on-accent);font-size:7px;font-weight:800;padding:0 4px;border-radius:4px;">FYP</span></div>
+                  <span>Bis - Okegom</span>
+                </div>
+                <div class="nc-story-item">
+                  <div class="nc-story-ring" style="position:relative;">🤖<span style="position:absolute;bottom:-4px;background:var(--nc-accent);color:var(--nc-on-accent);font-size:7px;font-weight:800;padding:0 4px;border-radius:4px;">FYP</span></div>
+                  <span>Mosquito G...</span>
+                </div>
+                <div class="nc-story-item">
+                  <div class="nc-story-ring" style="position:relative;">🤠<span style="position:absolute;bottom:-4px;background:var(--nc-accent);color:var(--nc-on-accent);font-size:7px;font-weight:800;padding:0 4px;border-radius:4px;">FYP</span></div>
+                  <span>Arizona Girl</span>
+                </div>
+                <div style="display:flex;align-items:center;padding-bottom:12px;">
+                  <span class="nc-pill" style="padding:3px 7px;font-size:8px;font-weight:700;white-space:nowrap;">⏱ 24h Trending</span>
+                </div>
+                <div class="nc-story-item"><div class="nc-story-ring">🧔</div><span>Owen Broo...</span></div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;align-items:baseline;gap:6px;">
+                  <span style="font-size:13px;font-weight:800;">My Chats</span>
+                  <span style="font-size:9.5px;color:var(--nc-text-sec);">23 active</span>
+                </div>
+                <div class="nc-pill nc-source-switch">
+                  <span class="nc-source-tab active">⊞</span>
+                  <span class="nc-source-tab">☰</span>
+                </div>
+              </div>
+
+              <div class="nc-search-row">
+                <div class="nc-input nc-search-box">
+                  <svg class="nc-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                  <span>Search characters or sessions...</span>
+                </div>
+                <span class="nc-btn" style="padding:5px 8px;font-size:9.5px;font-weight:700;"><svg class="nc-svg" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg> Active</span>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:var(--nc-text-sec);">
+                <span><span style="color:var(--nc-accent-text);">●</span> Today</span>
+                <span>3 ⌄</span>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;">
+                <div class="nc-card nc-bento-card" style="height:152px;background:linear-gradient(145deg,#4c1d95,#ec4899);">
+                  <div class="nc-bento-scrim"></div>
+                  <div class="nc-bento-top" style="padding:5px;">
+                    <span class="nc-tok-pill" style="font-size:8px;">💬 1</span>
+                    <span class="nc-tok-pill" style="font-size:8px;">♡</span>
+                  </div>
+                  <div style="position:relative;z-index:1;text-align:center;font-size:30px;">🌸</div>
+                  <div class="nc-bento-bottom" style="padding:6px;">
+                    <div style="font-size:9.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Could You Save Her?</div>
+                    <div style="font-size:7.5px;color:var(--nc-accent);">Created by @Dumboy11</div>
+                    <div style="display:flex;justify-content:space-between;font-size:7px;opacity:0.8;margin-top:2px;">
+                      <span>#Anime</span><span>40m ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="nc-card nc-bento-card" style="height:152px;background:linear-gradient(145deg,#1e1b4b,#b45309);">
+                  <div class="nc-bento-scrim"></div>
+                  <div class="nc-bento-top" style="padding:5px;">
+                    <span class="nc-tok-pill" style="font-size:8px;">💬 1</span>
+                    <span class="nc-tok-pill" style="font-size:8px;">♡</span>
+                  </div>
+                  <div style="position:relative;z-index:1;text-align:center;font-size:30px;">⚔️</div>
+                  <div class="nc-bento-bottom" style="padding:6px;">
+                    <div style="font-size:9.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">PICK ME UP! — LIVI...</div>
+                    <div style="font-size:7.5px;color:var(--nc-accent);">Created by @Merkash</div>
+                    <div style="display:flex;justify-content:space-between;font-size:7px;opacity:0.8;margin-top:2px;">
+                      <span>#RPG</span><span>5h ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="nc-card nc-bento-card" style="height:152px;background:linear-gradient(145deg,#7f1d1d,#111827);">
+                  <div class="nc-bento-scrim"></div>
+                  <div class="nc-bento-top" style="padding:5px;">
+                    <span class="nc-tok-pill" style="font-size:8px;">💬 1</span>
+                    <span class="nc-tok-pill" style="font-size:8px;">♡</span>
+                  </div>
+                  <div style="position:relative;z-index:1;text-align:center;font-size:30px;">🎴</div>
+                  <div class="nc-bento-bottom" style="padding:6px;">
+                    <div style="font-size:9.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Kakegurui RPG</div>
+                    <div style="font-size:7.5px;color:var(--nc-accent);">Created by @shycat4</div>
+                    <div style="display:flex;justify-content:space-between;font-size:7px;opacity:0.8;margin-top:2px;">
+                      <span>#gambler</span><span>7h ago</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:6px;margin-top:2px;font-size:10px;color:var(--nc-text-sec);">
+                <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--nc-border);">
+                  <span><span style="color:var(--nc-accent-text);">●</span> 29 Nov 2026</span><span>2 &gt;</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--nc-border);">
+                  <span><span style="color:var(--nc-accent-text);">●</span> 27 Nov 2026</span><span>2 &gt;</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- PAGE 3: CHAT ROOM (BUBBLES + COMPOSER) -->
+            <div class="phone-body hidden" id="pageChat" style="padding:0;gap:0;">
+              <div class="nc-chat-header">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span style="font-size:14px;"><svg class="nc-svg" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg></span>
+                  <div style="width:28px;height:28px;border-radius:999px;background:var(--nc-subtle);display:grid;place-items:center;font-size:15px;">🦊</div>
+                  <div>
+                    <div style="font-size:12px;font-weight:800;">Kuroha</div>
+                    <div style="font-size:9.5px;color:var(--nc-text-sec);">@kitsuneoni · Custom</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:5px;">
+                  <span class="nc-btn" style="padding:4px 7px;font-size:10px;">📑</span>
+                  <span class="nc-btn" style="padding:4px 7px;font-size:10px;">⋯</span>
+                </div>
+              </div>
+
+              <div style="flex:1;padding:12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;">
+                <div class="bubble ai" id="previewAiBubble">
+                  <div class="chat-meta">Kuroha</div>
+                  <em style="opacity:0.82;">She slides a warm mug across the counter, eyes glinting under the lantern glow.</em> "You're late, traveler. Still chasing rumors?"
+                </div>
+                <div style="display:flex;gap:5px;margin-top:-4px;">
+                  <span class="nc-btn" style="padding:3px 8px;font-size:10px;">↻</span>
+                  <span class="nc-btn" style="padding:3px 8px;font-size:10px;">✏️</span>
+                  <span class="nc-btn" style="padding:3px 8px;font-size:10px;">🔊</span>
+                  <span class="nc-btn" style="padding:3px 8px;font-size:10px;">📋</span>
+                </div>
+                <div class="bubble user" id="previewUserBubble">
+                  <div class="chat-meta">You</div>
+                  I set my weathered travel journal on the oak bar and smile. "Only the ones worth writing down."
+                </div>
+              </div>
+
+              <div class="nc-card preview-composer" id="previewComposer">
+                <div class="macropad-keys" id="macroKeys">
+                  <span class="macro-key">＋</span>
+                  <span class="macro-key">✨</span>
+                </div>
+                <span style="flex:1;color:var(--nc-text-sec);">Message Kuroha...</span>
+                <span id="previewSendBtn" class="nc-btn-accent" style="padding:5px 11px;font-weight:800;font-size:11px;">Send</span>
+              </div>
+            </div>
+
+            <!-- PAGE 4: SETTINGS (HEALTH + BENTO CONTROL PANEL) -->
+            <div class="phone-body hidden" id="pageSettings">
+              <div class="nc-card" style="padding:10px;display:flex;flex-direction:column;gap:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:11px;font-weight:800;">⚡ Service Health</span>
+                  <span class="nc-btn-accent" style="padding:3px 8px;font-size:9.5px;font-weight:800;">↻ Test All</span>
+                </div>
+                <div class="nc-input" style="padding:6px 9px;display:flex;justify-content:space-between;font-size:10px;">
+                  <span>● LLM Engine (DeepSeek)</span>
+                  <span style="color:var(--nc-accent-text);font-weight:800;">682ms</span>
+                </div>
+                <div class="nc-input" style="padding:6px 9px;display:flex;justify-content:space-between;font-size:10px;">
+                  <span>● Chub.ai Catalog</span>
+                  <span style="color:var(--nc-accent-text);font-weight:800;">344ms</span>
+                </div>
+              </div>
+
+              <div style="font-size:9.5px;font-weight:800;letter-spacing:0.6px;color:var(--nc-text-sec);">
+                SETTINGS &amp; CONTROL PANEL
+              </div>
+
+              <div class="nc-settings-grid">
+                <div class="nc-card nc-bento-tile">
+                  <div class="nc-tile-icon">🔑</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:800;">AI Engines</div>
+                    <div style="font-size:9px;color:var(--nc-text-sec);">LLM, Scene Art &amp; TTS</div>
+                  </div>
+                  <span class="nc-pill active" style="align-self:flex-start;padding:2px 6px;font-size:8.5px;font-weight:800;">2 Active</span>
+                </div>
+                <div class="nc-card nc-bento-tile">
+                  <div class="nc-tile-icon">🎨</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:800;">Appearance</div>
+                    <div style="font-size:9px;color:var(--nc-text-sec);">Themes &amp; UI Skins</div>
+                  </div>
+                  <span class="nc-pill" id="previewBadge" style="align-self:flex-start;padding:2px 6px;font-size:8.5px;font-weight:700;">Custom</span>
+                </div>
+                <div class="nc-card nc-bento-tile">
+                  <div class="nc-tile-icon">🧠</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:800;">For You &amp; Taste</div>
+                    <div style="font-size:9px;color:var(--nc-text-sec);">On-device signals</div>
+                  </div>
+                  <span class="nc-pill" style="align-self:flex-start;padding:2px 6px;font-size:8.5px;font-weight:700;">16 Tags</span>
+                </div>
+                <div class="nc-card nc-bento-tile">
+                  <div class="nc-tile-icon">🛡️</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:800;">Backup &amp; Vault</div>
+                    <div style="font-size:9px;color:var(--nc-text-sec);">Local export &amp; PIN</div>
+                  </div>
+                  <span class="nc-pill" style="align-self:flex-start;padding:2px 6px;font-size:8.5px;font-weight:700;">Sanitized</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- CAPSULE DOCK -->
+            <div id="previewDockWrap" style="padding: 0 10px 10px;">
+              <div class="preview-dock" id="previewDock">
+                <span class="dock-item active" id="dockChats" onclick="setPreviewView('chats')"><svg class="nc-svg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span class="dock-label">Chats</span><span class="dock-dot"></span></span>
+                <span class="dock-item" id="dockDiscover" onclick="setPreviewView('discover')"><svg class="nc-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.8 5.41-5.41 1.8 1.8-5.41Z"/></svg><span class="dock-label">Discover</span><span class="dock-dot"></span></span>
+                <span class="dock-item" id="dockChat" onclick="setPreviewView('chat')"><svg class="nc-svg" viewBox="0 0 24 24"><path d="M2 10s3-3 3-8M22 10s-3-3-3-8M10 2c0 4-2 6-4 8a6 6 0 0 0 12 0c-2-2-4-4-4-8M9 14h.01M15 14h.01"/></svg><span class="dock-label">Chat</span><span class="dock-dot"></span></span>
+                <span class="dock-item" id="dockSettings" onclick="setPreviewView('settings')"><svg class="nc-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg><span class="dock-label">Settings</span><span class="dock-dot"></span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CAROUSEL EDITOR DECK UNDER PHONE PREVIEW -->
+      <div class="editor-deck">
+        <div class="deck-nav" id="deckNav" aria-label="Editor category carousel">
+          <button type="button" class="deck-arrow" id="deckPrevBtn" aria-label="Previous category">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6"/>
+            </svg>
+          </button>
+
+          <div class="deck-title-wrap">
+            <div class="deck-title-main">
+              <span id="deckIcon" aria-hidden="true">🎨</span>
+              <span id="deckTitle">Color</span>
+              <span class="deck-counter" id="deckCounter">2 / 6</span>
+            </div>
+            <div class="deck-sub-hints" id="deckSubHints">&larr; Presets &bull; Dock &rarr;</div>
+          </div>
+
+          <button type="button" class="deck-arrow" id="deckNextBtn" aria-label="Next category">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="deck-pills" role="tablist" aria-label="Editor categories">
+          <button type="button" class="deck-pill" data-slide-idx="0" role="tab" aria-selected="false">✨ Presets</button>
+          <button type="button" class="deck-pill active" data-slide-idx="1" role="tab" aria-selected="true">🎨 Color</button>
+          <button type="button" class="deck-pill" data-slide-idx="2" role="tab" aria-selected="false">🧭 Dock</button>
+          <button type="button" class="deck-pill" data-slide-idx="3" role="tab" aria-selected="false">📐 Frame &amp; Layout</button>
+          <button type="button" class="deck-pill" data-slide-idx="4" role="tab" aria-selected="false">💻 Custom CSS</button>
+          <button type="button" class="deck-pill" data-slide-idx="5" role="tab" aria-selected="false">📦 Export</button>
+        </div>
+
+        <div id="deckTrack">
+          <!-- SLIDE 0: PRESETS -->
+          <div class="deck-slide" data-slide="presets">
+            <div class="panel">
+              <div class="step-head">
+                <div class="step-title"><span class="step-num">1</span> Look &amp; Feel Presets</div>
+              </div>
+
+              <span class="sub-label">1-Click Aesthetic Templates</span>
+              <div class="template-grid" id="templateGrid"></div>
+
+              <span class="sub-label">Base Skin</span>
+              <div class="choice-grid-4" id="skinChoices">
+                <button class="choice-card active" data-skin="bento" onclick="selectSkin('bento')">
+                  <span class="emoji">⚡</span><span class="title">Bento</span><span class="desc">Cyber Keycap</span>
+                </button>
+                <button class="choice-card" data-skin="janitor" onclick="selectSkin('janitor')">
+                  <span class="emoji">✨</span><span class="title">Janitor</span><span class="desc">Classic Bar</span>
+                </button>
+                <button class="choice-card" data-skin="material" onclick="selectSkin('material')">
+                  <span class="emoji">🎨</span><span class="title">Material</span><span class="desc">Tonal M3</span>
+                </button>
+                <button class="choice-card" data-skin="ios" onclick="selectSkin('ios')">
+                  <span class="emoji">🫧</span><span class="title">iOS</span><span class="desc">Frosted</span>
+                </button>
+              </div>
+
+              <span class="sub-label">Surface Material</span>
+              <div class="choice-grid-4" id="surfaceChoices">
+                <button class="choice-card active" data-surface="oled" onclick="selectSurface('oled')">
+                  <span class="emoji">🌑</span><span class="title">OLED</span><span class="desc">Crisp Solid</span>
+                </button>
+                <button class="choice-card" data-surface="glass" onclick="selectSurface('glass')">
+                  <span class="emoji">🪟</span><span class="title">Glassy</span><span class="desc">Blur + Glow</span>
+                </button>
+                <button class="choice-card" data-surface="tonal" onclick="selectSurface('tonal')">
+                  <span class="emoji">🧱</span><span class="title">Tonal</span><span class="desc">Soft Layer</span>
+                </button>
+                <button class="choice-card" data-surface="frosted" onclick="selectSurface('frosted')">
+                  <span class="emoji">❄️</span><span class="title">Frosted</span><span class="desc">Ice Blur</span>
+                </button>
+              </div>
+
+              <span class="sub-label">Shadow &amp; Depth</span>
+              <div class="choice-grid-5" id="shadowChoices">
+                <button class="choice-card active" data-shadow="none" onclick="selectShadowPreset('none')">
+                  <span class="emoji">🧼</span><span class="title">None</span><span class="desc">Flat</span>
+                </button>
+                <button class="choice-card" data-shadow="soft" onclick="selectShadowPreset('soft')">
+                  <span class="emoji">☁️</span><span class="title">Soft</span><span class="desc">Drop Blur</span>
+                </button>
+                <button class="choice-card" data-shadow="hard" onclick="selectShadowPreset('hard')">
+                  <span class="emoji">⬛</span><span class="title">Brutal</span><span class="desc">Hard Offset</span>
+                </button>
+                <button class="choice-card" data-shadow="glow" onclick="selectShadowPreset('glow')">
+                  <span class="emoji">⚡</span><span class="title">Neon</span><span class="desc">Accent Glow</span>
+                </button>
+                <button class="choice-card" data-shadow="neumorphic" onclick="selectShadowPreset('neumorphic')">
+                  <span class="emoji">🫧</span><span class="title">Neumorph</span><span class="desc">3D Soft</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 1: COLOR -->
+          <div class="deck-slide active" data-slide="color">
+            <div class="panel">
+              <div class="step-head">
+                <div class="step-title"><span class="step-num">2</span> Pick Colors</div>
+              </div>
+
+              <span class="sub-label">NekoChat Built-In Palettes</span>
+              <div class="palette-grid" id="paletteGrid"></div>
+
+              <span class="sub-label">Quick Color Pickers</span>
+              <div class="simple-colors">
+                <label class="swatch-btn"><input id="accentPicker" type="color" value="#D4FF00" /><span>Accent</span></label>
+                <label class="swatch-btn"><input id="bgDarkPicker" type="color" value="#0c0e14" /><span>Screen</span></label>
+                <label class="swatch-btn"><input id="bgSurfacePicker" type="color" value="#12151e" /><span>Cards</span></label>
+                <label class="swatch-btn"><input id="userBubbleBgPicker" type="color" value="#1d2414" /><span>My Chat</span></label>
+                <label class="swatch-btn"><input id="shadowColorPicker" type="color" value="#000000" /><span>Shadow</span></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 2: DOCK -->
+          <div class="deck-slide" data-slide="dock">
+            <div class="panel">
+              <div class="step-head">
+                <div class="step-title"><span class="step-num">3</span> Dock, Alpha &amp; Blur</div>
+              </div>
+              <div class="fields">
+                <div class="field">
+                  <label>Dock Shape</label>
+                  <select id="dockShape">
+                    <option value="standard">standard</option>
+                    <option value="top_rounded">top_rounded</option>
+                    <option value="split_pills">split_pills</option>
+                    <option value="notched">notched</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Dock Placement</label>
+                  <select id="dockPlacement">
+                    <option value="floating">floating</option>
+                    <option value="docked">docked</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Dock Indicator</label>
+                  <select id="indicatorStyle">
+                    <option value="pill">pill</option>
+                    <option value="underline">underline</option>
+                    <option value="top_line">top_line</option>
+                    <option value="dot">dot</option>
+                    <option value="filled_block">filled_block</option>
+                    <option value="none">none</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Active Pill Layout</label>
+                  <select id="dockActivePillLayout">
+                    <option value="stacked">stacked</option>
+                    <option value="expanding_row">expanding_row</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Tab Labels</label>
+                  <select id="dockLabelMode">
+                    <option value="always">always</option>
+                    <option value="active_only">active_only</option>
+                    <option value="hidden">hidden (icons only)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Border Position</label>
+                  <select id="dockBorderPosition">
+                    <option value="all">all</option>
+                    <option value="top_only">top_only</option>
+                    <option value="none">none</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Dock Blur Effect</label>
+                  <select id="dockBlur">
+                    <option value="false">Solid (Off)</option>
+                    <option value="true">Frosted Blur (On)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Uppercase Labels</label>
+                  <select id="dockUppercase">
+                    <option value="false">Normal Case</option>
+                    <option value="true">UPPERCASE</option>
+                  </select>
+                </div>
+                <div class="field"><label>Dock Alpha: <span id="dockAlphaVal">1.00</span></label><input id="dockBgAlpha" type="range" min="0" max="1" step="0.05" value="1" /></div>
+                <div class="field"><label>Blur Intensity: <span id="dockBlurIntVal">65</span>%</label><input id="dockBlurIntensity" type="range" min="0" max="100" step="5" value="65" /></div>
+                <div class="field"><label>Dock Radius: <span id="dockRadVal">22</span>px</label><input id="dockRadius" type="range" min="0" max="32" value="22" /></div>
+                <div class="field"><label>Dock Height: <span id="dockHeightVal">58</span>px</label><input id="dockHeight" type="range" min="52" max="78" value="58" /></div>
+                <div class="field"><label>Split Pill Gap: <span id="dockGapVal">8</span>px</label><input id="dockItemGap" type="range" min="0" max="16" value="8" /></div>
+                <div class="field"><label>Dock Border: <span id="dockBwVal">1.25</span>px</label><input id="dockBorderWidth" type="range" min="0" max="4" step="0.25" value="1.25" /></div>
+                <div class="field"><label>Dock Glow: <span id="dockGlowVal">0.00</span></label><input id="dockGlowOpacity" type="range" min="0" max="1" step="0.05" value="0" /></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 3: FRAME & LAYOUT -->
+          <div class="deck-slide" data-slide="frame">
+            <div class="panel">
+              <div class="step-head">
+                <div class="step-title"><span class="step-num">4</span> Frame, Geometry &amp; Shadows</div>
+              </div>
+              <div class="fields">
+                <div class="field">
+                  <label>Card Frame Style</label>
+                  <select id="cardFrameStyle">
+                    <option value="default">default</option>
+                    <option value="flat">flat</option>
+                    <option value="keycap">keycap</option>
+                    <option value="glass_rim">glass_rim</option>
+                    <option value="neon_frame">neon_frame</option>
+                    <option value="accent_left">accent_left</option>
+                    <option value="hud_dual_edge">hud_dual_edge</option>
+                    <option value="neo_brutal">neo_brutal</option>
+                    <option value="win95_bevel">win95_bevel</option>
+                    <option value="mac_classic">mac_classic</option>
+                    <option value="neumorphic">neumorphic</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Composer Style</label>
+                  <select id="composerStyle">
+                    <option value="bento_macropad">bento_macropad</option>
+                    <option value="classic_pill">classic_pill</option>
+                    <option value="material_pill">material_pill</option>
+                    <option value="ios_glass">ios_glass</option>
+                  </select>
+                </div>
+                <div class="field"><label>Card Border Color</label><input id="cardBorderColor" type="text" placeholder="Auto" /></div>
+                <div class="field"><label>Border Width: <span id="borderWidthVal">1.2</span>px</label><input id="cardBorderWidth" type="range" min="0" max="5" step="0.5" value="1.2" /></div>
+                <div class="field"><label>Card Radius: <span id="cardRadVal">16</span>px</label><input id="cardRadius" type="range" min="0" max="32" value="16" /></div>
+                <div class="field"><label>Bubble Radius: <span id="bubbleRadVal">16</span>px</label><input id="bubbleRadius" type="range" min="0" max="28" value="16" /></div>
+                <div class="field"><label>Shadow X: <span id="shXVal">0</span>px</label><input id="shadowX" type="range" min="-16" max="16" value="0" /></div>
+                <div class="field"><label>Shadow Y: <span id="shYVal">0</span>px</label><input id="shadowY" type="range" min="-16" max="16" value="0" /></div>
+                <div class="field"><label>Shadow Blur: <span id="shBlurVal">0</span>px</label><input id="shadowBlur" type="range" min="0" max="32" value="0" /></div>
+                <div class="field"><label>Shadow Opacity: <span id="shOpVal">0</span></label><input id="shadowOpacity" type="range" min="0" max="1" step="0.05" value="0" /></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 4: CUSTOM CSS -->
+          <div class="deck-slide" data-slide="css">
+            <div class="panel">
+              <div class="step-head">
+                <div class="step-title"><span class="step-num">5</span> Custom CSS Overrides (<code>customCss</code>)</div>
+              </div>
+              <div class="snippet-row">
+                <button type="button" class="snippet-btn" onclick="insertCssSnippet('glassDock')">✨ Glass Blur Dock</button>
+                <button type="button" class="snippet-btn" onclick="insertCssSnippet('brutal')">⬛ Brutal Dock &amp; Cards</button>
+                <button type="button" class="snippet-btn" onclick="insertCssSnippet('neon')">⚡ Neon Dock Glow</button>
+                <button type="button" class="snippet-btn" onclick="insertCssSnippet('clear')">🧹 Clear</button>
+              </div>
+              <textarea
+                id="customCssInput"
+                class="css-editor"
+                spellcheck="false"
+                placeholder="/* Allowed selectors: .nc-dock, .nc-card, .nc-bubble, .nc-button, .nc-input */&#10;.nc-dock {&#10;  background: rgba(18, 20, 30, 0.55);&#10;  backdrop-filter: blur(24px);&#10;  border-color: rgba(255, 255, 255, 0.25);&#10;}"
+              ></textarea>
+              <div id="customCssStatus" class="css-warn hidden"></div>
+
+              <span class="sub-label">App Parity Check (Exact Rules from themePackSchema.ts)</span>
+              <div class="reality-box" style="margin-bottom:0;">
+                <div class="reality-col">
+                  <strong style="color:#4ade80;">Wired 1:1 in NekoChat</strong>
+                  <ul>
+                    <li>Hex / <code>rgb()</code> / <code>rgba()</code> colors, <code>border-color</code>, <code>border-width</code>, <code>border-radius</code>, <code>opacity</code></li>
+                    <li>Single <code>box-shadow</code> (<code>Xpx Ypx Blurpx color</code>)</li>
+                    <li><code>backdrop-filter: blur(Npx)</code> &amp; <code>height</code> on <code>.nc-dock</code></li>
+                    <li>Dock shapes (<code>standard</code>, <code>top_rounded</code>, <code>split_pills</code>, <code>notched</code>) &amp; <code>expanding_row</code></li>
+                  </ul>
+                </div>
+                <div class="reality-col">
+                  <strong style="color:#fb7185;">Ignored or Stripped by App</strong>
+                  <ul>
+                    <li><code>backdrop-filter</code> / <code>height</code> on non-dock selectors (<code>.nc-card</code>, <code>.nc-bubble</code>, etc.)</li>
+                    <li><code>linear-gradient(...)</code>, comma-separated multi-shadows, layout/CSS grid</li>
+                    <li>External <code>url(...)</code>, <code>@import</code>, <code>@font-face</code>, <code>@keyframes</code></li>
+                    <li>Live dock blur on Android &lt; 12 (uses translucent fallback)</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 5: EXPORT -->
+          <div class="deck-slide" data-slide="export">
+            <div class="panel">
+              <div class="step-head">
+                <div class="step-title"><span class="step-num">6</span> Name &amp; Export to NekoChat</div>
+              </div>
+              <div class="fields">
+                <div class="field"><label>Skin Name</label><input id="name" type="text" value="Midnight Cyber" /></div>
+                <div class="field"><label>Author</label><input id="author" type="text" value="NekoCreator" /></div>
+                <div class="field"><label>Badge</label><input id="badge" type="text" value="Custom" /></div>
+                <div class="field"><label>Pack ID</label><input id="id" type="text" value="midnight-cyber-custom" /></div>
+                <div class="field"><label>Version</label><input id="version" type="text" value="1.0.0" /></div>
+                <div class="field"><label>Description</label><input id="description" type="text" value="Custom NekoChat theme pack." /></div>
+              </div>
+              <div class="actions-row" style="margin-bottom:14px;">
+                <button class="btn btn-accent" onclick="downloadJson()">⬇ Download Skin (.json)</button>
+                <button class="btn" onclick="copyJson()">📋 Copy JSON</button>
+                <button class="btn" onclick="importJsonPrompt()">📥 Import JSON</button>
+                <button class="btn" onclick="resetStudioDefaults()">↺ Reset</button>
+              </div>
+              <details class="advanced">
+                <summary>⚙️ Raw NekoThemePack JSON Output</summary>
+                <pre class="json-out" id="jsonOut"></pre>
+              </details>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-help" class="help-grid hidden">
+      <div class="help-card">
+        <h3>📖 What is a Lorebook? (Codex)</h3>
+        <p>
+          A Lorebook is an on-demand encyclopedia for your roleplay. Instead of stuffing huge world notes into every prompt,
+          entries stay asleep until matching trigger keywords appear in recent messages — saving tokens and keeping world rules consistent.
+        </p>
+        <ul>
+          <li><strong>Create or import:</strong> Open <strong>Studio &rarr; Codex</strong> to build entries or paste SillyTavern V2 JSON / JanitorAI scripts (parsed safely without <code>eval()</code>).</li>
+          <li><strong>Attach to any card:</strong> Inside any chat (including Datacat / Chub cards), tap <strong>••• &rarr; Settings &rarr; Attached Lorebooks</strong> and toggle them on.</li>
+          <li><strong>Supported triggers:</strong> <code>keys</code>, <code>selective</code> + <code>secondaryKeys</code> (both must match), <code>constant</code> (always active), <code>priority</code>, <code>position</code>, <code>probability</code>, <code>scanDepth</code>, <code>sticky</code> / <code>cooldown</code> / <code>delay</code>, and <code>tokenBudget</code>.</li>
+        </ul>
+      </div>
+
+      <div class="help-card">
+        <h3>🧩 Lorebook JSON Format</h3>
+        <p>
+          NekoChat accepts SillyTavern V2 / World Info <code>.json</code> files where <code>entries</code> is either an array or a keyed object map (<code>{ "0": { ... } }</code>).
+        </p>
+        <pre class="guide-code">{
+  "name": "Aethelgard World Lore",
+  "description": "City guilds and magic rules.",
+  "scanDepth": 6,
+  "tokenBudget": 900,
+  "entries": [
+    {
+      "title": "Lantern Guild",
+      "keys": ["lantern guild", "district 4"],
+      "secondaryKeys": ["secret"],
+      "selective": false,
+      "constant": false,
+      "priority": 100,
+      "position": "after_char",
+      "content": "The Lantern Guild guards the lower canals after dusk."
+    }
+  ]
+}</pre>
+      </div>
+
+      <div class="help-card">
+        <h3>🎭 Creating &amp; Importing Characters</h3>
+        <p>
+          Build custom OCs in <strong>Studio</strong> or import SillyTavern V1 / V2 / V3 cards into your local Codex.
+          NekoChat supports <code>{{char}}</code> &amp; <code>{{user}}</code> placeholders and automatically deduplicates matching Backstory / Personality sections before sending to your model.
+        </p>
+        <ul>
+          <li><strong>Studio fields:</strong> Name, Tagline, Personality, Backstory / Scenario, First Message, and Alternate Greetings.</li>
+          <li><strong>Best way to import:</strong> Uploading <code>.json</code> files or <code>.png</code> cards with embedded <code>chara</code> / <code>ccv3</code> metadata works reliably. Pasting direct site URLs/links can fail on anti-bot protected websites.</li>
+        </ul>
+        <pre class="guide-code">{
+  "spec": "chara_card_v2",
+  "spec_version": "2.0",
+  "data": {
+    "name": "Kuroha",
+    "personality": "Calm, observant, dry humor.",
+    "scenario": "A quiet tea shop on a rainy midnight.",
+    "first_mes": "*She sets down a warm cup.* \"You're out late.\""
+  }
+}</pre>
+      </div>
+
+      <div class="help-card">
+        <h3>🧑‍🚀 User Personas (Per-Session Memory)</h3>
+        <p>
+          Personas define who <strong>you</strong> play as (your name, appearance, and backstory) when talking to a character.
+        </p>
+        <ul>
+          <li><strong>Manage Personas:</strong> Create and edit multiple personas under <strong>Studio &rarr; Personas</strong>, and set your default for brand-new chats.</li>
+          <li><strong>One-tap switch in chat:</strong> Tap the persona pill inside Chat Room to switch who you're playing mid-story.</li>
+          <li><strong>Saved per session:</strong> Leaving and returning to a chat restores that specific session's last-used persona automatically — without overwriting your global default or other characters.</li>
+        </ul>
+      </div>
+
+      <div class="help-card">
+        <h3>💬 Chat Room Tools, Memory &amp; Branching</h3>
+        <ul>
+          <li><strong>Reading Modes:</strong> Switch between contained <strong>Bubble</strong> mode and full-width <strong>Story / Novel</strong> view, with smooth word-by-word streaming and adjustable font/color syntax.</li>
+          <li><strong>Adaptive Response Length:</strong> Choose <strong>Concise</strong> (2–3 sentences), <strong>Balanced</strong> (2–4 paragraphs), or <strong>Detailed</strong> (4–7+ paragraphs) depending on scene depth.</li>
+          <li><strong>OOC &amp; Inspector:</strong> Prefix messages with <code>[OOC: ...]</code> to direct the AI out-of-character, and tap <strong>Thinking</strong> above replies to inspect the prompt or <code>&lt;think&gt;</code> blocks.</li>
+          <li><strong>Memory &amp; Branching:</strong> Older turns are recalled via local <strong>SQLite + FTS5</strong> + checkpoints, and <strong>Branch &middot; Turn N</strong> forks timelines without leaking future messages back.</li>
+        </ul>
+      </div>
+
+      <div class="help-card">
+        <h3>🔑 BYOK Providers &amp; Installing Custom Skins</h3>
+        <ul>
+          <li><strong>BYOK (Bring Your Own Key):</strong> Connect Google Gemini, OpenRouter, OpenAI, or local LAN endpoints in <strong>Settings &rarr; AI Engines</strong>. Keys stay in Android SecureStore; prompts go directly to your chosen provider, so pick a provider you trust (or run locally).</li>
+          <li><strong>Capability Matrix:</strong> Test whether your endpoint &amp; model allow general RP, romance, or darker fiction right inside Settings.</li>
+          <li><strong>Install Skins from Studio:</strong> Export your Theme Pack <code>.json</code> from the <strong>Skin Studio</strong> tab and load it in <strong>Settings &rarr; Appearance &rarr; Theme Store &rarr; Import</strong>.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const AESTHETIC_TEMPLATES = [
+      {
+        id: 'neo-brutalism', label: 'Neo-Brutalism', emoji: '🟨', badge: 'Brutal',
+        baseSkin: 'bento', surfaceMode: 'oled', cardFrameStyle: 'neo_brutal', composerStyle: 'bento_macropad', dockPlacement: 'floating', indicatorStyle: 'filled_block',
+        cardRadius: 4, bubbleRadius: 4, dockRadius: 6, cardBorderWidth: 2.5, cardBorderColor: '#000000',
+        shadowPreset: 'hard', shadowColor: '#000000', shadowX: 5, shadowY: 5, shadowBlur: 0, shadowOpacity: 1,
+        accent: '#FFDE59', accentMuted: '#EAB308', bgDark: '#FFFDF7', bgSurface: '#FFFFFF', bgSurfaceSubtle: '#F3EFE0', userBubbleBg: '#FFDE59', aiBubbleBg: '#FFFFFF',
+      },
+      {
+        id: 'minimalism', label: 'Minimalism', emoji: '◻️', badge: 'Minimal',
+        baseSkin: 'material', surfaceMode: 'tonal', cardFrameStyle: 'flat', composerStyle: 'classic_pill', dockPlacement: 'docked', indicatorStyle: 'underline',
+        cardRadius: 12, bubbleRadius: 14, dockRadius: 0, cardBorderWidth: 1, cardBorderColor: '',
+        shadowPreset: 'none', shadowColor: '#000000', shadowX: 0, shadowY: 0, shadowBlur: 0, shadowOpacity: 0,
+        accent: '#E2E8F0', accentMuted: '#94A3B8', bgDark: '#0D0E11', bgSurface: '#14161B', bgSurfaceSubtle: '#1B1E25', userBubbleBg: '#232730', aiBubbleBg: '#14161B',
+      },
+      {
+        id: 'glassmorphism', label: 'Glassmorphism', emoji: '🪟', badge: 'Glass',
+        baseSkin: 'ios', surfaceMode: 'glass', cardFrameStyle: 'glass_rim', composerStyle: 'ios_glass', dockPlacement: 'floating', indicatorStyle: 'pill',
+        cardRadius: 20, bubbleRadius: 18, dockRadius: 26, cardBorderWidth: 1, cardBorderColor: '',
+        shadowPreset: 'soft', shadowColor: '#000000', shadowX: 0, shadowY: 10, shadowBlur: 22, shadowOpacity: 0.45,
+        accent: '#60A5FA', accentMuted: '#3B82F6', bgDark: '#0B1020', bgSurface: '#151D33', bgSurfaceSubtle: '#1D2744', userBubbleBg: '#1E3A5F', aiBubbleBg: '#151D33',
+      },
+      {
+        id: 'cyberpunk', label: 'Cyberpunk', emoji: '⚡', badge: '2077',
+        baseSkin: 'bento', surfaceMode: 'oled', cardFrameStyle: 'neon_frame', composerStyle: 'bento_macropad', dockPlacement: 'floating', indicatorStyle: 'pill',
+        cardRadius: 8, bubbleRadius: 8, dockRadius: 14, cardBorderWidth: 1.5, cardBorderColor: '#00F0FF',
+        shadowPreset: 'glow', shadowColor: '#00F0FF', shadowX: 0, shadowY: 4, shadowBlur: 18, shadowOpacity: 0.45,
+        accent: '#00F0FF', accentMuted: '#FF007F', bgDark: '#07080F', bgSurface: '#0E1120', bgSurfaceSubtle: '#151A30', userBubbleBg: '#0C2533', aiBubbleBg: '#101426',
+      },
+      {
+        id: 'retro-terminal', label: 'Retro Terminal', emoji: '📟', badge: 'CRT',
+        baseSkin: 'janitor', surfaceMode: 'oled', cardFrameStyle: 'hud_dual_edge', composerStyle: 'classic_pill', dockPlacement: 'docked', indicatorStyle: 'top_line',
+        cardRadius: 0, bubbleRadius: 0, dockRadius: 0, cardBorderWidth: 1.5, cardBorderColor: '#00FF66',
+        shadowPreset: 'glow', shadowColor: '#00FF66', shadowX: 0, shadowY: 0, shadowBlur: 12, shadowOpacity: 0.35,
+        accent: '#00FF66', accentMuted: '#00B347', bgDark: '#030804', bgSurface: '#071209', bgSurfaceSubtle: '#0B1C0E', userBubbleBg: '#0D2612', aiBubbleBg: '#071209',
+      },
+      {
+        id: 'future-minimal', label: 'Future Minimal', emoji: '🛸', badge: 'Future',
+        baseSkin: 'ios', surfaceMode: 'frosted', cardFrameStyle: 'glass_rim', composerStyle: 'material_pill', dockPlacement: 'floating', indicatorStyle: 'dot',
+        cardRadius: 24, bubbleRadius: 22, dockRadius: 28, cardBorderWidth: 1, cardBorderColor: '',
+        shadowPreset: 'soft', shadowColor: '#38BDF8', shadowX: 0, shadowY: 8, shadowBlur: 24, shadowOpacity: 0.2,
+        accent: '#A5F3FC', accentMuted: '#22D3EE', bgDark: '#090D12', bgSurface: '#111720', bgSurfaceSubtle: '#18212E', userBubbleBg: '#122933', aiBubbleBg: '#111720',
+      },
+      {
+        id: 'windows-95', label: 'Windows 95', emoji: '🖥️', badge: 'Win95',
+        baseSkin: 'janitor', surfaceMode: 'oled', cardFrameStyle: 'win95_bevel', composerStyle: 'bento_macropad', dockPlacement: 'docked', indicatorStyle: 'filled_block',
+        cardRadius: 0, bubbleRadius: 0, dockRadius: 0, cardBorderWidth: 2, cardBorderColor: '',
+        shadowPreset: 'hard', shadowColor: '#000000', shadowX: 2, shadowY: 2, shadowBlur: 0, shadowOpacity: 0.55,
+        accent: '#000080', accentMuted: '#1084D0', bgDark: '#008080', bgSurface: '#C0C0C0', bgSurfaceSubtle: '#DFDFDF', userBubbleBg: '#FFFFFF', aiBubbleBg: '#C0C0C0',
+      },
+      {
+        id: 'mac-os-classic', label: 'Mac OS Classic', emoji: '🍏', badge: 'OS8',
+        baseSkin: 'janitor', surfaceMode: 'tonal', cardFrameStyle: 'mac_classic', composerStyle: 'classic_pill', dockPlacement: 'docked', indicatorStyle: 'underline',
+        cardRadius: 4, bubbleRadius: 6, dockRadius: 0, cardBorderWidth: 1.5, cardBorderColor: '#262626',
+        shadowPreset: 'hard', shadowColor: '#000000', shadowX: 2, shadowY: 2, shadowBlur: 0, shadowOpacity: 0.85,
+        accent: '#6366F1', accentMuted: '#4F46E5', bgDark: '#B8B8C8', bgSurface: '#E5E5E5', bgSurfaceSubtle: '#D4D4D4', userBubbleBg: '#FFFFFF', aiBubbleBg: '#E5E5E5',
+      },
+      {
+        id: 'neumorphism', label: 'Neumorphism', emoji: '🫧', badge: 'Soft 3D',
+        baseSkin: 'material', surfaceMode: 'tonal', cardFrameStyle: 'neumorphic', composerStyle: 'material_pill', dockPlacement: 'floating', indicatorStyle: 'pill',
+        cardRadius: 22, bubbleRadius: 20, dockRadius: 26, cardBorderWidth: 1, cardBorderColor: '',
+        shadowPreset: 'neumorphic', shadowColor: '#000000', shadowX: 7, shadowY: 7, shadowBlur: 16, shadowOpacity: 0.55,
+        accent: '#7DD3FC', accentMuted: '#38BDF8', bgDark: '#1E222B', bgSurface: '#232833', bgSurfaceSubtle: '#2A303D', userBubbleBg: '#273242', aiBubbleBg: '#232833',
+      },
+      {
+        id: 'y2k', label: 'Y2K Chrome', emoji: '💿', badge: 'Y2K',
+        baseSkin: 'bento', surfaceMode: 'glass', cardFrameStyle: 'keycap', composerStyle: 'ios_glass', dockPlacement: 'floating', indicatorStyle: 'pill',
+        cardRadius: 22, bubbleRadius: 24, dockRadius: 28, cardBorderWidth: 1.5, cardBorderColor: '#FF66C4',
+        shadowPreset: 'glow', shadowColor: '#FF66C4', shadowX: 0, shadowY: 6, shadowBlur: 16, shadowOpacity: 0.4,
+        accent: '#FF66C4', accentMuted: '#38BDF8', bgDark: '#100B1C', bgSurface: '#1D1433', bgSurfaceSubtle: '#2A1D47', userBubbleBg: '#3B1645', aiBubbleBg: '#1D1433',
+      },
+      {
+        id: 'japanese-minimal', label: 'Japanese Minimal', emoji: '⛩️', badge: 'Wabi',
+        baseSkin: 'material', surfaceMode: 'tonal', cardFrameStyle: 'accent_left', composerStyle: 'classic_pill', dockPlacement: 'docked', indicatorStyle: 'dot',
+        cardRadius: 8, bubbleRadius: 10, dockRadius: 0, cardBorderWidth: 1, cardBorderColor: '',
+        shadowPreset: 'soft', shadowColor: '#000000', shadowX: 0, shadowY: 4, shadowBlur: 14, shadowOpacity: 0.25,
+        accent: '#E05A47', accentMuted: '#B93C2C', bgDark: '#171513', bgSurface: '#201D1A', bgSurfaceSubtle: '#2B2622', userBubbleBg: '#2E201D', aiBubbleBg: '#201D1A',
+      },
+    ];
+
+    const NEKO_PALETTES = [
+      { id: 'midnight', name: 'Midnight', accent: '#D4FF00', accentMuted: '#99CC00', bgDark: '#0c0e14', bgSurface: '#12151e', bgSurfaceSubtle: '#161a24', userBubbleBg: '#1d2414', aiBubbleBg: '#151923' },
+      { id: 'sakura', name: 'Sakura', accent: '#FB7185', accentMuted: '#F43F5E', bgDark: '#120d14', bgSurface: '#1a121e', bgSurfaceSubtle: '#221728', userBubbleBg: '#2e1622', aiBubbleBg: '#1f1624' },
+      { id: 'slate', name: 'Slate', accent: '#FACC15', accentMuted: '#EAB308', bgDark: '#12151f', bgSurface: '#181c29', bgSurfaceSubtle: '#1f2435', userBubbleBg: '#262314', aiBubbleBg: '#181c29' },
+      { id: 'cyan', name: 'Cyan', accent: '#38BDF8', accentMuted: '#0EA5E9', bgDark: '#070c12', bgSurface: '#0d1520', bgSurfaceSubtle: '#121e2d', userBubbleBg: '#0c2430', aiBubbleBg: '#121b2b' },
+      { id: 'crimson', name: 'Crimson', accent: '#FF4D6D', accentMuted: '#E11D48', bgDark: '#11090c', bgSurface: '#1a0e13', bgSurfaceSubtle: '#24131a', userBubbleBg: '#2b1219', aiBubbleBg: '#1a0e13' },
+      { id: 'amethyst', name: 'Amethyst', accent: '#C084FC', accentMuted: '#A855F7', bgDark: '#0e0b16', bgSurface: '#161122', bgSurfaceSubtle: '#1e172f', userBubbleBg: '#231736', aiBubbleBg: '#161122' },
+      { id: 'emerald', name: 'Emerald', accent: '#34D399', accentMuted: '#10B981', bgDark: '#08110d', bgSurface: '#0e1b15', bgSurfaceSubtle: '#14261e', userBubbleBg: '#11291f', aiBubbleBg: '#0e1b15' },
+      { id: 'sunset', name: 'Sunset', accent: '#FB923C', accentMuted: '#F97316', bgDark: '#140e0a', bgSurface: '#1e150f', bgSurfaceSubtle: '#291c14', userBubbleBg: '#2e1c11', aiBubbleBg: '#1e150f' },
+    ];
+
+    const SKIN_DEFAULTS = {
+      bento: { surfaceMode: 'oled', cardFrameStyle: 'default', composerStyle: 'bento_macropad', dockPlacement: 'floating', indicatorStyle: 'pill', cardRadius: 16, bubbleRadius: 16, dockRadius: 22 },
+      janitor: { surfaceMode: 'tonal', cardFrameStyle: 'flat', composerStyle: 'classic_pill', dockPlacement: 'docked', indicatorStyle: 'top_line', cardRadius: 12, bubbleRadius: 12, dockRadius: 0 },
+      material: { surfaceMode: 'tonal', cardFrameStyle: 'flat', composerStyle: 'material_pill', dockPlacement: 'docked', indicatorStyle: 'pill', cardRadius: 20, bubbleRadius: 20, dockRadius: 0 },
+      ios: { surfaceMode: 'frosted', cardFrameStyle: 'glass_rim', composerStyle: 'ios_glass', dockPlacement: 'floating', indicatorStyle: 'dot', cardRadius: 20, bubbleRadius: 18, dockRadius: 26 },
+    };
+
+    const state = {
+      activeTemplateId: '',
+      baseSkin: 'bento',
+      surfaceMode: 'oled',
+      shadowPreset: 'none',
+      paletteId: 'midnight',
+      accent: '#D4FF00',
+      accentMuted: '#99CC00',
+      bgDark: '#0c0e14',
+      bgSurface: '#12151e',
+      bgSurfaceSubtle: '#161a24',
+      userBubbleBg: '#1d2414',
+      aiBubbleBg: '#151923',
+      shadowColor: '#000000',
+      previewView: 'both',
+      idEdited: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function hexToRgb(hex) {
+      const clean = String(hex || '').replace('#', '');
+      if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+        return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
+      }
+      return [212, 255, 0];
+    }
+
+    function rgba(hex, alpha) {
+      const [r, g, b] = hexToRgb(hex);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function isLightColor(hex) {
+      const [r, g, b] = hexToRgb(hex);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
+    }
+
+    function renderTemplates() {
+      const grid = $('templateGrid');
+      grid.innerHTML = '';
+      AESTHETIC_TEMPLATES.forEach((t) => {
+        const btn = document.createElement('button');
+        btn.className = 'tpl-btn' + (state.activeTemplateId === t.id ? ' active' : '');
+        btn.innerHTML = `<span>${t.emoji}</span><span>${t.label}</span>`;
+        btn.onclick = () => applyTemplate(t.id);
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderPaletteChips() {
+      const grid = $('paletteGrid');
+      grid.innerHTML = '';
+      NEKO_PALETTES.forEach((p) => {
+        const btn = document.createElement('button');
+        btn.className = 'pal-chip' + (state.paletteId === p.id ? ' active' : '');
+        btn.innerHTML = `<span class="pal-dot" style="background:${p.accent}"></span><span>${p.name}</span>`;
+        btn.onclick = () => selectPalette(p.id);
+        grid.appendChild(btn);
+      });
+    }
+
+    window.applyTemplate = function (id) {
+      const t = AESTHETIC_TEMPLATES.find((x) => x.id === id);
+      if (!t) return;
+      state.activeTemplateId = id;
+      state.paletteId = 'custom';
+      state.baseSkin = t.baseSkin;
+      state.surfaceMode = t.surfaceMode;
+      state.shadowPreset = t.shadowPreset;
+      state.accent = t.accent;
+      state.accentMuted = t.accentMuted;
+      state.bgDark = t.bgDark;
+      state.bgSurface = t.bgSurface;
+      state.bgSurfaceSubtle = t.bgSurfaceSubtle;
+      state.userBubbleBg = t.userBubbleBg;
+      state.aiBubbleBg = t.aiBubbleBg;
+      state.shadowColor = t.shadowColor;
+
+      document.querySelectorAll('#skinChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.skin === t.baseSkin));
+      document.querySelectorAll('#surfaceChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.surface === t.surfaceMode));
+      document.querySelectorAll('#shadowChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.shadow === t.shadowPreset));
+
+      $('accentPicker').value = t.accent;
+      $('bgDarkPicker').value = t.bgDark;
+      $('bgSurfacePicker').value = t.bgSurface;
+      $('userBubbleBgPicker').value = t.userBubbleBg;
+      $('shadowColorPicker').value = t.shadowColor;
+
+      $('cardFrameStyle').value = t.cardFrameStyle;
+      $('composerStyle').value = t.composerStyle;
+      $('dockPlacement').value = t.dockPlacement;
+      $('indicatorStyle').value = t.indicatorStyle;
+      $('cardBorderColor').value = t.cardBorderColor;
+      $('cardBorderWidth').value = t.cardBorderWidth;
+      $('cardRadius').value = t.cardRadius;
+      $('bubbleRadius').value = t.bubbleRadius;
+      $('dockRadius').value = t.dockRadius;
+      $('shadowX').value = t.shadowX;
+      $('shadowY').value = t.shadowY;
+      $('shadowBlur').value = t.shadowBlur;
+      $('shadowOpacity').value = t.shadowOpacity;
+      const glassTpl = t.surfaceMode === 'glass' || t.surfaceMode === 'frosted';
+      $('dockBlur').value = String(glassTpl);
+      $('dockBgAlpha').value = glassTpl ? '0.58' : '1';
+      $('dockShape').value = 'standard';
+      if ($('dockActivePillLayout')) $('dockActivePillLayout').value = 'stacked';
+
+      if (!state.idEdited) {
+        $('name').value = t.label;
+        $('id').value = t.id;
+      }
+      $('badge').value = t.badge;
+      renderTemplates();
+      renderPaletteChips();
+      render();
+      showToast(`Applied ${t.label}`);
+      if (typeof window.__pulsePreviewPhone === 'function') window.__pulsePreviewPhone();
+    };
+
+    window.selectSkin = function (skin) {
+      state.baseSkin = skin;
+      state.activeTemplateId = '';
+      document.querySelectorAll('#skinChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.skin === skin));
+      const d = SKIN_DEFAULTS[skin];
+      if (d) {
+        selectSurface(d.surfaceMode, true);
+        $('cardFrameStyle').value = d.cardFrameStyle;
+        $('composerStyle').value = d.composerStyle;
+        $('dockPlacement').value = d.dockPlacement;
+        $('indicatorStyle').value = d.indicatorStyle;
+        $('cardRadius').value = d.cardRadius;
+        $('bubbleRadius').value = d.bubbleRadius;
+        $('dockRadius').value = d.dockRadius;
+      }
+      if ($('dockActivePillLayout')) $('dockActivePillLayout').value = 'stacked';
+      renderTemplates();
+      render();
+      showToast(`Skin: ${skin}`);
+      if (typeof window.__pulsePreviewPhone === 'function') window.__pulsePreviewPhone();
+    };
+
+    window.selectSurface = function (mode, silent) {
+      state.surfaceMode = mode;
+      document.querySelectorAll('#surfaceChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.surface === mode));
+      if (mode === 'glass' || mode === 'frosted') {
+        $('cardFrameStyle').value = 'glass_rim';
+        $('dockBlur').value = 'true';
+        $('dockBgAlpha').value = '0.58';
+      } else {
+        if ($('cardFrameStyle').value === 'glass_rim') $('cardFrameStyle').value = 'default';
+        $('dockBlur').value = 'false';
+        $('dockBgAlpha').value = '1';
+      }
+      render();
+      if (!silent) showToast(`Surface: ${mode}`);
+    };
+
+    window.selectShadowPreset = function (preset) {
+      state.shadowPreset = preset;
+      document.querySelectorAll('#shadowChoices .choice-card').forEach((c) => c.classList.toggle('active', c.dataset.shadow === preset));
+      if (preset === 'none') {
+        $('shadowX').value = 0; $('shadowY').value = 0; $('shadowBlur').value = 0; $('shadowOpacity').value = 0;
+      } else if (preset === 'soft') {
+        state.shadowColor = '#000000'; $('shadowColorPicker').value = '#000000';
+        $('shadowX').value = 0; $('shadowY').value = 8; $('shadowBlur').value = 18; $('shadowOpacity').value = 0.45;
+      } else if (preset === 'hard') {
+        state.shadowColor = '#000000'; $('shadowColorPicker').value = '#000000';
+        $('shadowX').value = 4; $('shadowY').value = 4; $('shadowBlur').value = 0; $('shadowOpacity').value = 1;
+        $('cardFrameStyle').value = 'neo_brutal';
+      } else if (preset === 'glow') {
+        state.shadowColor = state.accent; $('shadowColorPicker').value = state.accent;
+        $('shadowX').value = 0; $('shadowY').value = 4; $('shadowBlur').value = 18; $('shadowOpacity').value = 0.45;
+      } else if (preset === 'neumorphic') {
+        state.shadowColor = '#000000'; $('shadowColorPicker').value = '#000000';
+        $('shadowX').value = 6; $('shadowY').value = 6; $('shadowBlur').value = 14; $('shadowOpacity').value = 0.5;
+        $('cardFrameStyle').value = 'neumorphic';
+      }
+      render();
+      showToast(`Shadow: ${preset}`);
+    };
+
+    window.selectPalette = function (id) {
+      const p = NEKO_PALETTES.find((x) => x.id === id);
+      if (!p) return;
+      state.paletteId = id;
+      state.activeTemplateId = '';
+      state.accent = p.accent;
+      state.accentMuted = p.accentMuted;
+      state.bgDark = p.bgDark;
+      state.bgSurface = p.bgSurface;
+      state.bgSurfaceSubtle = p.bgSurfaceSubtle;
+      state.userBubbleBg = p.userBubbleBg;
+      state.aiBubbleBg = p.aiBubbleBg;
+      $('accentPicker').value = p.accent;
+      $('bgDarkPicker').value = p.bgDark;
+      $('bgSurfacePicker').value = p.bgSurface;
+      $('userBubbleBgPicker').value = p.userBubbleBg;
+      if (!state.idEdited) {
+        $('name').value = `${p.name} ${state.baseSkin.charAt(0).toUpperCase() + state.baseSkin.slice(1)}`;
+        $('id').value = $('name').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      }
+      renderTemplates();
+      renderPaletteChips();
+      render();
+      if (typeof window.__pulsePreviewPhone === 'function') window.__pulsePreviewPhone();
+    };
+
+    window.resetStudioDefaults = function () {
+      if (confirm('Reset all Skin Studio settings to defaults?')) location.reload();
+    };
+    document.querySelectorAll('pre.guide-code').forEach((pre) => {
+      if (pre.parentElement && pre.parentElement.classList.contains('guide-code-wrap')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'guide-code-wrap';
+      pre.parentNode.insertBefore(wrap, pre);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'guide-copy-btn';
+      btn.textContent = 'Copy JSON';
+      btn.addEventListener('click', () => {
+        const done = () => { btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy JSON'; }, 1500); };
+        if (navigator.clipboard) navigator.clipboard.writeText(pre.textContent).then(done, done); else done();
+      });
+      wrap.appendChild(btn);
+      wrap.appendChild(pre);
+    });
+    window.setPreviewView = function (view) {
+      setTimeout(() => { if (window.__animatePreviewSwitch) window.__animatePreviewSwitch(view === 'both' ? 'discover' : view); }, 0);
+      const normalized = view === 'both' ? 'discover' : view;
+      state.previewView = normalized;
+      ['discover', 'chats', 'chat', 'settings'].forEach((v) => {
+        const cap = v.charAt(0).toUpperCase() + v.slice(1);
+        const btn = $('viewBtn' + cap);
+        const page = $('page' + cap);
+        const dockItem = $('dock' + cap);
+        if (btn) btn.classList.toggle('active', normalized === v);
+        if (page) page.classList.toggle('hidden', normalized !== v);
+        if (dockItem) dockItem.classList.toggle('active', normalized === v);
+      });
+      render();
+    };
+
+    function buildPack() {
+      const name = $('name').value.trim() || 'Custom Neko Skin';
+      const id = ($('id').value.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')).replace(/^-|-$/g, '') || 'custom-neko-skin';
+      const accentRgb = hexToRgb(state.accent).join(', ');
+      const dockBgAlpha = Number($('dockBgAlpha').value);
+      const dockBlurOn = $('dockBlur').value === 'true';
+      const dockBlurIntensity = Number($('dockBlurIntensity').value);
+      const dockBg = rgba(state.bgSurface, Number.isFinite(dockBgAlpha) ? dockBgAlpha : 0.94);
+
+      const shOp = Number($('shadowOpacity').value) || 0;
+      const shX = Number($('shadowX').value) || 0;
+      const shY = Number($('shadowY').value) || 0;
+      const shBlur = Number($('shadowBlur').value) || 0;
+      const borderCol = $('cardBorderColor').value.trim();
+
+      const surfaces = {
+        surfaceMode: state.surfaceMode,
+        cardFrameStyle: $('cardFrameStyle').value,
+        screenBg: state.bgDark,
+        surfaceBg: state.bgSurface,
+        surfaceSubtleBg: state.bgSurfaceSubtle,
+        userBubbleBg: state.userBubbleBg,
+        aiBubbleBg: state.aiBubbleBg,
+      };
+      if (borderCol) surfaces.cardBorderColor = borderCol;
+      if (shOp > 0) {
+        surfaces.cardShadowColor = state.shadowColor;
+        surfaces.cardShadowOffsetX = shX;
+        surfaces.cardShadowOffsetY = shY;
+        surfaces.cardShadowOpacity = shOp;
+        surfaces.cardShadowRadius = shBlur;
+        surfaces.cardElevation = shBlur === 0 ? 6 : 8;
+      }
+
+      const cardRadius = Number($('cardRadius').value);
+      const bubbleRadius = Number($('bubbleRadius').value);
+      const dockRadius = Number($('dockRadius').value);
+      const cardBorderWidth = Number($('cardBorderWidth').value);
+      const customCss = ($('customCssInput').value || '').trim();
+
+      const pack = {
+        schemaVersion: 1,
+        id,
+        name,
+        author: $('author').value.trim() || 'NekoCreator',
+        version: $('version').value.trim() || '1.0.0',
+        description: $('description').value.trim() || 'Custom NekoChat theme pack.',
+        badge: $('badge').value.trim() || 'Custom',
+        baseSkin: state.baseSkin,
+        supportsBuiltInPalettes: true,
+        defaultPaletteId: `${id}-default`,
+        tags: ['custom', state.baseSkin, state.surfaceMode],
+        palette: {
+          accent: state.accent,
+          accentMuted: state.accentMuted,
+          accentRgb,
+          bgDark: state.bgDark,
+          bgSurface: state.bgSurface,
+          bgSurfaceSubtle: state.bgSurfaceSubtle,
+          dockBg,
+          userBubbleBg: state.userBubbleBg,
+          aiBubbleBg: state.aiBubbleBg,
+        },
+        palettes: [{
+          id: `${id}-default`,
+          name,
+          accent: state.accent,
+          accentMuted: state.accentMuted,
+          accentRgb,
+          bgDark: state.bgDark,
+          bgSurface: state.bgSurface,
+          bgSurfaceSubtle: state.bgSurfaceSubtle,
+          dockBg,
+          userBubbleBg: state.userBubbleBg,
+          aiBubbleBg: state.aiBubbleBg,
+        }],
+        surfaces,
+        geometry: {
+          cardRadius,
+          cardBorderWidth,
+          bubbleRadius,
+          dockRadius,
+        },
+        layout: { composerStyle: $('composerStyle').value },
+        dock: {
+          placement: $('dockPlacement').value,
+          shape: $('dockShape').value,
+          radius: dockRadius,
+          height: Number($('dockHeight').value),
+          itemGap: Number($('dockItemGap').value),
+          bgAlpha: dockBgAlpha,
+          blur: dockBlurOn,
+          blurIntensity: dockBlurIntensity,
+          borderWidth: Number($('dockBorderWidth').value),
+          borderPosition: $('dockBorderPosition').value,
+          glowOpacity: Number($('dockGlowOpacity').value),
+          indicatorStyle: $('indicatorStyle').value,
+          activePillLayout: $('dockActivePillLayout') ? $('dockActivePillLayout').value : 'stacked',
+          labelMode: $('dockLabelMode').value,
+          uppercaseLabels: $('dockUppercase').value === 'true',
+        },
+      };
+      if (customCss) pack.customCss = customCss;
+      return pack;
+    }
+
+    const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+    const RGB_COLOR_RE = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(?:0(?:\.\d+)?|1(?:\.0+)?|\.\d+))?\s*\)$/i;
+    const SAFE_BOX_SHADOW_RE = /^(?:inset\s+)?-?\d+(?:\.\d+)?px\s+-?\d+(?:\.\d+)?px(?:\s+\d+(?:\.\d+)?px)?(?:\s+-?\d+(?:\.\d+)?px)?\s+(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0(?:\.\d+)?|1(?:\.0+)?|\.\d+))?\s*\))$/i;
+
+    function isValidStudioCssColor(val) {
+      const s = String(val || '').trim();
+      if (!s) return false;
+      if (HEX_COLOR_RE.test(s) || s.toLowerCase() === 'transparent') return true;
+      const m = s.match(RGB_COLOR_RE);
+      return !!(m && Number(m[1]) <= 255 && Number(m[2]) <= 255 && Number(m[3]) <= 255);
+    }
+
+    function mixM3TonalColor(br, bg, bb, accentRgbArr, weight) {
+      const clampByte = (n) => Math.max(0, Math.min(255, Math.round(n)));
+      const r = clampByte(br * (1 - weight) + accentRgbArr[0] * weight);
+      const g = clampByte(bg * (1 - weight) + accentRgbArr[1] * weight);
+      const b = clampByte(bb * (1 - weight) + accentRgbArr[2] * weight);
+      return '#' + [r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    function getM3TonalSurface(palette, level) {
+      const isLight = isLightColor(palette.bgSurface || palette.bgDark);
+      const accentRgbArr = hexToRgb(palette.accent);
+      if (isLight) {
+        if (level === 'canvas') return mixM3TonalColor(243, 244, 246, accentRgbArr, 0.03);
+        if (level === 'container') return mixM3TonalColor(255, 255, 255, accentRgbArr, 0.04);
+        return mixM3TonalColor(236, 239, 243, accentRgbArr, 0.08);
+      }
+      if (level === 'canvas') return mixM3TonalColor(17, 18, 22, accentRgbArr, 0.04);
+      if (level === 'container') return mixM3TonalColor(29, 31, 38, accentRgbArr, 0.08);
+      return mixM3TonalColor(36, 39, 47, accentRgbArr, 0.11);
+    }
+
+    function parseStudioCustomCss(raw) {
+      const text = (raw || '').trim();
+      const warnings = [];
+      const parsed = {};
+      if (!text) return { parsed, warnings };
+      if (/(?:url\s*\(|@import|@font-face|@keyframes|<script|expression\s*\(|javascript:)/i.test(text)) {
+        return { parsed, warnings: ['Blocked: external URLs, @import, @font-face, @keyframes, or scripts are stripped by NekoChat.'] };
+      }
+      const stripped = text.replace(/\/\*[\s\S]*?\*\//g, '');
+      const allowedProps = new Set(['background', 'background-color', 'border-color', 'border-width', 'border-radius', 'opacity', 'box-shadow', 'backdrop-filter', '-webkit-backdrop-filter', 'height']);
+      const allowedSelectors = { '.nc-dock': 'dock', '.nc-card': 'card', '.nc-bubble': 'bubble', '.nc-button': 'button', '.nc-input': 'input' };
+      const ruleRe = /([^{}]+)\{([^}]*)\}/g;
+      let m;
+      while ((m = ruleRe.exec(stripped)) !== null) {
+        const sels = m[1].split(',').map((s) => s.trim().toLowerCase());
+        const body = m[2].trim();
+        const keys = [];
+        sels.forEach((s) => {
+          if (allowedSelectors[s]) keys.push(allowedSelectors[s]);
+          else if (s) warnings.push(`Selector "${s}" is ignored in NekoChat (use .nc-dock, .nc-card, .nc-bubble, .nc-button, .nc-input).`);
+        });
+        if (!keys.length) continue;
+        body.split(';').forEach((decl) => {
+          const idx = decl.indexOf(':');
+          if (idx <= 0) return;
+          const prop = decl.slice(0, idx).trim().toLowerCase();
+          const val = decl.slice(idx + 1).trim();
+          if (!allowedProps.has(prop)) {
+            warnings.push(`Property "${prop}" is ignored in NekoChat.`);
+            return;
+          }
+          keys.forEach((targetKey) => {
+            if (!parsed[targetKey]) parsed[targetKey] = {};
+            if (prop === 'background' || prop === 'background-color') {
+              if (isValidStudioCssColor(val)) parsed[targetKey].backgroundColor = val;
+              else warnings.push(`"${prop}: ${val}" rejected (only hex, rgb/rgba, or transparent work in NekoChat).`);
+            } else if (prop === 'border-color') {
+              if (isValidStudioCssColor(val)) parsed[targetKey].borderColor = val;
+              else warnings.push(`"border-color: ${val}" rejected (use hex or rgb/rgba).`);
+            } else if (prop === 'border-width') {
+              const pxMatch = val.match(/^(-?\d+(?:\.\d+)?)\s*(?:px)?$/i);
+              if (pxMatch) parsed[targetKey].borderWidth = `${Math.max(0, Math.min(8, Number(pxMatch[1])))}px`;
+              else warnings.push(`"border-width: ${val}" ignored (use px number).`);
+            } else if (prop === 'border-radius') {
+              const pxMatch = val.match(/^(-?\d+(?:\.\d+)?)\s*(?:px)?$/i);
+              if (pxMatch) parsed[targetKey].borderRadius = `${Math.max(0, Math.min(999, Number(pxMatch[1])))}px`;
+              else warnings.push(`"border-radius: ${val}" ignored (use a single px value).`);
+            } else if (prop === 'opacity') {
+              const num = Number(val);
+              if (Number.isFinite(num)) parsed[targetKey].opacity = Math.max(0, Math.min(1, num));
+            } else if (prop === 'box-shadow') {
+              if (val.toLowerCase() === 'none' || SAFE_BOX_SHADOW_RE.test(val)) parsed[targetKey].boxShadow = val;
+              else warnings.push(`"box-shadow: ${val}" ignored (only single "Xpx Ypx Blurpx color" shadows are supported).`);
+            } else if (prop === 'height') {
+              if (targetKey !== 'dock') {
+                warnings.push(`"height" only applies to .nc-dock in NekoChat (ignored on .nc-${targetKey}).`);
+              } else {
+                const pxMatch = val.match(/^(-?\d+(?:\.\d+)?)\s*(?:px)?$/i);
+                if (pxMatch) parsed[targetKey].height = `${Math.max(44, Math.min(96, Number(pxMatch[1])))}px`;
+              }
+            } else if (prop === 'backdrop-filter' || prop === '-webkit-backdrop-filter') {
+              if (targetKey !== 'dock') {
+                warnings.push(`"backdrop-filter" only applies to .nc-dock in NekoChat (ignored on .nc-${targetKey}).`);
+              } else {
+                const bm = val.match(/blur\(\s*(\d+(?:\.\d+)?)\s*px\s*\)/i);
+                if (bm) parsed[targetKey].blur = `blur(${Math.max(0, Math.min(60, Number(bm[1])))}px)`;
+                else if (val.toLowerCase() === 'none') parsed[targetKey].blur = 'none';
+              }
+            }
+          });
+        });
+      }
+      return { parsed, warnings: [...new Set(warnings)] };
+    }
+
+    window.insertCssSnippet = function (kind) {
+      if (kind === 'glassDock') {
+        $('dockBlur').value = 'true';
+        $('dockBgAlpha').value = '0.55';
+        $('dockBlurIntensity').value = '75';
+        $('customCssInput').value = `.nc-dock {\n  background: rgba(18, 20, 32, 0.55);\n  backdrop-filter: blur(24px);\n  border-color: rgba(255, 255, 255, 0.24);\n}`;
+      } else if (kind === 'brutal') {
+        $('dockBlur').value = 'false';
+        $('dockBgAlpha').value = '1';
+        $('customCssInput').value = `.nc-dock, .nc-card {\n  border-color: #000000;\n  border-width: 2px;\n  box-shadow: 4px 4px 0px #000000;\n}`;
+      } else if (kind === 'neon') {
+        $('customCssInput').value = `.nc-dock {\n  border-color: ${state.accent};\n  box-shadow: 0px 0px 18px ${rgba(state.accent, 0.45)};\n}`;
+      } else {
+        $('customCssInput').value = '';
+      }
+      render();
+    };
+
+    function render() {
+      const pack = buildPack();
+      const p = pack.palette;
+      const s = pack.surfaces;
+      const isGlass = s.surfaceMode === 'glass' || s.surfaceMode === 'frosted';
+      const frameStyle = s.cardFrameStyle;
+
+      const surfaceLight = isLightColor(p.bgSurface);
+      const cardText = surfaceLight ? '#0F172A' : '#F8FAFC';
+      const secText = surfaceLight ? '#475569' : '#94A3B8';
+      const mutedText = '#64748B';
+      const userText = isLightColor(p.userBubbleBg) ? '#0F172A' : '#F8FAFC';
+      const aiText = isLightColor(p.aiBubbleBg) ? '#0F172A' : '#F8FAFC';
+      const accentIsLight = isLightColor(p.accent);
+      const onAccent = accentIsLight ? '#0B0D12' : '#FFFFFF';
+      const accentText = surfaceLight && accentIsLight ? (isLightColor(p.accentMuted) ? '#0F172A' : p.accentMuted) : p.accent;
+
+      $('dockAlphaVal').textContent = Number(pack.dock.bgAlpha).toFixed(2);
+      $('dockBlurIntVal').textContent = pack.dock.blurIntensity;
+      $('dockHeightVal').textContent = pack.dock.height;
+      $('dockGapVal').textContent = pack.dock.itemGap;
+      $('dockBwVal').textContent = pack.dock.borderWidth;
+      $('dockGlowVal').textContent = Number(pack.dock.glowOpacity).toFixed(2);
+      $('cardRadVal').textContent = pack.geometry.cardRadius;
+      $('bubbleRadVal').textContent = pack.geometry.bubbleRadius;
+      $('dockRadVal').textContent = pack.dock.radius;
+      $('borderWidthVal').textContent = pack.geometry.cardBorderWidth;
+      $('shXVal').textContent = $('shadowX').value;
+      $('shYVal').textContent = $('shadowY').value;
+      $('shBlurVal').textContent = $('shadowBlur').value;
+      $('shOpVal').textContent = $('shadowOpacity').value;
+
+      const { parsed: cssOverrides, warnings: cssWarnings } = parseStudioCustomCss(pack.customCss);
+      const cssWarnEl = $('customCssStatus');
+      if (cssWarnings.length > 0) {
+        cssWarnEl.classList.remove('hidden');
+        cssWarnEl.textContent = cssWarnings.join(' ');
+      } else {
+        cssWarnEl.classList.add('hidden');
+        cssWarnEl.textContent = '';
+      }
+
+      const frame = $('phoneFrame');
+      frame.className = `phone-frame frame-${frameStyle}`;
+
+      const shOp = s.cardShadowOpacity ?? 0;
+      let boxShadowCss = shOp > 0
+        ? `${s.cardShadowOffsetX ?? 0}px ${s.cardShadowOffsetY ?? 0}px ${s.cardShadowRadius ?? 0}px ${rgba(s.cardShadowColor || '#000000', shOp)}`
+        : (isGlass ? 'inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 24px rgba(0,0,0,0.28)' : 'none');
+      if (frameStyle === 'neumorphic') {
+        boxShadowCss = `${s.cardShadowOffsetX ?? 6}px ${s.cardShadowOffsetY ?? 6}px ${s.cardShadowRadius ?? 14}px ${rgba(s.cardShadowColor || '#000000', shOp || 0.5)}, -4px -4px 10px rgba(255,255,255,0.05)`;
+      }
+      const btnShadowCss = frameStyle === 'neo_brutal'
+        ? `2px 2px 0px ${s.cardShadowColor || '#000000'}`
+        : (frameStyle === 'mac_classic' ? '1px 1px 0px #000000' : 'none');
+
+      const isM3 = pack.baseSkin === 'material';
+      const screenBgEffective = isM3 && state.activeTemplateId === '' ? getM3TonalSurface(p, 'canvas') : p.bgDark;
+      const surfaceEffective = isM3 ? getM3TonalSurface(p, 'container') : (s.surfaceMode === 'tonal' ? p.bgSurfaceSubtle : p.bgSurface);
+      const subtleEffective = isM3 ? getM3TonalSurface(p, 'high') : p.bgSurfaceSubtle;
+
+      const cardBg = cssOverrides.card?.backgroundColor || (isGlass
+        ? rgba(surfaceEffective, s.surfaceMode === 'frosted' ? 0.56 : 0.42)
+        : surfaceEffective);
+      const baseBw = isM3 && frameStyle !== 'neo_brutal' && frameStyle !== 'win95_bevel' && frameStyle !== 'mac_classic'
+        ? 0
+        : (frameStyle === 'neo_brutal' ? Math.max(2, pack.geometry.cardBorderWidth) : pack.geometry.cardBorderWidth);
+      const borderCol = cssOverrides.card?.borderColor || (frameStyle === 'neon_frame'
+        ? p.accent
+        : (s.cardBorderColor || (frameStyle === 'neo_brutal' ? '#000000' : (surfaceLight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.1)'))));
+      const pillRad = frameStyle === 'win95_bevel' ? 0 : (frameStyle === 'neo_brutal' ? Math.min(8, pack.geometry.cardRadius + 2) : 999);
+      const btnRad = Math.min(14, pack.geometry.cardRadius);
+      const dockShape = pack.dock.shape || 'standard';
+      const isFloatingDock = (pack.dock.placement === 'floating' || dockShape === 'split_pills') && dockShape !== 'top_rounded';
+      const dockCssObj = cssOverrides.dock || {};
+      const dockRadiusCss = dockCssObj.borderRadius
+        || (dockShape === 'top_rounded'
+          ? `${Math.max(16, pack.dock.radius)}px ${Math.max(16, pack.dock.radius)}px 0 0`
+          : isFloatingDock ? `${pack.dock.radius}px` : '0px');
+      const dockBlurPx = pack.dock.blur ? Math.round((pack.dock.blurIntensity / 100) * 32) : 0;
+      const dockBlurCss = dockCssObj.blur || (dockBlurPx > 0 ? `blur(${dockBlurPx}px) saturate(170%)` : 'none');
+      const dockBgCss = dockCssObj.backgroundColor || p.dockBg;
+      const dockShadowCss = dockCssObj.boxShadow
+        || (pack.dock.glowOpacity > 0 ? `0 ${isFloatingDock ? 8 : -3}px 14px ${rgba(p.accent, pack.dock.glowOpacity)}` : boxShadowCss);
+      const dockBwStr = dockCssObj.borderWidth || `${pack.dock.borderWidth}px`;
+      const borderPos = pack.dock.borderPosition || (isFloatingDock ? 'all' : 'top_only');
+
+      frame.style.setProperty('--nc-bg', screenBgEffective);
+      frame.style.setProperty('--nc-surface', cardBg);
+      frame.style.setProperty('--nc-subtle', isGlass ? rgba(subtleEffective, 0.58) : subtleEffective);
+      frame.style.setProperty('--nc-accent', p.accent);
+      frame.style.setProperty('--nc-accent-muted', p.accentMuted);
+      frame.style.setProperty('--nc-accent-rgb', hexToRgb(p.accent).join(', '));
+      frame.style.setProperty('--nc-text', cardText);
+      frame.style.setProperty('--nc-text-sec', secText);
+      frame.style.setProperty('--nc-text-muted', mutedText);
+      frame.style.setProperty('--nc-border', surfaceLight ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.09)');
+      frame.style.setProperty('--nc-on-accent', onAccent);
+      frame.style.setProperty('--nc-accent-text', accentText);
+      frame.style.setProperty('--nc-card-radius', cssOverrides.card?.borderRadius || `${pack.geometry.cardRadius}px`);
+      frame.style.setProperty('--nc-card-opacity', cssOverrides.card?.opacity !== undefined ? String(cssOverrides.card.opacity) : '1');
+      frame.style.setProperty('--nc-btn-radius', cssOverrides.button?.borderRadius || `${btnRad}px`);
+      frame.style.setProperty('--nc-btn-bg', cssOverrides.button?.backgroundColor || (isGlass ? rgba(subtleEffective, 0.58) : subtleEffective));
+      frame.style.setProperty('--nc-btn-bw', cssOverrides.button?.borderWidth || `${baseBw}px`);
+      frame.style.setProperty('--nc-btn-border-color', cssOverrides.button?.borderColor || borderCol);
+      frame.style.setProperty('--nc-btn-opacity', cssOverrides.button?.opacity !== undefined ? String(cssOverrides.button.opacity) : '1');
+      frame.style.setProperty('--nc-pill-radius', `${pillRad}px`);
+      frame.style.setProperty('--nc-input-radius', cssOverrides.input?.borderRadius || `${Math.min(12, pack.geometry.cardRadius)}px`);
+      frame.style.setProperty('--nc-input-bg', cssOverrides.input?.backgroundColor || (isGlass ? rgba(subtleEffective, 0.58) : subtleEffective));
+      frame.style.setProperty('--nc-input-bw', cssOverrides.input?.borderWidth || `${baseBw}px`);
+      frame.style.setProperty('--nc-input-border-color', cssOverrides.input?.borderColor || borderCol);
+      frame.style.setProperty('--nc-input-shadow', cssOverrides.input?.boxShadow || 'none');
+      frame.style.setProperty('--nc-input-opacity', cssOverrides.input?.opacity !== undefined ? String(cssOverrides.input.opacity) : '1');
+      frame.style.setProperty('--nc-bubble-radius', cssOverrides.bubble?.borderRadius || `${pack.geometry.bubbleRadius}px`);
+      frame.style.setProperty('--nc-bubble-bw', cssOverrides.bubble?.borderWidth || `${baseBw}px`);
+      frame.style.setProperty('--nc-bubble-border-color', cssOverrides.bubble?.borderColor || borderCol);
+      frame.style.setProperty('--nc-bubble-shadow', cssOverrides.bubble?.boxShadow || (cssOverrides.card?.boxShadow || boxShadowCss));
+      frame.style.setProperty('--nc-bubble-opacity', cssOverrides.bubble?.opacity !== undefined ? String(cssOverrides.bubble.opacity) : '1');
+      frame.style.setProperty('--nc-dock-radius', dockRadiusCss);
+      frame.style.setProperty('--nc-dock-height', dockCssObj.height || `${pack.dock.height}px`);
+      frame.style.setProperty('--nc-dock-gap', `${pack.dock.itemGap}px`);
+      frame.style.setProperty('--nc-dock-bw', dockBwStr);
+      frame.style.setProperty('--nc-dock-bt', borderPos === 'none' ? '0px' : dockBwStr);
+      frame.style.setProperty('--nc-dock-br', borderPos === 'all' ? dockBwStr : '0px');
+      frame.style.setProperty('--nc-dock-bb', borderPos === 'all' ? dockBwStr : '0px');
+      frame.style.setProperty('--nc-dock-bl', borderPos === 'all' ? dockBwStr : '0px');
+      frame.style.setProperty('--nc-dock-border-color', dockCssObj.borderColor || borderCol);
+      frame.style.setProperty('--nc-dock-shadow', dockShadowCss);
+      frame.style.setProperty('--nc-dock-opacity', dockCssObj.opacity !== undefined ? String(dockCssObj.opacity) : '1');
+      frame.style.setProperty('--nc-dock-blur', dockBlurCss);
+      frame.style.setProperty('--nc-bw', cssOverrides.card?.borderWidth || `${baseBw}px`);
+      frame.style.setProperty('--nc-border-color', borderCol);
+      frame.style.setProperty('--nc-shadow', cssOverrides.card?.boxShadow || boxShadowCss);
+      frame.style.setProperty('--nc-btn-shadow', cssOverrides.button?.boxShadow || btnShadowCss);
+      frame.style.setProperty('--nc-user-bubble', cssOverrides.bubble?.backgroundColor || (isGlass ? rgba(p.userBubbleBg, 0.62) : p.userBubbleBg));
+      frame.style.setProperty('--nc-ai-bubble', cssOverrides.bubble?.backgroundColor || (isGlass ? rgba(p.aiBubbleBg, 0.50) : p.aiBubbleBg));
+      frame.style.setProperty('--nc-user-text', userText);
+      frame.style.setProperty('--nc-ai-text', aiText);
+      frame.style.setProperty('--nc-dock-bg', dockBgCss);
+
+      $('ambientBg').style.opacity = isGlass || pack.dock.blur ? '1' : '0';
+      $('blob1').style.background = rgba(p.accent, s.surfaceMode === 'frosted' ? 0.34 : 0.25);
+      $('blob2').style.background = rgba(p.accentMuted, 0.22);
+      if ($('previewTitle')) $('previewTitle').textContent = pack.name;
+      if ($('previewBadge')) $('previewBadge').textContent = pack.badge;
+
+      const comp = $('previewComposer');
+      const cStyle = pack.layout.composerStyle;
+      comp.style.borderRadius = cStyle === 'classic_pill' || cStyle === 'material_pill' || cStyle === 'ios_glass' ? '999px' : `${Math.min(14, pack.geometry.cardRadius)}px`;
+      $('macroKeys').style.display = cStyle === 'bento_macropad' ? 'flex' : 'none';
+      $('previewSendBtn').style.borderRadius = cStyle === 'bento_macropad' ? `${Math.min(8, pack.geometry.cardRadius)}px` : '999px';
+
+      $('previewDockWrap').style.padding = isFloatingDock ? '0 10px 10px' : '0';
+      const dockEl = $('previewDock');
+      const isExpandingRow = pack.dock.activePillLayout === 'expanding_row';
+      dockEl.className = `preview-dock${dockShape === 'split_pills' ? ' shape-split' : ''}${dockShape === 'notched' ? ' shape-notched' : ''}${isExpandingRow ? ' expanding-row' : ''}`;
+      const ind = pack.dock.indicatorStyle;
+      const lblMode = pack.dock.labelMode || 'always';
+      const upper = pack.dock.uppercaseLabels === true;
+      ['dockChats', 'dockDiscover', 'dockChat', 'dockSettings'].forEach((id) => {
+        const el = $(id);
+        if (!el) return;
+        const isActive = el.classList.contains('active');
+        el.style.background = isActive && ind === 'filled_block'
+          ? p.accent
+          : isActive && (ind === 'pill' || isExpandingRow)
+            ? rgba(p.accent, 0.22)
+            : dockShape === 'split_pills' ? dockBgCss : 'transparent';
+        el.style.color = isActive && ind === 'filled_block' ? onAccent : (isActive ? accentText : cardText);
+        el.style.borderBottom = isActive && ind === 'underline' ? `2px solid ${p.accent}` : '';
+        el.style.borderTop = isActive && ind === 'top_line' ? `2px solid ${p.accent}` : '';
+        const textSpan = el.querySelector('.dock-label');
+        if (textSpan) {
+          textSpan.style.display = (lblMode === 'hidden' || (lblMode === 'active_only' && !isActive)) ? 'none' : '';
+          textSpan.style.textTransform = upper ? 'uppercase' : '';
+        }
+        const dotSpan = el.querySelector('.dock-dot');
+        if (dotSpan) {
+          dotSpan.style.display = isActive && ind === 'dot' && !isExpandingRow ? 'block' : 'none';
+          dotSpan.style.background = p.accent;
+        }
+      });
+
+      $('jsonOut').textContent = JSON.stringify(pack, null, 2);
+      if (typeof window.__syncStudioControls === 'function') window.__syncStudioControls();
+    }
+
+    function showToast(msg) {
+      const toastEl = $('statusToast');
+      toastEl.textContent = msg;
+      if (typeof window.__animateToast === 'function') window.__animateToast(toastEl);
+      setTimeout(() => { toastEl.textContent = ''; }, 2200);
+    }
+
+    $('accentPicker').addEventListener('input', (e) => { state.accent = e.target.value; state.paletteId = 'custom'; renderPaletteChips(); render(); });
+    $('bgDarkPicker').addEventListener('input', (e) => { state.bgDark = e.target.value; state.paletteId = 'custom'; renderPaletteChips(); render(); });
+    $('bgSurfacePicker').addEventListener('input', (e) => { state.bgSurface = e.target.value; state.aiBubbleBg = e.target.value; state.paletteId = 'custom'; renderPaletteChips(); render(); });
+    $('userBubbleBgPicker').addEventListener('input', (e) => { state.userBubbleBg = e.target.value; state.paletteId = 'custom'; renderPaletteChips(); render(); });
+    $('shadowColorPicker').addEventListener('input', (e) => { state.shadowColor = e.target.value; if (Number($('shadowOpacity').value) === 0) $('shadowOpacity').value = 0.5; render(); });
+    $('id').addEventListener('input', () => { state.idEdited = true; render(); });
+    $('name').addEventListener('input', () => {
+      if (!state.idEdited) $('id').value = $('name').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      render();
+    });
+
+    document.querySelectorAll('#tab-studio input, #tab-studio select, #tab-studio textarea').forEach((el) => {
+      el.addEventListener('input', render);
+      el.addEventListener('change', render);
+    });
+
+    window.copyJson = async function () {
+      await navigator.clipboard.writeText($('jsonOut').textContent);
+      showToast('Copied JSON!');
+    };
+
+    window.downloadJson = function () {
+      const pack = buildPack();
+      const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${pack.id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${pack.id}.json`);
+    };
+
+    window.importJsonPrompt = function () {
+      const raw = prompt('Paste a NekoThemePack JSON string:');
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed.id) { $('id').value = parsed.id; state.idEdited = true; }
+        if (parsed.name) $('name').value = parsed.name;
+        if (parsed.author) $('author').value = parsed.author;
+        if (parsed.version) $('version').value = parsed.version;
+        if (parsed.badge) $('badge').value = parsed.badge;
+        if (parsed.description) $('description').value = parsed.description;
+        if (parsed.baseSkin) selectSkin(parsed.baseSkin);
+        if (parsed.surfaces?.surfaceMode) selectSurface(parsed.surfaces.surfaceMode, true);
+        if (parsed.surfaces?.cardFrameStyle) $('cardFrameStyle').value = parsed.surfaces.cardFrameStyle;
+        if (parsed.surfaces?.cardBorderColor) $('cardBorderColor').value = parsed.surfaces.cardBorderColor;
+        if (parsed.surfaces?.cardShadowColor) { state.shadowColor = parsed.surfaces.cardShadowColor; $('shadowColorPicker').value = parsed.surfaces.cardShadowColor; }
+        if (parsed.surfaces?.cardShadowOffsetX !== undefined) $('shadowX').value = parsed.surfaces.cardShadowOffsetX;
+        if (parsed.surfaces?.cardShadowOffsetY !== undefined) $('shadowY').value = parsed.surfaces.cardShadowOffsetY;
+        if (parsed.surfaces?.cardShadowRadius !== undefined) $('shadowBlur').value = parsed.surfaces.cardShadowRadius;
+        if (parsed.surfaces?.cardShadowOpacity !== undefined) $('shadowOpacity').value = parsed.surfaces.cardShadowOpacity;
+        if (parsed.dock) {
+          if (parsed.dock.placement) $('dockPlacement').value = parsed.dock.placement;
+          if (parsed.dock.shape) $('dockShape').value = parsed.dock.shape;
+          if (parsed.dock.radius !== undefined) $('dockRadius').value = parsed.dock.radius;
+          if (parsed.dock.height !== undefined) $('dockHeight').value = parsed.dock.height;
+          if (parsed.dock.itemGap !== undefined) $('dockItemGap').value = parsed.dock.itemGap;
+          if (parsed.dock.bgAlpha !== undefined) $('dockBgAlpha').value = parsed.dock.bgAlpha;
+          if (parsed.dock.blur !== undefined) $('dockBlur').value = String(Boolean(parsed.dock.blur));
+          if (parsed.dock.blurIntensity !== undefined) $('dockBlurIntensity').value = parsed.dock.blurIntensity;
+          if (parsed.dock.borderWidth !== undefined) $('dockBorderWidth').value = parsed.dock.borderWidth;
+          if (parsed.dock.borderPosition) $('dockBorderPosition').value = parsed.dock.borderPosition;
+          if (parsed.dock.glowOpacity !== undefined) $('dockGlowOpacity').value = parsed.dock.glowOpacity;
+          if (parsed.dock.indicatorStyle) $('indicatorStyle').value = parsed.dock.indicatorStyle;
+          if (parsed.dock.activePillLayout && $('dockActivePillLayout')) $('dockActivePillLayout').value = parsed.dock.activePillLayout;
+          if (parsed.dock.labelMode) $('dockLabelMode').value = parsed.dock.labelMode;
+          if (parsed.dock.uppercaseLabels !== undefined) $('dockUppercase').value = String(Boolean(parsed.dock.uppercaseLabels));
+        }
+        if (typeof parsed.customCss === 'string') $('customCssInput').value = parsed.customCss;
+        const pal = parsed.palette || (Array.isArray(parsed.palettes) ? parsed.palettes[0] : null);
+        if (pal) {
+          if (pal.accent) { state.accent = pal.accent; $('accentPicker').value = pal.accent; }
+          if (pal.accentMuted) state.accentMuted = pal.accentMuted;
+          if (pal.bgDark) { state.bgDark = pal.bgDark; $('bgDarkPicker').value = pal.bgDark; }
+          if (pal.bgSurface) { state.bgSurface = pal.bgSurface; $('bgSurfacePicker').value = pal.bgSurface; }
+          if (pal.bgSurfaceSubtle) state.bgSurfaceSubtle = pal.bgSurfaceSubtle;
+          if (pal.userBubbleBg) { state.userBubbleBg = pal.userBubbleBg; $('userBubbleBgPicker').value = pal.userBubbleBg; }
+          if (pal.aiBubbleBg) state.aiBubbleBg = pal.aiBubbleBg;
+        }
+        render();
+        showToast('Imported JSON!');
+      } catch (err) {
+        alert('Invalid JSON: ' + err.message);
+      }
+    };
+
+    document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn[data-tab]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        $('tab-studio').classList.toggle('hidden', target !== 'studio');
+        $('tab-help').classList.toggle('hidden', target !== 'help');
+        if (typeof window.__animateStudioTab === 'function') {
+          window.__animateStudioTab(target === 'studio' ? $('tab-studio') : $('tab-help'));
+        }
+      });
+    });
+
+    renderTemplates();
+    renderPaletteChips();
+    render();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/animejs@4/lib/anime.iife.min.js"></script>
+  <script>
+    (function () {
+      var prefersReduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      var animeLib = typeof window.anime === 'object' && window.anime && typeof window.anime.animate === 'function'
+        ? window.anime
+        : null;
+
+      function springEase(stiffness, damping, mass) {
+        if (animeLib && typeof animeLib.createSpring === 'function') {
+          return animeLib.createSpring({
+            stiffness: stiffness || 230,
+            damping: damping || 20,
+            mass: mass || 0.9
+          });
+        }
+        return 'outCubic';
+      }
+
+      var THEME_KEY = 'nekochat_site_theme';
+      var THEME_META = {
+        amethyst: { label: 'Amethyst', color: '#0e0b16' },
+        midnight: { label: 'Midnight', color: '#0c0e14' },
+        cyan: { label: 'Cyber Cyan', color: '#070c12' },
+        sakura: { label: 'Sakura', color: '#120d14' },
+        emerald: { label: 'Matcha', color: '#08110d' },
+        neobrutal: { label: 'Neo-Brutal', color: '#f4f0e8' }
+      };
+
+      var htmlEl = document.documentElement;
+      var metaTheme = document.querySelector('meta[name="theme-color"]');
+      var themeLabelEl = document.getElementById('activeThemeLabel');
+      var themeToggleBtn = document.getElementById('themeToggleBtn');
+      var themeDropdown = document.getElementById('themeDropdown');
+
+      function applySiteTheme(themeId) {
+        var validId = THEME_META[themeId] ? themeId : 'amethyst';
+        htmlEl.setAttribute('data-theme', validId);
+        if (metaTheme) metaTheme.setAttribute('content', THEME_META[validId].color);
+        if (themeLabelEl) themeLabelEl.textContent = THEME_META[validId].label;
+        document.querySelectorAll('[data-theme-pick]').forEach(function (el) {
+          el.classList.toggle('active', el.getAttribute('data-theme-pick') === validId);
+        });
+        try {
+          localStorage.setItem(THEME_KEY, validId);
+        } catch (_err) {
+          // Ignore storage blocks
+        }
+      }
+
+      var savedSiteTheme = 'amethyst';
+      try {
+        savedSiteTheme = localStorage.getItem(THEME_KEY) || 'amethyst';
+      } catch (_err) {
+        savedSiteTheme = 'amethyst';
+      }
+      applySiteTheme(savedSiteTheme);
+
+      if (themeToggleBtn && themeDropdown) {
+        themeToggleBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var nextOpen = !themeDropdown.classList.contains('open');
+          themeDropdown.classList.toggle('open', nextOpen);
+          themeToggleBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        });
+        document.addEventListener('click', function (e) {
+          if (!themeDropdown.contains(e.target) && e.target !== themeToggleBtn) {
+            themeDropdown.classList.remove('open');
+            themeToggleBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      document.querySelectorAll('[data-theme-pick]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          applySiteTheme(el.getAttribute('data-theme-pick'));
+          if (themeDropdown && themeToggleBtn) {
+            themeDropdown.classList.remove('open');
+            themeToggleBtn.setAttribute('aria-expanded', 'false');
+          }
+          if (animeLib && !prefersReduced) {
+            var brandIconEl = document.querySelector('.navbar .brand-icon');
+            if (brandIconEl) {
+              animeLib.animate(brandIconEl, {
+                scale: [0.92, 1.12, 1],
+                rotate: [0, -6, 3, 0],
+                duration: 460,
+                ease: springEase(260, 16, 0.8)
+              });
+            }
+          }
+        });
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && themeDropdown && themeToggleBtn) {
+          themeDropdown.classList.remove('open');
+          themeToggleBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      // Custom NekoChat Controls (Sliders, Select Dropdowns, Floating Color Picker)
+      function clampNum(v, min, max) {
+        return Math.min(max, Math.max(min, v));
+      }
+
+      function normalizeHex(raw) {
+        var str = String(raw || '').trim();
+        if (!str.startsWith('#')) str = '#' + str;
+        if (/^#[0-9a-f]{3}$/i.test(str)) {
+          str = '#' + str[1] + str[1] + str[2] + str[2] + str[3] + str[3];
+        }
+        return /^#[0-9a-f]{6}$/i.test(str) ? str.toUpperCase() : null;
+      }
+
+      function hexToHsv(hex) {
+        var norm = normalizeHex(hex) || '#D4FF00';
+        var r = parseInt(norm.slice(1, 3), 16) / 255;
+        var g = parseInt(norm.slice(3, 5), 16) / 255;
+        var b = parseInt(norm.slice(5, 7), 16) / 255;
+        var max = Math.max(r, g, b);
+        var min = Math.min(r, g, b);
+        var d = max - min;
+        var h = 0;
+        if (d > 0) {
+          if (max === r) h = ((g - b) / d) % 6;
+          else if (max === g) h = (b - r) / d + 2;
+          else h = (r - g) / d + 4;
+          h *= 60;
+          if (h < 0) h += 360;
+        }
+        var s = max === 0 ? 0 : d / max;
+        return { h: h, s: s, v: max };
+      }
+
+      function hsvToHex(h, s, v) {
+        var c = v * s;
+        var x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        var m = v - c;
+        var r = 0, g = 0, b = 0;
+        if (h < 60) { r = c; g = x; }
+        else if (h < 120) { r = x; g = c; }
+        else if (h < 180) { g = c; b = x; }
+        else if (h < 240) { g = x; b = c; }
+        else if (h < 300) { r = x; b = c; }
+        else { r = c; b = x; }
+        var toHex = function (n) {
+          return Math.round((n + m) * 255).toString(16).padStart(2, '0');
+        };
+        return ('#' + toHex(r) + toHex(g) + toHex(b)).toUpperCase();
+      }
+
+      function syncSliders() {
+        document.querySelectorAll('#tab-studio input[type="range"]').forEach(function (slider) {
+          var min = slider.min !== '' ? Number(slider.min) : 0;
+          var max = slider.max !== '' ? Number(slider.max) : 100;
+          var val = Number(slider.value);
+          var pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+          slider.style.setProperty('--pct', clampNum(pct, 0, 100).toFixed(2) + '%');
+        });
+      }
+
+      document.querySelectorAll('#tab-studio input[type="range"]').forEach(function (slider) {
+        slider.addEventListener('input', syncSliders);
+        slider.addEventListener('change', syncSliders);
+      });
+
+      var customSelectApis = [];
+      function closeAllSelects(exceptWrap) {
+        customSelectApis.forEach(function (api) {
+          if (api.wrap !== exceptWrap) api.close();
+        });
+      }
+
+      function enhanceSelects() {
+        document.querySelectorAll('#tab-studio select').forEach(function (sel) {
+          if (sel.dataset.ncEnhanced === '1') return;
+          sel.dataset.ncEnhanced = '1';
+
+          var wrap = document.createElement('div');
+          wrap.className = 'nc-select';
+          sel.parentNode.insertBefore(wrap, sel);
+          wrap.appendChild(sel);
+          sel.classList.add('nc-native-select');
+          sel.setAttribute('tabindex', '-1');
+
+          var trigger = document.createElement('button');
+          trigger.type = 'button';
+          trigger.className = 'nc-select-trigger';
+          trigger.setAttribute('aria-haspopup', 'listbox');
+          trigger.setAttribute('aria-expanded', 'false');
+
+          var labelSpan = document.createElement('span');
+          labelSpan.className = 'nc-select-label';
+          trigger.appendChild(labelSpan);
+
+          trigger.insertAdjacentHTML(
+            'beforeend',
+            '<svg class="nc-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+          );
+
+          var menu = document.createElement('div');
+          menu.className = 'nc-select-menu';
+          menu.setAttribute('role', 'listbox');
+
+          var optionBtns = [];
+          Array.prototype.slice.call(sel.options).forEach(function (opt) {
+            var optBtn = document.createElement('button');
+            optBtn.type = 'button';
+            optBtn.className = 'nc-select-opt';
+            optBtn.setAttribute('role', 'option');
+            optBtn.dataset.value = opt.value;
+
+            var txt = document.createElement('span');
+            txt.textContent = opt.textContent;
+            var check = document.createElement('span');
+            check.textContent = '✓';
+            check.style.opacity = '0';
+            optBtn.appendChild(txt);
+            optBtn.appendChild(check);
+
+            optBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              if (sel.value !== opt.value) {
+                sel.value = opt.value;
+                sel.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+              syncSelf();
+              closeSelf();
+            });
+
+            menu.appendChild(optBtn);
+            optionBtns.push({ btn: optBtn, check: check, value: opt.value, text: opt.textContent });
+          });
+
+          function syncSelf() {
+            var matched = optionBtns.find(function (o) { return o.value === sel.value; }) || optionBtns[0];
+            if (matched) labelSpan.textContent = matched.text;
+            optionBtns.forEach(function (o) {
+              var isSel = o.value === sel.value;
+              o.btn.classList.toggle('active', isSel);
+              o.btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+              o.check.style.opacity = isSel ? '1' : '0';
+            });
+          }
+
+          function closeSelf() {
+            wrap.classList.remove('open');
+            trigger.setAttribute('aria-expanded', 'false');
+          }
+
+          trigger.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var nextOpen = !wrap.classList.contains('open');
+            closeAllSelects(wrap);
+            closeColorPopover();
+            wrap.classList.toggle('open', nextOpen);
+            trigger.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+            if (nextOpen && animeLib && !prefersReduced) {
+              animeLib.animate(menu, {
+                opacity: [0, 1],
+                translateY: [-6, 0],
+                duration: 210,
+                ease: springEase(300, 24, 0.85)
+              });
+            }
+          });
+
+          wrap.appendChild(trigger);
+          wrap.appendChild(menu);
+          syncSelf();
+          customSelectApis.push({ wrap: wrap, sync: syncSelf, close: closeSelf });
+        });
+      }
+
+      // Floating Theme Color Picker Popover
+      var popover = document.createElement('div');
+      popover.className = 'nc-color-popover';
+      popover.setAttribute('role', 'dialog');
+      popover.setAttribute('aria-label', 'Pick color');
+      popover.innerHTML =
+        '<div class="nc-cp-head">' +
+          '<span class="nc-cp-title" id="ncCpTitle">Color</span>' +
+          '<button type="button" class="nc-cp-close" id="ncCpClose" aria-label="Close color picker">&times;</button>' +
+        '</div>' +
+        '<div class="nc-cp-sv" id="ncCpSv"><div class="nc-cp-thumb" id="ncCpThumb"></div></div>' +
+        '<div class="nc-cp-hue" id="ncCpHue"><div class="nc-cp-hue-thumb" id="ncCpHueThumb"></div></div>' +
+        '<div class="nc-cp-hex-row">' +
+          '<span class="nc-cp-preview" id="ncCpPreview"></span>' +
+          '<input type="text" class="nc-cp-hex-input" id="ncCpHexInput" maxlength="7" spellcheck="false" aria-label="Hex color" />' +
+        '</div>' +
+        '<div class="nc-cp-presets" id="ncCpPresets"></div>';
+      document.body.appendChild(popover);
+
+      var cpTitle = document.getElementById('ncCpTitle');
+      var cpClose = document.getElementById('ncCpClose');
+      var cpSv = document.getElementById('ncCpSv');
+      var cpThumb = document.getElementById('ncCpThumb');
+      var cpHue = document.getElementById('ncCpHue');
+      var cpHueThumb = document.getElementById('ncCpHueThumb');
+      var cpPreview = document.getElementById('ncCpPreview');
+      var cpHexInput = document.getElementById('ncCpHexInput');
+      var cpPresets = document.getElementById('ncCpPresets');
+
+      var activeColorCtx = null;
+      var activeHsv = { h: 72, s: 1, v: 1 };
+      var PRESET_COLORS = ['#D4FF00', '#C084FC', '#38BDF8', '#FB7185', '#34D399', '#FF5A1F', '#0C0E14', '#F4F0E8'];
+      var swatchEntries = [];
+
+      function syncSwatches() {
+        swatchEntries.forEach(function (entry) {
+          var hex = normalizeHex(entry.input.value) || '#000000';
+          entry.chip.style.backgroundColor = hex;
+          entry.label.classList.toggle('active', !!(activeColorCtx && activeColorCtx.input === entry.input));
+        });
+      }
+
+      function renderColorPopoverUi(skipHexInput) {
+        var pureHue = hsvToHex(activeHsv.h, 1, 1);
+        var currentHex = hsvToHex(activeHsv.h, activeHsv.s, activeHsv.v);
+        cpSv.style.backgroundColor = pureHue;
+        cpThumb.style.left = (activeHsv.s * 100).toFixed(2) + '%';
+        cpThumb.style.top = ((1 - activeHsv.v) * 100).toFixed(2) + '%';
+        cpHueThumb.style.left = ((activeHsv.h / 360) * 100).toFixed(2) + '%';
+        cpPreview.style.backgroundColor = currentHex;
+        if (!skipHexInput) cpHexInput.value = currentHex;
+      }
+
+      function pushColorToInput(hex) {
+        if (!activeColorCtx) return;
+        var norm = normalizeHex(hex);
+        if (!norm) return;
+        activeColorCtx.input.value = norm.toLowerCase();
+        activeColorCtx.input.dispatchEvent(new Event('input', { bubbles: true }));
+        syncSwatches();
+      }
+
+      function closeColorPopover() {
+        popover.classList.remove('open');
+        activeColorCtx = null;
+        syncSwatches();
+      }
+
+      function openColorPopover(entry) {
+        closeAllSelects(null);
+        activeColorCtx = entry;
+        cpTitle.textContent = entry.name + ' Color';
+        activeHsv = hexToHsv(entry.input.value);
+        renderColorPopoverUi(false);
+
+        var rect = entry.label.getBoundingClientRect();
+        var popW = 260;
+        var popH = 300;
+        var left = clampNum(rect.left, 12, window.innerWidth - popW - 12);
+        var top = rect.bottom + 8 + popH <= window.innerHeight
+          ? rect.bottom + 8
+          : Math.max(12, rect.top - popH - 8);
+        popover.style.left = left + 'px';
+        popover.style.top = top + 'px';
+        popover.classList.add('open');
+        syncSwatches();
+
+        if (animeLib && !prefersReduced) {
+          animeLib.animate(popover, {
+            scale: [0.92, 1],
+            opacity: [0, 1],
+            duration: 240,
+            ease: springEase(300, 22, 0.85)
+          });
+        }
+      }
+
+      PRESET_COLORS.forEach(function (hex) {
+        var pBtn = document.createElement('button');
+        pBtn.type = 'button';
+        pBtn.className = 'nc-cp-preset';
+        pBtn.style.backgroundColor = hex;
+        pBtn.title = hex;
+        pBtn.setAttribute('aria-label', 'Preset ' + hex);
+        pBtn.addEventListener('click', function () {
+          activeHsv = hexToHsv(hex);
+          renderColorPopoverUi(false);
+          pushColorToInput(hex);
+        });
+        cpPresets.appendChild(pBtn);
+      });
+
+      function bindDragArea(el, onMove) {
+        var dragging = false;
+        var updateAt = function (clientX, clientY) {
+          var r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) return;
+          var rx = clampNum((clientX - r.left) / r.width, 0, 1);
+          var ry = clampNum((clientY - r.top) / r.height, 0, 1);
+          onMove(rx, ry);
+        };
+        el.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          dragging = true;
+          if (typeof el.setPointerCapture === 'function') {
+            try { el.setPointerCapture(e.pointerId); } catch (_err) { }
+          }
+          updateAt(e.clientX, e.clientY);
+        });
+        window.addEventListener('pointermove', function (e) {
+          if (!dragging) return;
+          updateAt(e.clientX, e.clientY);
+        });
+        window.addEventListener('pointerup', function () { dragging = false; });
+        window.addEventListener('pointercancel', function () { dragging = false; });
+      }
+
+      bindDragArea(cpSv, function (rx, ry) {
+        activeHsv.s = rx;
+        activeHsv.v = 1 - ry;
+        renderColorPopoverUi(false);
+        pushColorToInput(hsvToHex(activeHsv.h, activeHsv.s, activeHsv.v));
+      });
+
+      bindDragArea(cpHue, function (rx) {
+        activeHsv.h = rx * 359.9;
+        renderColorPopoverUi(false);
+        pushColorToInput(hsvToHex(activeHsv.h, activeHsv.s, activeHsv.v));
+      });
+
+      cpHexInput.addEventListener('input', function () {
+        var norm = normalizeHex(cpHexInput.value);
+        if (!norm) return;
+        activeHsv = hexToHsv(norm);
+        renderColorPopoverUi(true);
+        pushColorToInput(norm);
+      });
+
+      cpClose.addEventListener('click', function (e) {
+        e.stopPropagation();
+        closeColorPopover();
+      });
+
+      popover.addEventListener('click', function (e) { e.stopPropagation(); });
+
+      function enhanceColorPickers() {
+        document.querySelectorAll('#tab-studio .swatch-btn').forEach(function (label) {
+          if (label.dataset.ncColorEnhanced === '1') return;
+          var input = label.querySelector('input[type="color"]');
+          if (!input) return;
+          label.dataset.ncColorEnhanced = '1';
+
+          var chip = document.createElement('span');
+          chip.className = 'nc-swatch-chip';
+          label.insertBefore(chip, input);
+
+          var textEl = label.querySelector('span:last-child');
+          var entry = {
+            label: label,
+            input: input,
+            chip: chip,
+            name: textEl ? textEl.textContent : 'Color'
+          };
+          swatchEntries.push(entry);
+
+          input.addEventListener('input', syncSwatches);
+          label.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (activeColorCtx && activeColorCtx.input === input && popover.classList.contains('open')) {
+              closeColorPopover();
+            } else {
+              openColorPopover(entry);
+            }
+          });
+        });
+      }
+
+      function syncAllControls() {
+        syncSliders();
+        customSelectApis.forEach(function (api) { api.sync(); });
+        syncSwatches();
+      }
+
+      document.addEventListener('click', function () {
+        closeAllSelects(null);
+        closeColorPopover();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          closeAllSelects(null);
+          closeColorPopover();
+        }
+      });
+
+      enhanceSelects();
+      enhanceColorPickers();
+      window.__syncStudioControls = syncAllControls;
+      syncAllControls();
+
+      // Carousel Category Deck Controller (< Color >)
+      var SLIDES = [
+        { id: 'presets', label: 'Presets', icon: '✨' },
+        { id: 'color', label: 'Color', icon: '🎨' },
+        { id: 'dock', label: 'Dock', icon: '🧭' },
+        { id: 'frame', label: 'Frame & Layout', icon: '📐' },
+        { id: 'css', label: 'Custom CSS', icon: '💻' },
+        { id: 'export', label: 'Export', icon: '📦' }
+      ];
+      var currentSlideIdx = 1; // Default to Color (< Presets • Dock >)
+      var deckNavEl = document.getElementById('deckNav');
+      var deckPrevBtn = document.getElementById('deckPrevBtn');
+      var deckNextBtn = document.getElementById('deckNextBtn');
+      var deckIconEl = document.getElementById('deckIcon');
+      var deckTitleEl = document.getElementById('deckTitle');
+      var deckCounterEl = document.getElementById('deckCounter');
+      var deckSubHintsEl = document.getElementById('deckSubHints');
+      var slideEls = Array.prototype.slice.call(document.querySelectorAll('#deckTrack .deck-slide'));
+      var pillEls = Array.prototype.slice.call(document.querySelectorAll('.deck-pills .deck-pill'));
+
+      function goToSlide(targetIdx, dir) {
+        if (!slideEls.length) return;
+        var nextIdx = ((targetIdx % SLIDES.length) + SLIDES.length) % SLIDES.length;
+        var prevIdx = ((nextIdx - 1) + SLIDES.length) % SLIDES.length;
+        var upcomingIdx = (nextIdx + 1) % SLIDES.length;
+        var slideDir = dir !== undefined ? dir : (nextIdx >= currentSlideIdx ? 1 : -1);
+        currentSlideIdx = nextIdx;
+
+        closeAllSelects(null);
+        closeColorPopover();
+
+        slideEls.forEach(function (el, idx) {
+          el.classList.toggle('active', idx === nextIdx);
+          el.style.transform = '';
+          el.style.opacity = '';
+        });
+        pillEls.forEach(function (pill, idx) {
+          var isAct = idx === nextIdx;
+          pill.classList.toggle('active', isAct);
+          pill.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        });
+
+        var meta = SLIDES[nextIdx];
+        if (deckIconEl) deckIconEl.textContent = meta.icon;
+        if (deckTitleEl) deckTitleEl.textContent = meta.label;
+        if (deckCounterEl) deckCounterEl.textContent = (nextIdx + 1) + ' / ' + SLIDES.length;
+        if (deckSubHintsEl) {
+          deckSubHintsEl.textContent = '← ' + SLIDES[prevIdx].label + '  •  ' + SLIDES[upcomingIdx].label + ' →';
+        }
+
+        syncAllControls();
+
+        if (animeLib && !prefersReduced) {
+          var activeSlide = slideEls[nextIdx];
+          if (activeSlide) {
+            var slideAnim = animeLib.animate(activeSlide, {
+              translateX: [slideDir * 26, 0],
+              opacity: [0, 1],
+              duration: 340,
+              ease: springEase(260, 22, 0.9)
+            });
+            if (slideAnim && typeof slideAnim.then === 'function') {
+              slideAnim.then(function () { activeSlide.style.transform = ''; });
+            }
+          }
+          if (deckTitleEl) {
+            animeLib.animate(deckTitleEl, {
+              translateX: [slideDir * 12, 0],
+              opacity: [0.3, 1],
+              duration: 240,
+              ease: 'outCubic'
+            });
+          }
+        }
+      }
+
+      if (deckPrevBtn) {
+        deckPrevBtn.addEventListener('click', function () { goToSlide(currentSlideIdx - 1, -1); });
+      }
+      if (deckNextBtn) {
+        deckNextBtn.addEventListener('click', function () { goToSlide(currentSlideIdx + 1, 1); });
+      }
+      pillEls.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          var idx = Number(pill.getAttribute('data-slide-idx'));
+          if (Number.isFinite(idx) && idx !== currentSlideIdx) {
+            goToSlide(idx, idx > currentSlideIdx ? 1 : -1);
+          }
+        });
+      });
+
+      if (deckNavEl) {
+        var touchStartX = null;
+        deckNavEl.addEventListener('pointerdown', function (e) {
+          if (e.target.closest('button')) return;
+          touchStartX = e.clientX;
+        });
+        deckNavEl.addEventListener('pointerup', function (e) {
+          if (touchStartX === null) return;
+          var dx = e.clientX - touchStartX;
+          touchStartX = null;
+          if (Math.abs(dx) > 36) {
+            goToSlide(currentSlideIdx + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+          }
+        });
+        deckNavEl.addEventListener('pointercancel', function () { touchStartX = null; });
+      }
+
+      if (!animeLib || prefersReduced) return;
+
+      window.__animatePreviewSwitch = function (view) {
+        const cap = String(view).charAt(0).toUpperCase() + String(view).slice(1);
+        const page = document.getElementById('page' + cap);
+        const dock = document.getElementById('dock' + cap);
+        if (page) animeLib.animate(page, { opacity: [0, 1], translateY: [14, 0], duration: 500, ease: animeLib.createSpring({ stiffness: 160, damping: 14 }) });
+        if (dock) animeLib.animate(dock, { scale: [0.88, 1], duration: 450, ease: animeLib.createSpring({ stiffness: 220, damping: 12 }) });
+      };
+
+      window.__pulsePreviewPhone = function () {
+        var frame = document.querySelector('#tab-studio .phone-frame');
+        if (!frame) return;
+        animeLib.animate(frame, {
+          scale: [0.985, 1],
+          duration: 340,
+          ease: springEase(280, 18, 0.85)
+        });
+      };
+
+      window.__animateToast = function (toastEl) {
+        if (!toastEl) return;
+        animeLib.animate(toastEl, {
+          scale: [0.88, 1],
+          opacity: [0, 1],
+          duration: 280,
+          ease: springEase(300, 18, 0.8)
+        });
+      };
+
+      window.__animateStudioTab = function (sectionEl) {
+        if (!sectionEl) return;
+        animeLib.animate(sectionEl, {
+          opacity: [0, 1],
+          translateY: [14, 0],
+          duration: 360,
+          ease: springEase(220, 22, 0.9)
+        });
+      };
+
+      var deckEl = document.querySelector('#tab-studio .editor-deck');
+      if (deckEl) {
+        var deckInAnim = animeLib.animate(deckEl, {
+          opacity: [0, 1],
+          translateY: [18, 0],
+          duration: 520,
+          ease: springEase(220, 21, 0.9)
+        });
+        if (deckInAnim && typeof deckInAnim.then === 'function') {
+          deckInAnim.then(function () { deckEl.style.transform = ''; });
+        }
+      }
+
+      var previewPhone = document.querySelector('#tab-studio .phone-frame');
+      if (previewPhone) {
+        animeLib.animate(previewPhone, {
+          opacity: [0, 1],
+          translateY: [22, 0],
+          scale: [0.96, 1],
+          duration: 620,
+          ease: springEase(210, 20, 0.9)
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

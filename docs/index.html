@@ -1,0 +1,2552 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="amethyst">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NekoChat — Local-First AI Roleplay Client for Android</title>
+  <meta
+    name="description"
+    content="NekoChat is an open-source, local-first BYOK AI roleplay client for Android. Connect Gemini, OpenRouter, OpenAI, or local models — your chats, cards, and lorebooks stay on your device."
+  />
+  <meta name="theme-color" content="#0e0b16" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root,
+    html[data-theme="amethyst"] {
+      --bg: #0e0b16;
+      --surface: #161122;
+      --surface-2: #1e172f;
+      --surface-glass: rgba(22, 17, 34, 0.78);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.2);
+      --text: #f5f3ff;
+      --text-muted: #b5adc9;
+      --accent: #c084fc;
+      --accent-muted: #a855f7;
+      --accent-rgb: 192, 132, 252;
+      --on-accent: #12081d;
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --border-width: 1px;
+      --shadow-card: 0 18px 40px -24px rgba(0, 0, 0, 0.78);
+      --shadow-btn: 0 10px 26px -10px rgba(192, 132, 252, 0.52);
+      --hero-glow: rgba(192, 132, 252, 0.22);
+      --phone-bezel: #0b0912;
+      --phone-edge: rgba(255, 255, 255, 0.18);
+      color-scheme: dark;
+    }
+
+    html[data-theme="midnight"] {
+      --bg: #0c0e14;
+      --surface: #12151e;
+      --surface-2: #161a24;
+      --surface-glass: rgba(18, 21, 30, 0.8);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(212, 255, 0, 0.32);
+      --text: #f3f6fc;
+      --text-muted: #a4adc0;
+      --accent: #d4ff00;
+      --accent-muted: #99cc00;
+      --accent-rgb: 212, 255, 0;
+      --on-accent: #0c0e14;
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --border-width: 1px;
+      --shadow-card: 0 18px 40px -24px rgba(0, 0, 0, 0.82);
+      --shadow-btn: 0 10px 26px -10px rgba(212, 255, 0, 0.42);
+      --hero-glow: rgba(212, 255, 0, 0.16);
+      --phone-bezel: #07090d;
+      --phone-edge: rgba(255, 255, 255, 0.18);
+      color-scheme: dark;
+    }
+
+    html[data-theme="cyan"] {
+      --bg: #070c12;
+      --surface: #0d1520;
+      --surface-2: #121e2d;
+      --surface-glass: rgba(13, 21, 32, 0.78);
+      --border: rgba(148, 197, 255, 0.15);
+      --border-strong: rgba(56, 189, 248, 0.36);
+      --text: #eff7ff;
+      --text-muted: #9eb4ca;
+      --accent: #38bdf8;
+      --accent-muted: #0ea5e9;
+      --accent-rgb: 56, 189, 248;
+      --on-accent: #04131c;
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --border-width: 1px;
+      --shadow-card: 0 18px 40px -24px rgba(0, 0, 0, 0.85);
+      --shadow-btn: 0 10px 26px -10px rgba(56, 189, 248, 0.46);
+      --hero-glow: rgba(56, 189, 248, 0.2);
+      --phone-bezel: #05080d;
+      --phone-edge: rgba(186, 230, 253, 0.22);
+      color-scheme: dark;
+    }
+
+    html[data-theme="sakura"] {
+      --bg: #120d14;
+      --surface: #1a121e;
+      --surface-2: #221728;
+      --surface-glass: rgba(26, 18, 30, 0.8);
+      --border: rgba(251, 113, 133, 0.16);
+      --border-strong: rgba(251, 113, 133, 0.34);
+      --text: #fff3f6;
+      --text-muted: #cbb1bc;
+      --accent: #fb7185;
+      --accent-muted: #f43f5e;
+      --accent-rgb: 251, 113, 133;
+      --on-accent: #1e0810;
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --border-width: 1px;
+      --shadow-card: 0 18px 40px -24px rgba(0, 0, 0, 0.82);
+      --shadow-btn: 0 10px 26px -10px rgba(251, 113, 133, 0.48);
+      --hero-glow: rgba(251, 113, 133, 0.2);
+      --phone-bezel: #0c080e;
+      --phone-edge: rgba(255, 228, 232, 0.18);
+      color-scheme: dark;
+    }
+
+    html[data-theme="emerald"] {
+      --bg: #08110d;
+      --surface: #0e1b15;
+      --surface-2: #14261e;
+      --surface-glass: rgba(14, 27, 21, 0.8);
+      --border: rgba(52, 211, 153, 0.16);
+      --border-strong: rgba(52, 211, 153, 0.34);
+      --text: #ecfdf5;
+      --text-muted: #9ec3b2;
+      --accent: #34d399;
+      --accent-muted: #10b981;
+      --accent-rgb: 52, 211, 153;
+      --on-accent: #041b11;
+      --radius-card: 18px;
+      --radius-pill: 999px;
+      --border-width: 1px;
+      --shadow-card: 0 18px 40px -24px rgba(0, 0, 0, 0.82);
+      --shadow-btn: 0 10px 26px -10px rgba(52, 211, 153, 0.46);
+      --hero-glow: rgba(52, 211, 153, 0.18);
+      --phone-bezel: #040a07;
+      --phone-edge: rgba(167, 243, 208, 0.2);
+      color-scheme: dark;
+    }
+
+    html[data-theme="neobrutal"] {
+      --bg: #f4f0e8;
+      --surface: #ffffff;
+      --surface-2: #ede7dc;
+      --surface-glass: rgba(244, 240, 232, 0.94);
+      --border: #0e0e11;
+      --border-strong: #0e0e11;
+      --text: #0e0e11;
+      --text-muted: #4b4b55;
+      --accent: #ff5a1f;
+      --accent-muted: #e04810;
+      --accent-rgb: 255, 90, 31;
+      --on-accent: #ffffff;
+      --radius-card: 12px;
+      --radius-pill: 10px;
+      --border-width: 2px;
+      --shadow-card: 4px 4px 0 #0e0e11;
+      --shadow-btn: 3px 3px 0 #0e0e11;
+      --hero-glow: rgba(255, 90, 31, 0.14);
+      --phone-bezel: #0e0e11;
+      --phone-edge: #0e0e11;
+      color-scheme: light;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      transition: background-color 0.22s ease, color 0.22s ease;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    code, .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9em;
+    }
+
+    .container {
+      width: min(1160px, 100% - 2rem);
+      margin-inline: auto;
+    }
+
+    /* Background mesh */
+    .bg-mesh {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      background:
+        radial-gradient(880px 520px at 56% -6%, var(--hero-glow), transparent 64%),
+        radial-gradient(640px 440px at 8% 36%, rgba(var(--accent-rgb), 0.08), transparent 70%);
+    }
+
+    html[data-theme="neobrutal"] .bg-mesh {
+      background:
+        radial-gradient(760px 440px at 70% 0%, rgba(255, 90, 31, 0.14), transparent 62%),
+        radial-gradient(600px 380px at 10% 42%, rgba(14, 14, 17, 0.04), transparent 70%);
+    }
+
+    /* Sticky Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: var(--border-width) solid var(--border);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      min-height: 68px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.7rem;
+      flex-shrink: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-icon svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-name {
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .nav-links {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+    }
+
+    .nav-active-pill {
+      position: absolute;
+      top: 0.25rem;
+      bottom: 0.25rem;
+      left: 0;
+      width: 0;
+      border-radius: var(--radius-pill);
+      background: rgba(var(--accent-rgb), 0.16);
+      border: 1px solid rgba(var(--accent-rgb), 0.34);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+    }
+
+    html[data-theme="neobrutal"] .nav-active-pill {
+      background: var(--surface-2);
+      border: 1.5px solid #0e0e11;
+    }
+
+    .nav-links a {
+      position: relative;
+      z-index: 1;
+      padding: 0.42rem 0.85rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .nav-links a.section-active {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .scroll-progress {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .nav-links a:hover,
+    .nav-links a:focus-visible {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
+    .nav-links a.nav-studio-link {
+      color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.12);
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-weight: 600;
+    }
+
+    .nav-links a.nav-studio-link:hover {
+      background: rgba(var(--accent-rgb), 0.22);
+      color: var(--text);
+    }
+
+    html[data-theme="neobrutal"] .nav-links a.nav-studio-link {
+      color: #0e0e11;
+      border-color: #0e0e11;
+    }
+
+    .nav-studio-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .mobile-nav {
+      display: none;
+      gap: 0.45rem;
+      padding: 0 0 0.72rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .mobile-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .mobile-nav a {
+      flex-shrink: 0;
+      padding: 0.36rem 0.78rem;
+      border-radius: var(--radius-pill);
+      border: var(--border-width) solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .mobile-nav a.nav-studio-link {
+      color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.12);
+      border-color: rgba(var(--accent-rgb), 0.34);
+    }
+
+    html[data-theme="neobrutal"] .mobile-nav a.nav-studio-link {
+      color: #0e0e11;
+      border-color: #0e0e11;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      position: relative;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.62rem 1.05rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.875rem;
+      font-weight: 600;
+      border: var(--border-width) solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+      box-shadow: var(--shadow-btn);
+    }
+
+    html[data-theme="neobrutal"] .btn-primary {
+      border-color: #0e0e11;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-muted);
+      border-color: var(--accent-muted);
+      color: var(--on-accent);
+    }
+
+    html[data-theme="neobrutal"] .btn-primary:hover {
+      border-color: #0e0e11;
+    }
+
+    .btn-lg {
+      padding: 0.85rem 1.35rem;
+      font-size: 0.96rem;
+      border-radius: 14px;
+    }
+
+    html[data-theme="neobrutal"] .btn-lg {
+      border-radius: 10px;
+    }
+
+    /* Theme Dropdown in Navbar */
+    .theme-menu-wrap {
+      position: relative;
+    }
+
+    .theme-pill-btn {
+      padding: 0.52rem 0.85rem;
+      font-size: 0.82rem;
+      gap: 0.48rem;
+    }
+
+    .swatch-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 1.5px solid var(--text);
+      flex-shrink: 0;
+    }
+
+    .theme-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 240px;
+      padding: 0.45rem;
+      border-radius: var(--radius-card);
+      background: var(--surface);
+      border: var(--border-width) solid var(--border-strong);
+      box-shadow: var(--shadow-card);
+      display: none;
+      flex-direction: column;
+      gap: 0.25rem;
+      z-index: 60;
+    }
+
+    .theme-dropdown.open {
+      display: flex;
+    }
+
+    .theme-opt {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      width: 100%;
+      padding: 0.52rem 0.65rem;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      font-size: 0.84rem;
+      font-weight: 500;
+      text-align: left;
+    }
+
+    .theme-opt:hover {
+      background: var(--surface-2);
+    }
+
+    .theme-opt.active {
+      background: var(--surface-2);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .theme-opt-left {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .mini-dots {
+      display: inline-flex;
+      gap: 3px;
+    }
+
+    .mini-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(128, 128, 128, 0.35);
+    }
+
+    /* Hero Section */
+    .hero {
+      padding: 3.4rem 0 4rem;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+      gap: 3rem;
+      align-items: center;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.38rem 0.85rem;
+      border-radius: var(--radius-pill);
+      background: rgba(var(--accent-rgb), 0.12);
+      border: var(--border-width) solid rgba(var(--accent-rgb), 0.36);
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 1.2rem;
+    }
+
+    html[data-theme="neobrutal"] .status-pill {
+      color: #0e0e11;
+      background: var(--surface);
+      border-color: #0e0e11;
+      box-shadow: 2px 2px 0 #0e0e11;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .hero h1 {
+      margin: 0 0 0.75rem;
+      font-size: clamp(2.5rem, 5.2vw, 3.85rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.04;
+    }
+
+    .hero h1 .accent {
+      color: var(--accent);
+    }
+
+    .hero-subtitle {
+      margin: 0 0 0.85rem;
+      font-size: clamp(1.12rem, 2vw, 1.35rem);
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .hero-desc {
+      margin: 0 0 1.7rem;
+      font-size: 1rem;
+      color: var(--text-muted);
+      max-width: 56ch;
+    }
+
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.8rem;
+      margin-bottom: 1.15rem;
+    }
+
+    .apk-badge {
+      padding: 0.16rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(0, 0, 0, 0.22);
+      color: inherit;
+    }
+
+    html[data-theme="neobrutal"] .apk-badge {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem 1rem;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+    }
+
+    .hero-meta a {
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    html[data-theme="neobrutal"] .hero-meta a {
+      color: #0e0e11;
+    }
+
+    /* Tilted Phone Preview */
+    .phone-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .phone-float-wrap {
+      will-change: transform;
+    }
+
+    .phone-frame {
+      position: relative;
+      width: min(308px, 82vw);
+      padding: 10px;
+      border-radius: 38px;
+      background: var(--phone-bezel);
+      border: 2px solid var(--phone-edge);
+      box-shadow:
+        0 32px 64px -26px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(var(--accent-rgb), 0.18),
+        0 0 60px -18px rgba(var(--accent-rgb), 0.32);
+      transform: perspective(1200px) rotateY(-8deg) rotateX(2deg);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .phone-frame:hover {
+      transform: perspective(1200px) rotateY(-2deg) rotateX(0deg);
+    }
+
+    .phone-frame.is-tilting {
+      transition: box-shadow 0.3s ease;
+    }
+
+    .phone-glare {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: 29px;
+      opacity: 0;
+      background: radial-gradient(240px circle at var(--gx, 50%) var(--gy, 25%), rgba(255, 255, 255, 0.18), transparent 65%);
+      transition: opacity 0.25s ease;
+      z-index: 2;
+    }
+
+    .phone-frame.is-tilting .phone-glare {
+      opacity: 1;
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 780 / 1688;
+      border-radius: 29px;
+      overflow: hidden;
+      background: #07070b;
+    }
+
+    .phone-screen img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #07070b;
+      transition: opacity 0.22s ease;
+    }
+
+    .phone-screen img.is-fading {
+      opacity: 0.28;
+    }
+
+    .screen-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.42rem;
+    }
+
+    .screen-pill {
+      padding: 0.34rem 0.72rem;
+      border-radius: var(--radius-pill);
+      border: var(--border-width) solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      transition: all 0.16s ease;
+    }
+
+    .screen-pill:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .screen-pill.active {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+    }
+
+    html[data-theme="neobrutal"] .screen-pill.active {
+      border-color: #0e0e11;
+    }
+
+    /* Section Headers */
+    section.section {
+      padding: 3.6rem 0;
+    }
+
+    .section-head {
+      max-width: 68ch;
+      margin-bottom: 2rem;
+    }
+
+    .section-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 0.45rem;
+    }
+
+    html[data-theme="neobrutal"] .section-kicker {
+      color: var(--accent-muted);
+    }
+
+    .section-head h2 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.65rem, 3vw, 2.2rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+
+    .section-head p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.98rem;
+    }
+
+    /* Feature Grid */
+    .cards-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .card {
+      position: relative;
+      overflow: hidden;
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 1.25rem;
+      box-shadow: var(--shadow-card);
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+
+    .card::before,
+    .theme-card::before,
+    .honest-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--accent-rgb), 0.14), transparent 70%);
+      transition: opacity 0.25s ease;
+    }
+
+    .card:hover::before,
+    .theme-card:hover::before,
+    .honest-card:hover::before {
+      opacity: 1;
+    }
+
+    html[data-theme="neobrutal"] .card::before,
+    html[data-theme="neobrutal"] .theme-card::before,
+    html[data-theme="neobrutal"] .honest-card::before {
+      display: none;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+    }
+
+    .card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: rgba(var(--accent-rgb), 0.13);
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
+      color: var(--accent);
+      margin-bottom: 0.9rem;
+    }
+
+    html[data-theme="neobrutal"] .card-icon {
+      background: var(--surface-2);
+      border: 2px solid #0e0e11;
+      color: var(--accent-muted);
+    }
+
+    .card h3 {
+      margin: 0 0 0.4rem;
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    /* Screenshots Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .shot-card {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      padding: 0;
+      text-align: left;
+      box-shadow: var(--shadow-card);
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+
+    .shot-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+    }
+
+    .shot-thumb {
+      width: 100%;
+      aspect-ratio: 780 / 1688;
+      background: #07070b;
+      overflow: hidden;
+    }
+
+    .shot-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #07070b;
+    }
+
+    .shot-meta {
+      padding: 0.85rem 0.95rem;
+    }
+
+    .shot-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin: 0 0 0.2rem;
+    }
+
+    .shot-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    /* Theme Center Section */
+    .themes-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.4rem;
+    }
+
+    .theme-card {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.9rem;
+      width: 100%;
+      padding: 1rem 1.05rem;
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-card);
+      text-align: left;
+      box-shadow: var(--shadow-card);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .theme-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+    }
+
+    .theme-card.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.28), var(--shadow-card);
+    }
+
+    .theme-card-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-bottom: 0.15rem;
+    }
+
+    .theme-card-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .swatch-stack {
+      display: flex;
+      gap: 0.32rem;
+      flex-shrink: 0;
+    }
+
+    .swatch-stack span {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(128, 128, 128, 0.4);
+    }
+
+    .studio-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem 1.5rem;
+      padding: 1.25rem 1.35rem;
+      margin-bottom: 1.4rem;
+      background: var(--surface);
+      border: var(--border-width) solid var(--border-strong);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+    }
+
+    .studio-banner h3 {
+      margin: 0 0 0.25rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .studio-banner p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      max-width: 60ch;
+    }
+
+    .showcase-banner {
+      display: block;
+      width: 100%;
+      padding: 0;
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+
+    .showcase-banner:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .showcase-banner img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Before You Install (Honest Notes) */
+    .honest-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .honest-card {
+      position: relative;
+      overflow: hidden;
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 1.25rem;
+      box-shadow: var(--shadow-card);
+    }
+
+    .honest-num {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: rgba(var(--accent-rgb), 0.14);
+      color: var(--accent);
+      margin-bottom: 0.7rem;
+    }
+
+    html[data-theme="neobrutal"] .honest-num {
+      background: var(--surface-2);
+      color: #0e0e11;
+      border: 1.5px solid #0e0e11;
+    }
+
+    .honest-card h3 {
+      margin: 0 0 0.45rem;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .honest-card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    /* FAQ Accordion */
+    .faq-list {
+      display: grid;
+      gap: 0.75rem;
+      max-width: 860px;
+    }
+
+    .faq-item {
+      background: var(--surface);
+      border: var(--border-width) solid var(--border);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+
+    .faq-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.05rem 1.2rem;
+      background: transparent;
+      border: 0;
+      text-align: left;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .faq-chevron {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      color: var(--accent);
+      transition: transform 0.2s ease;
+    }
+
+    .faq-item.open .faq-chevron {
+      transform: rotate(180deg);
+    }
+
+    .faq-panel {
+      display: none;
+      padding: 0 1.2rem 1.15rem;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      padding-top: 0.9rem;
+    }
+
+    .faq-item.open .faq-panel {
+      display: block;
+    }
+
+    /* Footer */
+    footer.footer {
+      border-top: var(--border-width) solid var(--border);
+      padding: 2.5rem 0 3.2rem;
+      margin-top: 2rem;
+      background: var(--surface);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.7rem 1.2rem;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .footer-links a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .footer-note {
+      margin-top: 1rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+      background: rgba(5, 4, 10, 0.86);
+      backdrop-filter: blur(8px);
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-dialog {
+      position: relative;
+      max-width: min(920px, 100%);
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .lightbox-dialog img {
+      max-width: 100%;
+      max-height: 78vh;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      object-fit: contain;
+      background: #09080f;
+    }
+
+    .lightbox-caption {
+      color: #f4f3ff;
+      font-size: 0.92rem;
+      text-align: center;
+      margin: 0;
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: -12px;
+      right: -12px;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: #171324;
+      color: #ffffff;
+      font-size: 1.2rem;
+      display: grid;
+      place-items: center;
+    }
+
+    .lightbox-close:hover {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+
+    .lightbox-nav {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(23, 19, 36, 0.85);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+      z-index: 105;
+      transition: background-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .lightbox-nav:hover {
+      background: var(--accent);
+      color: var(--on-accent);
+      transform: translateY(-50%) scale(1.06);
+    }
+
+    .lightbox-prev { left: 16px; }
+    .lightbox-next { right: 16px; }
+
+    .lightbox-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .lightbox-counter {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.78rem;
+      color: rgba(244, 243, 255, 0.72);
+    }
+
+    @media (max-width: 980px) {
+      .nav-links {
+        display: none;
+      }
+
+      .mobile-nav {
+        display: flex;
+      }
+
+      .hero-grid {
+        grid-template-columns: 1fr;
+        gap: 2.25rem;
+      }
+
+      .cards-3,
+      .honest-grid,
+      .themes-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .gallery-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .phone-frame {
+        transform: none;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .cards-3,
+      .honest-grid,
+      .themes-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .nav-btn-github {
+        display: none;
+      }
+
+      .hero {
+        padding: 2.2rem 0 2.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-mesh" aria-hidden="true"></div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="#home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 2000 2000" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+            <g transform="matrix(1.096004,0,0,1.202199,-96.003926,-202.199004)">
+              <g transform="matrix(2.599535,0,0,2.599535,-348.208038,88.060443)">
+                <path d="M389.621,580.792C381.306,584.585 328.614,608.64 327.69,608.924C319.653,611.401 288.406,632.361 270.341,617.706C251.512,602.432 268.552,578.619 280.006,549.302C293.241,515.423 296.745,514.556 292.307,509.673C228.785,439.793 225.656,343.092 282.622,257.583C342.763,167.309 457.621,122.663 556.592,150.189C563.63,152.146 603.74,163.302 638.57,190.406C699.665,237.951 717.055,290.457 717.836,292.352C756.563,386.329 723.667,475.935 664.158,534.15C586.984,609.647 482.577,612.32 416.568,589.312C394.268,581.539 394.516,580.873 392.504,580.476C391.005,580.079 391.008,580.214 389.621,580.792ZM286.564,342.519C286.659,342.33 298.431,280.286 358.501,231.502C370.318,221.905 370.667,222.558 371.666,221.707C385.275,210.124 423.313,193.782 431.599,191.881C438.441,190.311 459.16,183.669 483.516,182.827C517.202,181.663 553.094,185.77 595.301,208.843C605.68,214.516 624.04,228.972 625.625,230.356C632.489,236.349 672.869,271.606 688.015,325.647C720.443,441.355 627.967,514.016 627.473,514.47C598.652,540.976 552.112,559.079 516.46,562.036C441.774,568.231 404.211,539.568 395.479,538.687C387.629,537.895 387.941,539.917 335.39,564.268C333.472,565.156 313.939,574.207 311.516,575.609C310.572,574.749 310.681,574.741 310.5,573.5C311.906,570.558 311.94,570.607 312.03,570.341C316.303,557.698 318.129,557.302 318.922,553.65C319.35,551.679 323.288,543.665 323.745,541.604C324.038,540.287 324.625,540.681 325.065,539.34C327.907,530.665 328.877,531.111 329.088,530.351C331.428,521.925 333.92,518.606 334.014,518.285C335.466,513.311 341.14,505.138 333.851,497.186C321.112,483.288 320.557,483.826 309.233,468.68C308.411,467.582 301.286,458.052 299.957,454.255C298.302,449.527 285.625,428.252 282.837,400.451C279.671,368.875 283.44,357.916 286.059,345.394L286.564,342.519Z" />
+                <path d="M419.541,500.974C415.56,501.15 396.689,504.485 379.451,486.547C361.655,468.027 362.259,430.057 398.83,403.955C415.429,392.107 416.585,393.802 434.227,379.169C443.685,371.326 443.596,371.221 454.589,365.664C477.431,354.116 518.558,355.695 541.884,395.275C557.699,422.109 578.522,433.095 578.268,466.498C578.004,501.095 541.224,533.142 498.255,503.851C465.627,481.608 439.263,498.64 419.541,500.974Z" />
+                <path d="M721.567,80.418C733.831,92.546 722.025,133.752 774.581,147.153C781.705,148.97 800.704,150.929 793.519,161.515C786.895,171.276 742.909,160.576 729.426,213.478C727.394,221.452 725.2,241.031 714.494,236.513C701.625,231.082 714.699,179.434 656.447,167.789C651.892,166.879 636.365,164.723 639.5,155.5C643.288,144.354 672.975,153.733 694.24,126.309C710.104,105.85 705.166,70.688 721.567,80.418Z" />
+                <path d="M543.689,255.765C548.569,252.515 561.483,243.304 579.495,249.515C589.249,252.879 595.361,261.203 597.22,264.663C619.9,306.876 573.004,369.618 531.717,342.185C514.547,330.777 507.313,282.974 543.689,255.765Z" />
+                <path d="M366.415,288.032C416.031,281.821 431.064,338.254 413.278,365.364C394.378,394.173 354.864,388.303 338.679,354.417C325.691,327.223 338.652,294.182 366.415,288.032Z" />
+                <path d="M472.569,232.087C528.237,244.467 509.168,349.194 454.608,333.125C412.061,320.594 415.896,226.947 472.569,232.087Z" />
+                <path d="M659.796,390.623C640.511,434.243 579.872,436.676 570.746,400.441C558.75,352.811 628.895,311.421 658.323,353.614C667.737,367.112 660.744,387.816 659.796,390.623Z" />
+              </g>
+            </g>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">NekoChat</span>
+          <span class="brand-sub">Local AI Roleplay Client</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <span class="nav-active-pill" id="navActivePill" aria-hidden="true"></span>
+        <a href="#home" data-nav-sec="home">Home</a>
+        <a href="#features" data-nav-sec="features">Features</a>
+        <a href="#screenshots" data-nav-sec="screenshots">Screenshots</a>
+        <a href="#themes" data-nav-sec="themes">Themes</a>
+        <a href="studio/index.html" class="nav-studio-link"><span class="nav-studio-dot" aria-hidden="true"></span>Skin Studio</a>
+        <a href="#faq" data-nav-sec="faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="theme-menu-wrap">
+          <button
+            type="button"
+            class="btn theme-pill-btn"
+            id="themeToggleBtn"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-label="Switch page theme"
+          >
+            <span class="swatch-dot" aria-hidden="true"></span>
+            <span id="activeThemeLabel">Amethyst</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </button>
+          <div class="theme-dropdown" id="themeDropdown" role="menu" aria-label="Theme palettes">
+            <button type="button" class="theme-opt" data-theme-pick="amethyst" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#0e0b16"></span><span style="background:#c084fc"></span></span>
+                Amethyst Night
+              </span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-pick="midnight" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#0c0e14"></span><span style="background:#d4ff00"></span></span>
+                Midnight Cyber
+              </span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-pick="cyan" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#070c12"></span><span style="background:#38bdf8"></span></span>
+                Cyber Cyan
+              </span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-pick="sakura" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#120d14"></span><span style="background:#fb7185"></span></span>
+                Sakura Dusk
+              </span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-pick="emerald" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#08110d"></span><span style="background:#34d399"></span></span>
+                Matcha Forest
+              </span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-pick="neobrutal" role="menuitem">
+              <span class="theme-opt-left">
+                <span class="mini-dots"><span style="background:#f4f0e8"></span><span style="background:#ff5a1f"></span></span>
+                Neo-Brutal Paper
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <a
+          class="btn nav-btn-github"
+          href="https://github.com/JustBadThinker/Nekochat"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.76 2.69 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+          GitHub
+        </a>
+
+        <a
+          class="btn btn-primary"
+          data-download="arm64"
+          href="https://github.com/JustBadThinker/Nekochat/releases"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Download
+        </a>
+      </div>
+    </div>
+    <nav class="container mobile-nav" aria-label="Mobile navigation">
+      <a href="#home">Home</a>
+      <a href="#features">Features</a>
+      <a href="#screenshots">Screenshots</a>
+      <a href="#themes">Themes</a>
+      <a href="studio/index.html" class="nav-studio-link">Skin Studio</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero" id="home">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="status-pill" id="releasePill">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="releasePillText">Android Beta • v0.2.7 • Open Source (MIT)</span>
+          </div>
+
+          <h1>Neko<span class="accent">Chat</span></h1>
+          <p class="hero-subtitle">A local-first AI roleplay client for Android.</p>
+          <p class="hero-desc">
+            Connect your own API key (Gemini, OpenRouter, OpenAI, or local LAN servers).
+            Browse public character cards from Datacat &amp; Chub.ai or build your own —
+            your chats, personas, and lorebooks stay on your device.
+          </p>
+
+          <div class="hero-cta">
+            <a
+              class="btn btn-primary btn-lg"
+              data-download="arm64"
+              href="https://github.com/JustBadThinker/Nekochat/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>Download Android APK</span>
+              <span class="apk-badge" id="heroApkBadge">arm64-v8a</span>
+            </a>
+
+            <a
+              class="btn btn-lg"
+              href="https://github.com/JustBadThinker/Nekochat"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.76 2.69 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+              </svg>
+              View on GitHub
+            </a>
+          </div>
+
+          <div class="hero-meta">
+            <span>Android 10+ • Free &amp; Open Source • BYOK (no bundled AI credits)</span>
+            <span>•</span>
+            <a
+              data-download="universal"
+              href="https://github.com/JustBadThinker/Nekochat/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+            >Universal APK</a>
+            <a
+              id="releaseNotesLink"
+              href="https://github.com/JustBadThinker/Nekochat/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+            >Release Notes</a>
+          </div>
+        </div>
+
+        <div class="phone-stage">
+          <div class="phone-float-wrap" id="phoneFloatWrap">
+            <div class="phone-frame" id="heroPhoneFrame">
+              <div class="phone-screen">
+                <div class="phone-glare" id="phoneGlare" aria-hidden="true"></div>
+                <img
+                  id="heroPhoneImg"
+                  src="screenshots/chats-grid.png"
+                  alt="NekoChat My Chats grid screen"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="screen-pills" role="tablist" aria-label="Preview screens">
+            <button type="button" class="screen-pill active" data-screen="screenshots/chats-grid.png" data-alt="NekoChat My Chats grid screen">Chats</button>
+            <button type="button" class="screen-pill" data-screen="screenshots/chat-novel.png" data-alt="NekoChat Story and Novel chat mode">Chat Room</button>
+            <button type="button" class="screen-pill" data-screen="screenshots/discover.png" data-alt="NekoChat Discover catalog screen">Discover</button>
+            <button type="button" class="screen-pill" data-screen="screenshots/skin-hig.png" data-alt="NekoChat HIG Liquid Glass skin">Liquid Glass</button>
+            <button type="button" class="screen-pill" data-screen="screenshots/theming.png" data-alt="NekoChat Theme Store and Skin settings">Themes</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Key Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">What's Actually Built</span>
+          <h2>Key Features</h2>
+          <p>Only real features shipped in the Android app today — no roadmap vaporware.</p>
+        </div>
+
+        <div class="cards-3">
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+              </svg>
+            </div>
+            <h3>Roleplay Chat Modes</h3>
+            <p>
+              Switch between Bubble and full-width Story/Novel views, smooth word-by-word streaming,
+              Timeline Branching (<span class="mono">Branch · Turn N</span>), <span class="mono">&lt;think&gt;</span> reasoning viewer,
+              and Concise / Balanced / Detailed reply lengths.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+              </svg>
+            </div>
+            <h3>BYOK Multi-Provider</h3>
+            <p>
+              Plug in your own API keys for Google Gemini, OpenRouter, OpenAI, or custom/local OpenAI-compatible
+              endpoints — with a built-in Capability Matrix to test what your model and endpoint support.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              </svg>
+            </div>
+            <h3>Character Cards &amp; Personas</h3>
+            <p>
+              Build characters in Studio, import SillyTavern V1/V2/V3 cards (<span class="mono">.json</span> or embedded <span class="mono">.png</span>),
+              and save a separate User Persona per chat session without overwriting your default.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+              </svg>
+            </div>
+            <h3>Lorebooks &amp; Local Memory</h3>
+            <p>
+              Attach keyword-triggered SillyTavern Lorebooks to any character, keep long-term context via
+              on-device SQLite + FTS5 recall for older rolled-off turns, and create checkpoints.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+            </div>
+            <h3>Datacat &amp; Chub.ai Discover</h3>
+            <p>
+              Browse public community cards from Datacat (JanitorAI public feed) and Chub.ai on mobile,
+              paired with a 100% local <em>For You</em> taste engine you can inspect, mute, pause, or reset.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
+                <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
+                <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>
+                <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
+                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
+              </svg>
+            </div>
+            <h3>Skins, Theme Store &amp; Backups</h3>
+            <p>
+              Switch between 4 UI skins (Neko Bento, HIG Liquid Glass, Material 3, Classic), install
+              Theme Packs or import <span class="mono">.json</span> themes, lock with Passcode, and export <span class="mono">.neko</span> backups (API keys stripped).
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screenshots -->
+    <section class="section" id="screenshots">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Real App Captures</span>
+          <h2>Screenshots</h2>
+          <p>Captured directly from NekoChat mobile builds — tap any screen to inspect full size.</p>
+        </div>
+
+        <div class="gallery-grid">
+          <button type="button" class="shot-card" data-lightbox-src="screenshots/chat-bubble.png" data-lightbox-caption="Bubble Chat Mode — Contained dialogue bubbles, persona badge, and composer.">
+            <div class="shot-thumb"><img src="screenshots/chat-bubble.png" alt="Bubble Chat Mode screenshot" loading="lazy" /></div>
+            <div class="shot-meta">
+              <p class="shot-title">Bubble Chat</p>
+              <p class="shot-desc">Classic contained bubbles with customizable colors and fonts.</p>
+            </div>
+          </button>
+
+          <button type="button" class="shot-card" data-lightbox-src="screenshots/chat-novel.png" data-lightbox-caption="Story / Novel Mode — Full-width reading view with narration/dialogue highlighting.">
+            <div class="shot-thumb"><img src="screenshots/chat-novel.png" alt="Story Novel Mode screenshot" loading="lazy" /></div>
+            <div class="shot-meta">
+              <p class="shot-title">Story / Novel Mode</p>
+              <p class="shot-desc">Clean longform layout for roleplay narration and dialogue.</p>
+            </div>
+          </button>
+
+          <button type="button" class="shot-card" data-lightbox-src="screenshots/discover.png" data-lightbox-caption="Discover Catalog — Browse Datacat and Chub.ai public cards with tag filters.">
+            <div class="shot-thumb"><img src="screenshots/discover.png" alt="Discover Catalog screenshot" loading="lazy" /></div>
+            <div class="shot-meta">
+              <p class="shot-title">Discover</p>
+              <p class="shot-desc">Browse Datacat &amp; Chub.ai feeds, tags, and For You matches.</p>
+            </div>
+          </button>
+
+          <button type="button" class="shot-card" data-lightbox-src="screenshots/studio.png" data-lightbox-caption="Character Studio & Codex — Create characters, manage personas, and import JSON/PNG cards.">
+            <div class="shot-thumb"><img src="screenshots/studio.png" alt="Character Studio screenshot" loading="lazy" /></div>
+            <div class="shot-meta">
+              <p class="shot-title">Character Studio</p>
+              <p class="shot-desc">Create OCs, edit personas, and import SillyTavern files.</p>
+            </div>
+          </button>
+
+          <button type="button" class="shot-card" data-lightbox-src="screenshots/skin-hig.png" data-lightbox-caption="HIG Liquid Glass Skin — Translucent glass surfaces and blurred dock chrome.">
+            <div class="shot-thumb"><img src="screenshots/skin-hig.png" alt="HIG Liquid Glass Skin screenshot" loading="lazy" /></div>
+            <div class="shot-meta">
+              <p class="shot-title">Liquid Glass Skin</p>
+              <p class="shot-desc">Hardware blur &amp; specular rim highlights on Android 12+.</p>
+            </div>
+          </button>
+
+          <button type="button" class="shot-card" data-lightbox-src="screenshots/skin-material.png" data-lightbox-caption="Material 3 Expressive Skin — Tonal containers and pill composer.">
+            <div class="shot-thumb"><img src="screenshots/skin-material.png" alt="Material 3 Skin screenshot" loading="lazy" /></div>
+            <div class="shot-meta">
+              <p class="shot-title">Material 3 Skin</p>
+              <p class="shot-desc">Tonal cards, segmented rows, and soft expressive sliders.</p>
+            </div>
+          </button>
+
+          <button type="button" class="shot-card" data-lightbox-src="screenshots/skin-classic.png" data-lightbox-caption="Classic Skin — Sleek dark glass with merged floating pill composer.">
+            <div class="shot-thumb"><img src="screenshots/skin-classic.png" alt="Classic Skin screenshot" loading="lazy" /></div>
+            <div class="shot-meta">
+              <p class="shot-title">Classic Skin</p>
+              <p class="shot-desc">Sleek dark frosted aesthetic with compact pill bar.</p>
+            </div>
+          </button>
+
+          <button type="button" class="shot-card" data-lightbox-src="screenshots/theming.png" data-lightbox-caption="Theme Center — Switch skins, palettes, or install community JSON theme packs.">
+            <div class="shot-thumb"><img src="screenshots/theming.png" alt="Theme Center screenshot" loading="lazy" /></div>
+            <div class="shot-meta">
+              <p class="shot-title">Theme Center</p>
+              <p class="shot-desc">Live palette switching, Theme Store packs, and .json import.</p>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Theme Center Preview -->
+    <section class="section" id="themes">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Neko Theme Center</span>
+          <h2>Try NekoChat Palettes Live</h2>
+          <p>Click any palette card below to restyle this page — inspired by the Theme Store packs inside NekoChat.</p>
+        </div>
+
+        <div class="themes-grid">
+          <button type="button" class="theme-card" data-theme-pick="amethyst">
+            <div>
+              <div class="theme-card-title">Amethyst Night</div>
+              <div class="theme-card-sub">Deep Violet (#0e0b16) • Soft Amethyst</div>
+            </div>
+            <div class="swatch-stack" aria-hidden="true">
+              <span style="background:#0e0b16"></span>
+              <span style="background:#161122"></span>
+              <span style="background:#c084fc"></span>
+            </div>
+          </button>
+
+          <button type="button" class="theme-card" data-theme-pick="midnight">
+            <div>
+              <div class="theme-card-title">Midnight Cyber</div>
+              <div class="theme-card-sub">OLED Black (#0c0e14) • Acid Lime</div>
+            </div>
+            <div class="swatch-stack" aria-hidden="true">
+              <span style="background:#0c0e14"></span>
+              <span style="background:#12151e"></span>
+              <span style="background:#d4ff00"></span>
+            </div>
+          </button>
+
+          <button type="button" class="theme-card" data-theme-pick="cyan">
+            <div>
+              <div class="theme-card-title">Cyber Cyan</div>
+              <div class="theme-card-sub">Deep Void (#070c12) • Electric Cyan</div>
+            </div>
+            <div class="swatch-stack" aria-hidden="true">
+              <span style="background:#070c12"></span>
+              <span style="background:#0d1520"></span>
+              <span style="background:#38bdf8"></span>
+            </div>
+          </button>
+
+          <button type="button" class="theme-card" data-theme-pick="sakura">
+            <div>
+              <div class="theme-card-title">Sakura Dusk</div>
+              <div class="theme-card-sub">Deep Plum (#120d14) • Pastel Rose</div>
+            </div>
+            <div class="swatch-stack" aria-hidden="true">
+              <span style="background:#120d14"></span>
+              <span style="background:#1a121e"></span>
+              <span style="background:#fb7185"></span>
+            </div>
+          </button>
+
+          <button type="button" class="theme-card" data-theme-pick="emerald">
+            <div>
+              <div class="theme-card-title">Matcha Forest</div>
+              <div class="theme-card-sub">Deep Pine (#08110d) • Mint Emerald</div>
+            </div>
+            <div class="swatch-stack" aria-hidden="true">
+              <span style="background:#08110d"></span>
+              <span style="background:#0e1b15"></span>
+              <span style="background:#34d399"></span>
+            </div>
+          </button>
+
+          <button type="button" class="theme-card" data-theme-pick="neobrutal">
+            <div>
+              <div class="theme-card-title">Neo-Brutal Paper</div>
+              <div class="theme-card-sub">Light Paper (#f4f0e8) • Ink &amp; Orange</div>
+            </div>
+            <div class="swatch-stack" aria-hidden="true">
+              <span style="background:#f4f0e8"></span>
+              <span style="background:#0e0e11"></span>
+              <span style="background:#ff5a1f"></span>
+            </div>
+          </button>
+        </div>
+
+        <div class="studio-banner">
+          <div>
+            <h3>Build Your Own Theme Pack</h3>
+            <p>
+              Visually customize skins, dock shapes, blur, shadows, and safe custom CSS — then export a
+              <span class="mono">.json</span> pack and import it directly inside NekoChat.
+            </p>
+          </div>
+          <a class="btn btn-primary" href="studio/index.html">Open Theme Creator (Skin Studio) &rarr;</a>
+        </div>
+
+        <button
+          type="button"
+          class="showcase-banner"
+          data-lightbox-src="screenshots/skins-showcase.png"
+          data-lightbox-caption="NekoChat UI Skins Showcase — Neko Bento, Classic, Material 3 Expressive, and HIG Liquid Glass."
+        >
+          <img src="screenshots/skins-showcase.png" alt="NekoChat 4 UI skins comparison showcase" loading="lazy" />
+        </button>
+      </div>
+    </section>
+
+    <!-- Before You Install -->
+    <section class="section" id="honest-notes">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">No Hype • Plain Facts</span>
+          <h2>Before You Install</h2>
+          <p>Three practical trade-offs and limits worth knowing before downloading the APK.</p>
+        </div>
+
+        <div class="honest-grid">
+          <article class="honest-card">
+            <span class="honest-num">01 / BYOK</span>
+            <h3>You Bring the AI Key</h3>
+            <p>
+              NekoChat is a client, not a hosted AI subscription. It does not bundle free AI credits —
+              you connect your own API key (Gemini and OpenRouter offer free tiers) or a local LLM server on your Wi-Fi.
+            </p>
+          </article>
+
+          <article class="honest-card">
+            <span class="honest-num">02 / PRIVACY</span>
+            <h3>Local App, External LLM Logs</h3>
+            <p>
+              Chats, characters, and settings stay on your device with zero NekoChat accounts or telemetry.
+              However, prompts you send go directly to your chosen LLM provider, who may log them under their own policy — pick a provider you trust or run a local model.
+            </p>
+          </article>
+
+          <article class="honest-card">
+            <span class="honest-num">03 / CATALOGS &amp; IMPORTS</span>
+            <h3>External Feeds &amp; JSON Imports</h3>
+            <p>
+              Discover pulls public cards from Datacat and Chub.ai and reflects their uptime and tagging
+              (Datacat marks nearly all public cards as NSFW even when SFW). Importing <span class="mono">.json</span> / <span class="mono">.png</span> files works reliably; pasting direct site links can fail on anti-bot pages.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Questions &amp; Answers</span>
+          <h2>FAQ</h2>
+          <p>Straight answers on APKs, BYOK privacy, card imports, and platform support.</p>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item open">
+            <button type="button" class="faq-trigger" aria-expanded="true">
+              <span>Does NekoChat include free AI messages?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              No. NekoChat is 100% BYOK (Bring Your Own Key) and does not bundle AI credits or paid servers.
+              You can plug in providers with free tiers (such as Google Gemini or OpenRouter free models), paid API keys,
+              or a local LLM server running on your PC over LAN.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Which APK should I install (arm64-v8a vs universal)?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              Install <strong>arm64-v8a</strong> on virtually all modern 64-bit Android phones — it is smaller and faster to install.
+              Only use <strong>universal</strong> if <code>arm64-v8a</code> refuses to install (for example on older 32-bit Android phones or emulators).
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Is my chat data really private?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              Your chats, cards, memories, and taste profile stay locally on your phone (SQLite + Android SecureStore for API keys) — NekoChat has no account system, no remote chat database, and no analytics.
+              That said, every prompt you send travels directly to the LLM provider you configure, and that provider may log or retain messages under their privacy policy. Choose an AI provider you trust, or run a local model.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Can I import SillyTavern / Chub / JanitorAI character cards?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              Yes — importing <strong>.json</strong> character cards (SillyTavern V1/V2/V3 &amp; NekoChat JSON), embedded-metadata <strong>.png</strong> cards, and SillyTavern Lorebooks works reliably, and you can browse Datacat &amp; Chub.ai inside Discover.
+              Note that pasting a direct page URL/link can still fail on sites with anti-bot protection, so uploading the <code>.json</code> file is recommended.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Why does Android show an "Unknown apps" warning when installing?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              Android always shows that prompt for APKs downloaded outside Google Play. NekoChat is open source — you can inspect every line of code and the exact GitHub Actions workflow that compiles and attaches the APKs to GitHub Releases.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Is there an iOS or Web version?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+            <div class="faq-panel">
+              Android APK is the primary release today. Developers can run the Expo project locally on iOS/Android/Web (with the optional local CORS proxy for Web Discover), while a static web deployment has browser CORS restrictions against several third-party feeds and LLM endpoints.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="brand">
+          <span class="brand-text">
+            <span class="brand-name">NekoChat</span>
+            <span class="brand-sub">Open-Source Local-First AI Roleplay Client</span>
+          </span>
+        </div>
+
+        <nav class="footer-links" aria-label="Footer links">
+          <a data-download="arm64" href="https://github.com/JustBadThinker/Nekochat/releases" target="_blank" rel="noopener noreferrer">Download arm64-v8a APK</a>
+          <a data-download="universal" href="https://github.com/JustBadThinker/Nekochat/releases" target="_blank" rel="noopener noreferrer">Universal APK</a>
+          <a href="studio/index.html">Theme Creator (Skin Studio)</a>
+          <a href="https://github.com/JustBadThinker/Nekochat/releases" target="_blank" rel="noopener noreferrer">All Releases</a>
+          <a href="https://github.com/JustBadThinker/Nekochat/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
+          <a href="https://github.com/JustBadThinker/Nekochat/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+          <a href="https://github.com/JustBadThinker/Nekochat/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+        </nav>
+      </div>
+      <p class="footer-note">
+        Built with Expo &amp; React Native. Source code and build scripts live on
+        <a href="https://github.com/JustBadThinker/Nekochat" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">GitHub</a>.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightboxCaption">
+    <button type="button" class="lightbox-nav lightbox-prev" id="lightboxPrev" aria-label="Previous screenshot">&#8249;</button>
+    <div class="lightbox-dialog">
+      <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Close screenshot preview">&times;</button>
+      <img id="lightboxImg" src="" alt="" />
+      <div class="lightbox-meta">
+        <p class="lightbox-caption" id="lightboxCaption"></p>
+        <span class="lightbox-counter" id="lightboxCounter"></span>
+      </div>
+    </div>
+    <button type="button" class="lightbox-nav lightbox-next" id="lightboxNext" aria-label="Next screenshot">&#8250;</button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/animejs@4/lib/anime.iife.min.js"></script>
+  <script>
+    (function () {
+      var prefersReduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      var animeLib = typeof window.anime === 'object' && window.anime && typeof window.anime.animate === 'function'
+        ? window.anime
+        : null;
+      var canAnimate = !!(animeLib && !prefersReduced);
+
+      function springEase(stiffness, damping, mass) {
+        if (animeLib && typeof animeLib.createSpring === 'function') {
+          return animeLib.createSpring({
+            stiffness: stiffness || 220,
+            damping: damping || 20,
+            mass: mass || 0.9
+          });
+        }
+        return 'outCubic';
+      }
+
+      var THEME_KEY = 'nekochat_site_theme';
+      var THEME_META = {
+        amethyst: { label: 'Amethyst', color: '#0e0b16' },
+        midnight: { label: 'Midnight', color: '#0c0e14' },
+        cyan: { label: 'Cyber Cyan', color: '#070c12' },
+        sakura: { label: 'Sakura', color: '#120d14' },
+        emerald: { label: 'Matcha', color: '#08110d' },
+        neobrutal: { label: 'Neo-Brutal', color: '#f4f0e8' }
+      };
+
+      var htmlEl = document.documentElement;
+      var metaTheme = document.querySelector('meta[name="theme-color"]');
+      var themeLabelEl = document.getElementById('activeThemeLabel');
+      var themeToggleBtn = document.getElementById('themeToggleBtn');
+      var themeDropdown = document.getElementById('themeDropdown');
+
+      function applyTheme(themeId) {
+        var validId = THEME_META[themeId] ? themeId : 'amethyst';
+        htmlEl.setAttribute('data-theme', validId);
+        if (metaTheme) metaTheme.setAttribute('content', THEME_META[validId].color);
+        if (themeLabelEl) themeLabelEl.textContent = THEME_META[validId].label;
+
+        document.querySelectorAll('[data-theme-pick]').forEach(function (el) {
+          var isMatch = el.getAttribute('data-theme-pick') === validId;
+          el.classList.toggle('active', isMatch);
+        });
+
+        try {
+          localStorage.setItem(THEME_KEY, validId);
+        } catch (_err) {
+          // Ignore storage blocks in private/sandboxed browsing
+        }
+      }
+
+      var savedTheme = 'amethyst';
+      try {
+        savedTheme = localStorage.getItem(THEME_KEY) || 'amethyst';
+      } catch (_err) {
+        savedTheme = 'amethyst';
+      }
+      applyTheme(savedTheme);
+
+      if (themeToggleBtn && themeDropdown) {
+        themeToggleBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var nextOpen = !themeDropdown.classList.contains('open');
+          themeDropdown.classList.toggle('open', nextOpen);
+          themeToggleBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        });
+
+        document.addEventListener('click', function (e) {
+          if (!themeDropdown.contains(e.target) && e.target !== themeToggleBtn) {
+            themeDropdown.classList.remove('open');
+            themeToggleBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      document.querySelectorAll('[data-theme-pick]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          applyTheme(el.getAttribute('data-theme-pick'));
+          if (themeDropdown && themeToggleBtn) {
+            themeDropdown.classList.remove('open');
+            themeToggleBtn.setAttribute('aria-expanded', 'false');
+          }
+          if (canAnimate) {
+            if (el.classList.contains('theme-card')) {
+              animeLib.animate(el, {
+                scale: [0.95, 1.03, 1],
+                duration: 420,
+                ease: springEase(280, 18, 0.8)
+              });
+            }
+            var brandIconEl = document.querySelector('.navbar .brand-icon');
+            if (brandIconEl) {
+              animeLib.animate(brandIconEl, {
+                scale: [0.92, 1.12, 1],
+                rotate: [0, -6, 3, 0],
+                duration: 480,
+                ease: springEase(260, 16, 0.8)
+              });
+            }
+          }
+        });
+      });
+
+      // Phone screenshot switcher
+      var phoneImg = document.getElementById('heroPhoneImg');
+      var screenPills = document.querySelectorAll('[data-screen]');
+      screenPills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          var nextSrc = pill.getAttribute('data-screen');
+          var nextAlt = pill.getAttribute('data-alt') || 'NekoChat app screenshot';
+          if (!phoneImg || !nextSrc || phoneImg.getAttribute('src') === nextSrc) return;
+
+          screenPills.forEach(function (p) { p.classList.remove('active'); });
+          pill.classList.add('active');
+          phoneImg.classList.add('is-fading');
+          window.setTimeout(function () {
+            phoneImg.setAttribute('src', nextSrc);
+            phoneImg.setAttribute('alt', nextAlt);
+            phoneImg.classList.remove('is-fading');
+            if (canAnimate) {
+              var swAnim = animeLib.animate(phoneImg, {
+                scale: [0.96, 1],
+                opacity: [0.35, 1],
+                duration: 380,
+                ease: springEase(280, 22, 0.9)
+              });
+              if (swAnim && typeof swAnim.then === 'function') {
+                swAnim.then(function () {
+                  phoneImg.style.opacity = '';
+                });
+              }
+            }
+          }, 120);
+        });
+      });
+
+      // FAQ Accordion
+      document.querySelectorAll('.faq-trigger').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var item = btn.closest('.faq-item');
+          if (!item) return;
+          var isOpen = !item.classList.contains('open');
+          item.classList.toggle('open', isOpen);
+          btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          if (isOpen && canAnimate) {
+            var panel = item.querySelector('.faq-panel');
+            if (panel) {
+              animeLib.animate(panel, {
+                opacity: [0, 1],
+                translateY: [-8, 0],
+                duration: 300,
+                ease: 'outCubic'
+              });
+            }
+          }
+        });
+      });
+
+      // Lightbox with Prev/Next navigation & counter
+      var lightbox = document.getElementById('lightbox');
+      var lightboxImg = document.getElementById('lightboxImg');
+      var lightboxCaption = document.getElementById('lightboxCaption');
+      var lightboxCounter = document.getElementById('lightboxCounter');
+      var lightboxClose = document.getElementById('lightboxClose');
+      var lightboxPrev = document.getElementById('lightboxPrev');
+      var lightboxNext = document.getElementById('lightboxNext');
+      var lightboxDialog = lightbox ? lightbox.querySelector('.lightbox-dialog') : null;
+      var lightboxItems = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox-src]'));
+      var lightboxIdx = 0;
+
+      function renderLightboxAt(idx, dir) {
+        if (!lightbox || !lightboxImg || !lightboxItems.length) return;
+        lightboxIdx = ((idx % lightboxItems.length) + lightboxItems.length) % lightboxItems.length;
+        var item = lightboxItems[lightboxIdx];
+        var nextSrc = item.getAttribute('data-lightbox-src');
+        var nextCap = item.getAttribute('data-lightbox-caption') || 'NekoChat screenshot';
+        lightboxImg.setAttribute('src', nextSrc);
+        lightboxImg.setAttribute('alt', nextCap);
+        if (lightboxCaption) lightboxCaption.textContent = nextCap;
+        if (lightboxCounter) lightboxCounter.textContent = (lightboxIdx + 1) + ' / ' + lightboxItems.length;
+        if (canAnimate) {
+          var targetEl = dir === 0 ? lightboxDialog : lightboxImg;
+          if (targetEl) {
+            animeLib.animate(targetEl, dir === 0
+              ? { scale: [0.9, 1], opacity: [0, 1], duration: 360, ease: springEase(300, 24, 0.9) }
+              : { translateX: [dir * 26, 0], opacity: [0.25, 1], duration: 280, ease: springEase(280, 24, 0.9) }
+            );
+          }
+        }
+      }
+
+      function closeLightbox() {
+        if (!lightbox) return;
+        lightbox.classList.remove('open');
+        if (lightboxImg) lightboxImg.setAttribute('src', '');
+      }
+
+      lightboxItems.forEach(function (btn, idx) {
+        btn.addEventListener('click', function () {
+          if (!lightbox) return;
+          lightbox.classList.add('open');
+          renderLightboxAt(idx, 0);
+        });
+      });
+
+      if (lightboxPrev) {
+        lightboxPrev.addEventListener('click', function (e) {
+          e.stopPropagation();
+          renderLightboxAt(lightboxIdx - 1, -1);
+        });
+      }
+      if (lightboxNext) {
+        lightboxNext.addEventListener('click', function (e) {
+          e.stopPropagation();
+          renderLightboxAt(lightboxIdx + 1, 1);
+        });
+      }
+      if (lightboxClose) lightboxClose.addEventListener('click', closeLightbox);
+      if (lightbox) {
+        lightbox.addEventListener('click', function (e) {
+          if (e.target === lightbox) closeLightbox();
+        });
+      }
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          closeLightbox();
+          if (themeDropdown && themeToggleBtn) {
+            themeDropdown.classList.remove('open');
+            themeToggleBtn.setAttribute('aria-expanded', 'false');
+          }
+        } else if (lightbox && lightbox.classList.contains('open')) {
+          if (e.key === 'ArrowLeft') renderLightboxAt(lightboxIdx - 1, -1);
+          else if (e.key === 'ArrowRight') renderLightboxAt(lightboxIdx + 1, 1);
+        }
+      });
+
+      // Live GitHub Release Resolution (handles stable releases & prereleases)
+      function formatMb(bytes) {
+        if (!bytes || typeof bytes !== 'number') return '';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+      }
+
+      function fetchWithTimeout(url, ms) {
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timer = controller ? window.setTimeout(function () { controller.abort(); }, ms) : null;
+        return fetch(url, {
+          headers: { Accept: 'application/vnd.github+json' },
+          signal: controller ? controller.signal : undefined
+        }).finally(function () {
+          if (timer) window.clearTimeout(timer);
+        });
+      }
+
+      async function resolveLatestRelease() {
+        var baseApi = 'https://api.github.com/repos/JustBadThinker/Nekochat';
+        try {
+          var res = await fetchWithTimeout(baseApi + '/releases/latest', 6000);
+          var release = null;
+          if (res.ok) {
+            release = await res.json();
+          } else {
+            var listRes = await fetchWithTimeout(baseApi + '/releases?per_page=1', 6000);
+            if (listRes.ok) {
+              var list = await listRes.json();
+              if (Array.isArray(list) && list.length > 0) {
+                release = list[0];
+              }
+            }
+          }
+          if (!release || !release.tag_name) return;
+
+          var tag = String(release.tag_name).replace(/^draft-/, '');
+          var pillText = document.getElementById('releasePillText');
+          if (pillText) {
+            pillText.textContent = (release.prerelease ? 'Android Beta' : 'Android Release') + ' • ' + tag + ' • Open Source (MIT)';
+          }
+
+          var notesLink = document.getElementById('releaseNotesLink');
+          if (notesLink && release.html_url) {
+            notesLink.setAttribute('href', release.html_url);
+          }
+
+          var assets = Array.isArray(release.assets) ? release.assets : [];
+          var apks = assets.filter(function (a) {
+            return a && typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk');
+          });
+          var arm64 = apks.find(function (a) { return /arm64-v8a/i.test(a.name); }) || apks[0];
+          var universal = apks.find(function (a) { return /universal/i.test(a.name); }) || apks[0];
+
+          if (arm64 && arm64.browser_download_url) {
+            document.querySelectorAll('[data-download="arm64"]').forEach(function (a) {
+              a.setAttribute('href', arm64.browser_download_url);
+            });
+            var badge = document.getElementById('heroApkBadge');
+            if (badge) {
+              var sizeStr = formatMb(arm64.size);
+              badge.textContent = sizeStr ? 'arm64-v8a · ' + sizeStr : 'arm64-v8a';
+            }
+          }
+
+          if (universal && universal.browser_download_url) {
+            document.querySelectorAll('[data-download="universal"]').forEach(function (a) {
+              a.setAttribute('href', universal.browser_download_url);
+            });
+          }
+        } catch (_err) {
+          // Keep safe fallback URLs pointing to GitHub Releases
+        }
+      }
+
+      resolveLatestRelease();
+
+      // Scroll progress bar & sliding active navbar pill
+      var scrollProgressEl = document.getElementById('scrollProgress');
+      var navLinksWrap = document.querySelector('.nav-links');
+      var navActivePill = document.getElementById('navActivePill');
+      var navSectionLinks = Array.prototype.slice.call(document.querySelectorAll('[data-nav-sec]'));
+      var trackedSections = navSectionLinks
+        .map(function (a) { return { link: a, sec: document.getElementById(a.getAttribute('data-nav-sec')) }; })
+        .filter(function (item) { return !!item.sec; });
+      var currentActiveNavId = null;
+
+      function moveNavPill(linkEl, immediate) {
+        if (!navActivePill || !navLinksWrap || !linkEl) return;
+        if (window.getComputedStyle(navLinksWrap).display === 'none') return;
+        var left = linkEl.offsetLeft;
+        var width = linkEl.offsetWidth;
+        if (!width) return;
+        if (!canAnimate || immediate) {
+          navActivePill.style.opacity = '1';
+          navActivePill.style.width = width + 'px';
+          navActivePill.style.transform = 'translateX(' + left + 'px)';
+        } else {
+          animeLib.animate(navActivePill, {
+            opacity: 1,
+            translateX: left,
+            width: width,
+            duration: 380,
+            ease: springEase(260, 22, 0.9)
+          });
+        }
+      }
+
+      function syncScrollIndicators(immediate) {
+        var docH = document.documentElement.scrollHeight - window.innerHeight;
+        var ratio = docH > 0 ? Math.min(1, Math.max(0, window.scrollY / docH)) : 0;
+        if (scrollProgressEl) {
+          scrollProgressEl.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+        }
+        var activeItem = trackedSections[0];
+        var probeY = window.scrollY + 140;
+        for (var i = 0; i < trackedSections.length; i++) {
+          if (trackedSections[i].sec.offsetTop <= probeY) activeItem = trackedSections[i];
+        }
+        if ((window.innerHeight + window.scrollY) >= document.documentElement.scrollHeight - 24 && trackedSections.length) {
+          activeItem = trackedSections[trackedSections.length - 1];
+        }
+        if (activeItem) {
+          var id = activeItem.sec.id;
+          if (id !== currentActiveNavId || immediate) {
+            currentActiveNavId = id;
+            navSectionLinks.forEach(function (a) {
+              a.classList.toggle('section-active', a === activeItem.link);
+            });
+            moveNavPill(activeItem.link, immediate);
+          }
+        }
+      }
+
+      window.addEventListener('scroll', function () { syncScrollIndicators(false); }, { passive: true });
+      window.addEventListener('resize', function () { syncScrollIndicators(true); });
+      syncScrollIndicators(true);
+
+      // Subtle card cursor spotlight (desktop pointer devices)
+      document.querySelectorAll('.card, .theme-card, .honest-card').forEach(function (cardEl) {
+        cardEl.addEventListener('pointermove', function (e) {
+          var r = cardEl.getBoundingClientRect();
+          cardEl.style.setProperty('--mx', (e.clientX - r.left).toFixed(1) + 'px');
+          cardEl.style.setProperty('--my', (e.clientY - r.top).toFixed(1) + 'px');
+        });
+      });
+
+      // Progressive-enhancement Anime.js v4 timeline, 3D phone tilt, and scroll reveals
+      if (canAnimate) {
+        var phoneFloatWrap = document.getElementById('phoneFloatWrap');
+        var heroPillEl = document.getElementById('releasePill');
+        var heroH1El = document.querySelector('.hero-copy h1');
+        var heroCopyOthers = document.querySelectorAll('.hero-copy .hero-subtitle, .hero-copy .hero-desc, .hero-copy .hero-cta, .hero-copy .hero-meta');
+
+        var startIdleFloat = function () {
+          if (!phoneFloatWrap) return;
+          animeLib.animate(phoneFloatWrap, {
+            translateY: [-5, 5],
+            alternate: true,
+            loop: true,
+            duration: 3200,
+            ease: 'inOutSine'
+          });
+        };
+
+        if (typeof animeLib.createTimeline === 'function') {
+          var tl = animeLib.createTimeline({
+            defaults: { ease: springEase(220, 20, 0.9) }
+          });
+          if (heroPillEl) tl.add(heroPillEl, { opacity: [0, 1], translateY: [16, 0], duration: 380 }, 0);
+          if (heroH1El) tl.add(heroH1El, { opacity: [0, 1], translateY: [20, 0], scale: [0.97, 1], duration: 420 }, 70);
+          if (heroCopyOthers.length) {
+            tl.add(heroCopyOthers, { opacity: [0, 1], translateY: [18, 0], delay: animeLib.stagger(55), duration: 440 }, 130);
+          }
+          if (phoneFloatWrap) {
+            tl.add(phoneFloatWrap, { opacity: [0, 1], translateY: [28, 0], scale: [0.95, 1], duration: 640 }, 120);
+          }
+          if (typeof tl.then === 'function') {
+            tl.then(startIdleFloat);
+          } else {
+            window.setTimeout(startIdleFloat, 820);
+          }
+        } else {
+          var heroCopyChildren = document.querySelectorAll('.hero-copy > *');
+          if (heroCopyChildren.length > 0) {
+            animeLib.animate(heroCopyChildren, {
+              opacity: [0, 1],
+              translateY: [20, 0],
+              delay: animeLib.stagger(65),
+              ease: springEase(220, 20, 0.9)
+            });
+          }
+          if (phoneFloatWrap) {
+            animeLib.animate(phoneFloatWrap, {
+              opacity: [0, 1],
+              translateY: [28, 0],
+              scale: [0.95, 1],
+              duration: 720,
+              ease: springEase(200, 20, 0.9)
+            }).then(startIdleFloat);
+          }
+        }
+
+        // Interactive 3D cursor tilt + glare sheen on hero phone
+        var phoneStageEl = document.querySelector('.phone-stage');
+        var heroPhoneFrameEl = document.getElementById('heroPhoneFrame');
+        var phoneGlareEl = document.getElementById('phoneGlare');
+        if (phoneStageEl && heroPhoneFrameEl) {
+          var tiltAnimatable = typeof animeLib.createAnimatable === 'function'
+            ? animeLib.createAnimatable(heroPhoneFrameEl, {
+                perspective: 1200,
+                rotateY: { unit: 'deg', duration: 240, ease: 'outQuad' },
+                rotateX: { unit: 'deg', duration: 240, ease: 'outQuad' }
+              })
+            : null;
+
+          phoneStageEl.addEventListener('pointermove', function (e) {
+            if (window.innerWidth <= 980 || e.pointerType === 'touch') return;
+            var r = heroPhoneFrameEl.getBoundingClientRect();
+            var nx = Math.min(1, Math.max(-1, ((e.clientX - r.left) / r.width - 0.5) * 2));
+            var ny = Math.min(1, Math.max(-1, ((e.clientY - r.top) / r.height - 0.5) * 2));
+            heroPhoneFrameEl.classList.add('is-tilting');
+            if (phoneGlareEl) {
+              phoneGlareEl.style.setProperty('--gx', (((nx + 1) / 2) * 100).toFixed(1) + '%');
+              phoneGlareEl.style.setProperty('--gy', (((ny + 1) / 2) * 100).toFixed(1) + '%');
+            }
+            var ry = nx * 10;
+            var rx = -ny * 7;
+            if (tiltAnimatable) {
+              tiltAnimatable.rotateY(ry).rotateX(rx);
+            } else {
+              animeLib.animate(heroPhoneFrameEl, { perspective: 1200, rotateY: ry, rotateX: rx, duration: 220, ease: 'outQuad' });
+            }
+          });
+
+          phoneStageEl.addEventListener('pointerleave', function () {
+            heroPhoneFrameEl.classList.remove('is-tilting');
+            if (window.innerWidth <= 980) return;
+            if (tiltAnimatable) {
+              tiltAnimatable.rotateY(-8).rotateX(2);
+            } else {
+              animeLib.animate(heroPhoneFrameEl, { perspective: 1200, rotateY: -8, rotateX: 2, duration: 420, ease: springEase(200, 20, 0.9) });
+            }
+          });
+        }
+
+        var navBrand = document.querySelector('.navbar .brand');
+        var navBrandIcon = navBrand ? navBrand.querySelector('.brand-icon') : null;
+        if (navBrand && navBrandIcon) {
+          navBrand.addEventListener('mouseenter', function () {
+            animeLib.animate(navBrandIcon, {
+              scale: [1, 1.12, 1],
+              rotate: [0, -8, 3, 0],
+              duration: 460,
+              ease: springEase(260, 16, 0.8)
+            });
+          });
+        }
+
+        if (typeof window.IntersectionObserver === 'function') {
+          var scrollGroups = [
+            { container: '.cards-3', item: '.card' },
+            { container: '.gallery-grid', item: '.shot-card' },
+            { container: '.themes-grid', item: '.theme-card' },
+            { container: '.honest-grid', item: '.honest-card' },
+            { container: '.faq-list', item: '.faq-item' }
+          ];
+          var groupMap = new WeakMap();
+          var observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting) return;
+              var meta = groupMap.get(entry.target);
+              observer.unobserve(entry.target);
+              if (!meta || meta.animated) return;
+              meta.animated = true;
+              animeLib.animate(meta.items, {
+                opacity: [0, 1],
+                translateY: [22, 0],
+                delay: animeLib.stagger(55),
+                ease: springEase(210, 22, 0.9)
+              });
+            });
+          }, { threshold: 0.12 });
+
+          scrollGroups.forEach(function (def) {
+            document.querySelectorAll(def.container).forEach(function (containerEl) {
+              var items = containerEl.querySelectorAll(def.item);
+              if (!items.length) return;
+              var rect = containerEl.getBoundingClientRect();
+              if (rect.top > window.innerHeight * 0.92) {
+                items.forEach(function (it) { it.style.opacity = '0'; });
+                groupMap.set(containerEl, { items: items, animated: false });
+                observer.observe(containerEl);
+              }
+            });
+          });
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

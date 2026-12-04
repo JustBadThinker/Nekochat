@@ -10,6 +10,11 @@ All notable changes to NekoChat are documented in this file.
 - **Themed Alert & Confirmation Dialogs**: Added `ThemedAlertHost` wired through `platformAlert.ts` (`confirmAction` / `showNoticeAlert`) to replace generic OS alert boxes with theme-synchronized modal dialogs matching active palettes, skins, and Theme Packs.
 - **Adaptive Response Length Mode & Narrative Framing**: Added `Concise` / `Balanced` / `Detailed` response length modes placed at the end of the system prompt after Formatting Rules, plus `NARRATIVE_FICTION_FRAMING` and `buildCharacterIdentitySection` prompt deduplication.
 
+### Website (GitHub Pages)
+- **New Landing Page**: Anime.js v4 powered page with reading progress bar, sliding navbar pill, 3D cursor-tilt hero phone, card spotlights, lightbox navigation, and a 6-palette Neko Theme Center.
+- **Skin Studio Redesign** (`/studio/`): Matches the site theme, phone preview stacked above a swipeable `< Color >` editor, custom dropdowns and color picker, strict parity with the app's Theme Pack schema (safe `.nc-*` custom CSS, dock alpha/blur), SVG icons in the preview, animated tab switching, Reset button.
+- **Feature Guide**: Explains lorebooks, lorebook JSON format, creating characters (`chara_card_v2`), with Copy JSON buttons.
+
 ### Fixed & Improved
 - **Android Liquid Glass Blur & 120Hz UI Performance**: Tuned blur intensity, floating chrome, dock interactions, and list virtualization across tabs and chat views for smoother scrolling and typing on Android.
 - **Streaming Scroll & Nested Model Dropdown**: Streaming auto-scroll yields immediately on upward user drag, and Settings AI Engine model selection uses `BottomSheetNestedScrollView` for reliable scrolling/tapping inside sheets.
