@@ -260,6 +260,26 @@ export function cleanCreatorHandle(raw?: string): string {
 const GENERIC_PLACEHOLDER_NAME_RE =
   /^(?:narrator|story|roleplay|bot|character|assistant|gm|game\s*master|dm|dungeon\s*master|system|host|scenario|anonymous|unnamed(?:\s+companion)?|user|you|created|note|warning|none|unknown|n\/a)$/i;
 
+const NON_NAME_STOPWORDS = new Set([
+  'first', 'second', 'third', 'last', 'that', 'this', 'these', 'those', 'there', 'here',
+  'then', 'when', 'while', 'where', 'what', 'which', 'after', 'before', 'during', 'since',
+  'until', 'once', 'still', 'even', 'just', 'only', 'some', 'many', 'most', 'every',
+  'someone', 'everyone', 'anyone', 'nobody', 'nothing', 'everything', 'something',
+  'classes', 'class', 'classmates', 'professors', 'students', 'people', 'humans', 'human',
+  'college', 'school', 'university', 'morning', 'afternoon', 'evening', 'night', 'today',
+  'tonight', 'tomorrow', 'yesterday', 'she', 'he', 'they', 'her', 'his', 'their', 'you',
+  'your', 'yourself', 'it', 'its', 'chapter', 'scene', 'setting', 'location', 'scenario',
+  'note', 'warning', 'system', 'user', 'character', 'narrator',
+]);
+
+function buildCharacterNameSourceText(character: {
+  personality?: string;
+  description?: string;
+  scenario?: string;
+}): string {
+  return [character.personality, character.description, character.scenario].filter(Boolean).join('\n');
+}
+
 function normalizeProfileLines(text?: string): string {
   return (text || '')
     .replace(/<br\s*\/?>/gi, '\n')
@@ -271,7 +291,7 @@ function normalizeProfileLines(text?: string): string {
     .replace(/[ \t]+/g, ' ');
 }
 
-function cleanExtractedNameCandidate(candidate?: string): string | null {
+function cleanExtractedNameCandidate(candidate?: string, rejectStopwords = false): string | null {
   const cleaned = (candidate || '')
     .replace(/[-—–:|,;.!?/]+$/g, '')
     .replace(/\s+/g, ' ')
@@ -282,6 +302,10 @@ function cleanExtractedNameCandidate(candidate?: string): string | null {
   }
   if (cleaned.split(/\s+/).length > 4) return null;
   if (GENERIC_PLACEHOLDER_NAME_RE.test(cleaned)) return null;
+  if (rejectStopwords) {
+    const firstWord = cleaned.split(/\s+/)[0].toLowerCase();
+    if (NON_NAME_STOPWORDS.has(firstWord)) return null;
+  }
   return cleaned;
 }
 
@@ -311,14 +335,21 @@ function extractExplicitNameFromProfile(
 
   if (allowHeuristicFallback && sources.length > 0) {
     const combined = sources.join('\n').replace(/\s+/g, ' ');
-    const fallbackMatch =
-      combined.match(/\b([A-Z][a-z]{2,15})[ \t]*\(\s*\d{1,2}\s*(?:yo|years old)?\s*\)/i) ||
+    const fallbackCandidates = [
+      combined.match(/\bIt(?:'s|’s| is)[ \t]+([A-Z][a-z]{2,15})(?=[.,!?\s]|$)/)?.[1],
+      combined.match(
+        /\b([A-Z][a-z]{2,15})[ \t]+(?:has|is|was|had)[ \t]+(?:already|always|never|still|just|been|wearing|sitting|standing|waiting|looking|staring|holding|leaning|quietly|softly|slowly)\b/
+      )?.[1],
+      combined.match(/\b([A-Z][a-z]{2,15})[ \t]*\(\s*\d{1,2}\s*(?:yo|years old)?\s*\)/i)?.[1],
       combined.match(
         /\b([A-Z][a-z]{2,15}(?:[ \t]+[A-Z][a-z]{2,15})?)[ \t]+(?:has stopped|smiles|looks|glares|observes|stands|walks|steps|sighs|chuckles|grins|laughs|watches|leans|crosses|sits|speaks|whispers|taps|nods|turns)\b/
-      ) ||
-      combined.match(/\b([A-Z][a-z]{2,15})'s\b/);
-    const valid = cleanExtractedNameCandidate(fallbackMatch?.[1]);
-    if (valid) return valid;
+      )?.[1],
+      combined.match(/\b([A-Z][a-z]{2,15})'s\b/)?.[1],
+    ];
+    for (const candidate of fallbackCandidates) {
+      const valid = cleanExtractedNameCandidate(candidate, true);
+      if (valid) return valid;
+    }
   }
 
   return null;
@@ -428,7 +459,7 @@ export function extractCleanCharacterName(
 
   // 8. Trope / Role title detection (e.g. "Netorare Mom", "Childhood Friend", "Runaway Blind Princess")
   const isTropeOrRole =
-    /\b(?:Netorare|NTR|Mom|Mother|Wife|Sister|Aunt|Milf|Friend|Best Friend|Childhood Friend|Classmate|Roommate|Bully|Teacher|Sensei|Boss|Maid|Slave|Goddess|Princess|Queen|Yandere|Tsundere|Kuudere|Femboy|Tomboy|Step-mom|Stepmother|Step-sister|Stepsister|Coworker|Neighbor|Doctor|Nurse|Barista|Girlfriend|Boyfriend)\b/i.test(raw);
+    /\b(?:Netorare|NTR|Mom|Mother|Wife|Sister|Aunt|Milf|Friend|Best Friend|Childhood Friend|Classmate|Roommate|Bully|Teacher|Sensei|Boss|Maid|Slave|Goddess|Princess|Queen|Yandere|Tsundere|Kuudere|Femboy|Tomboy|Step-mom|Stepmother|Step-sister|Stepsister|Coworker|Neighbor|Doctor|Nurse|Barista|Girlfriend|Boyfriend|Girl|Boy|Student|Class|Human)\b/i.test(raw);
 
   if (isTropeOrRole || /^[a-z0-9\s,.'!?-]+$/.test(raw) || /^(?:he|she|i|my|they|you|we)\s+/i.test(raw) || raw.split(/\s+/).length >= 4) {
     const profileCandidate = extractExplicitNameFromProfile(personality, firstMessage, true);
@@ -1047,7 +1078,7 @@ export const aiProviderService = {
         character.chatName || character.name,
         character.subtitle || character.name || character.tagline,
         character.firstMessage,
-        character.personality || character.description
+        buildCharacterNameSourceText(character)
       );
     const userName = persona?.name || 'User';
 
@@ -1890,7 +1921,7 @@ export const aiProviderService = {
         character.chatName || character.name,
         character.subtitle || character.name || character.tagline,
         character.firstMessage,
-        character.personality || character.description
+        buildCharacterNameSourceText(character)
       );
     const userName = persona?.name || 'User';
 
@@ -2182,7 +2213,7 @@ export const aiProviderService = {
         params.character.chatName || params.character.name,
         params.character.subtitle || params.character.name || params.character.tagline,
         params.character.firstMessage,
-        params.character.personality || params.character.description
+        buildCharacterNameSourceText(params.character)
       );
     const userName = params.persona?.name || 'User';
 

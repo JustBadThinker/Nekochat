@@ -206,6 +206,8 @@ interface MemoizedMessageRowProps {
   isOpeningGreeting: boolean;
   greetingIndex: number;
   greetingsCount: number;
+  chatCharName: string;
+  personaName: string;
   render: () => React.ReactNode;
 }
 
@@ -235,7 +237,9 @@ const MemoizedMessageRow = React.memo(
     prev.activeConversationId === next.activeConversationId &&
     prev.isOpeningGreeting === next.isOpeningGreeting &&
     prev.greetingIndex === next.greetingIndex &&
-    prev.greetingsCount === next.greetingsCount
+    prev.greetingsCount === next.greetingsCount &&
+    prev.chatCharName === next.chatCharName &&
+    prev.personaName === next.personaName
 );
 
 export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
@@ -446,7 +450,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     character.chatName || character.name,
     character.subtitle || character.name || character.tagline,
     character.firstMessage,
-    character.personality || character.description
+    [character.personality, character.description, character.scenario].filter(Boolean).join('\n')
   );
   const chatCharName = customChatNameOverride.trim() || autoChatCharName;
 
@@ -4453,6 +4457,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 isOpeningGreeting={isOpeningGreeting}
                 greetingIndex={greetingIndex}
                 greetingsCount={isOpeningGreeting ? allGreetings.length : 0}
+                chatCharName={chatCharName}
+                personaName={persona.name}
                 render={renderInner}
               />
             );
@@ -4463,6 +4469,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               <FlatList
                 ref={scrollViewRef}
                 data={visibleMessages}
+                extraData={`${chatCharName}|${persona.name}`}
                 keyExtractor={item => item.id}
                 renderItem={renderMessageRowItem}
                 scrollEnabled={!isNekoGrabbed && !isInspectorScrolling}
