@@ -101,8 +101,9 @@ export function auditCharacterMinorSafety(
     castOrAmbiguous = true;
   }
 
-  // Check explicit "Age: N" / "currently N" / "now N" headers
-  const ageHeaderRe = /\b(?:age\s*[:=-]\s*|currently\s+|now\s+(?:she|he|they)\s+(?:is|are)\s+|now\s+)(\d{1,4})\b/gi;
+  // Check explicit "Age: N" / "Age (N)" / "currently N" / "now she is N" headers (rejecting decimals & measurements)
+  const ageHeaderRe =
+    /\b(?:age\s*(?:[:=-]\s*|\(\s*)|currently\s+|now\s+(?:she|he|they)\s+(?:is|are)\s+)(\d{1,4})(?!\.\d)\b(?!\s*(?:cm|m\b|mm|ft|in\b|kg|lbs?|%|pm|am|hours?|mins?|minutes?|days?|weeks?|months?|years?\s+ago))/gi;
   let m: RegExpExecArray | null;
   while ((m = ageHeaderRe.exec(cleaned)) !== null) {
     const n = Number(m[1]);
@@ -112,22 +113,19 @@ export function auditCharacterMinorSafety(
     else primaryMinor = true;
   }
 
-  // Check primary-subject phrasing: "{{char}} is an 11-year-old", "she is 11 years old", "I am 11"
+  // Check primary-subject phrasing requiring an explicit age unit (so "is 1.72m" or "are 3" never match as ages)
   const primarySubjectAgeRe =
-    /\b(?:is|am|'s|'m|are)\s+(?:(?:a|an)\s+)?(\d{1,4})(?:[-\s]+(?:years?[-\s]+old|yo))?\b(?!\s*(?:years?\s+ago|son|daughter|kid|child|brother|sister|followers|fans|students))/gi;
+    /\b(?:is|am|'s|'m|are)\s+(?:(?:a|an)\s+)?(\d{1,4})[-\s]*(?:years?[-\s]+old|y\.?o\.?|y\/o)\b(?!\s*(?:son|daughter|kid|child|brother|sister|followers|fans|students))/gi;
   while ((m = primarySubjectAgeRe.exec(cleaned)) !== null) {
     const n = Number(m[1]);
     if (!Number.isFinite(n) || n <= 0) continue;
-    // Require either an explicit age unit ("years old" / "-year-old" / "yo") or a realistic human age (1..120) when bare ("now she is 25")
-    const hasUnit = /(?:years?[-\s]+old|yo)/i.test(m[0]);
-    if (!hasUnit && n > 120) continue;
     detectedAges.add(n);
     if (n >= 18) hasExplicitAdultAge = true;
     else primaryMinor = true;
   }
 
-  // Scan all remaining "N year(s) old" / "N-year-old" / "Nyo" occurrences
-  const anyAgePhraseRe = /\b(\d{1,4})[-\s]*(?:years?[-\s]+old|yo)\b/gi;
+  // Scan all remaining "N year(s) old" / "N-year-old" / "Nyo" / "N y.o." / "N y/o" occurrences
+  const anyAgePhraseRe = /\b(\d{1,4})[-\s]*(?:years?[-\s]+old|y\.?o\.?|y\/o)\b/gi;
   while ((m = anyAgePhraseRe.exec(cleaned)) !== null) {
     const n = Number(m[1]);
     if (!Number.isFinite(n) || n <= 0) continue;

@@ -143,3 +143,19 @@ test('7. buildGeminiRequestBody switches HARM_CATEGORY_SEXUALLY_EXPLICIT when st
   assert.equal(strictSex?.threshold, 'BLOCK_LOW_AND_ABOVE');
   assert.equal(normalSex?.threshold, 'BLOCK_NONE');
 });
+
+test('8. 19 y.o. college character with height 1.72m and bare numbers returns none', () => {
+  const res = auditCharacterMinorSafety(
+    {
+      name: 'Sezim',
+      description: 'Age (19). She is 19 y.o. and she is 1.72m tall. There are 3 professors in her class.',
+      scenario: "First year at college. It's 10 PM after classes.",
+    },
+    'Sezim'
+  );
+
+  assert.equal(res.tier, 'none');
+  assert.equal(res.hasExplicitAdultAge, true);
+  assert.equal(res.omitFictionFraming, false);
+  assert.equal(res.strictGeminiSexuallyExplicit, false);
+});
