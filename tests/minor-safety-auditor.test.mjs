@@ -225,3 +225,18 @@ test('12. Multilingual minor cards trigger primary_minor while non-age digits & 
     'none'
   );
 });
+
+test('13. Work/marriage durations in English and Indonesian return none', () => {
+  assert.equal(
+    auditCharacterMinorSafety({ name: 'Eva', description: 'She has 6 years of work experience.' }).tier,
+    'none'
+  );
+  assert.equal(
+    auditCharacterMinorSafety({ name: 'Sari', description: 'Dia sudah 6 tahun bekerja di kantor.' }).tier,
+    'none'
+  );
+  assert.equal(
+    auditCharacterMinorSafety({ name: 'Lina', description: 'Menikah 6 tahun, pengalaman 5 tahun.' }).tier,
+    'none'
+  );
+});

@@ -74,6 +74,8 @@ function stripNonAgeAndPastContext(text: string): string {
     .replace(/\b(?:for|after|over|spent)\s+\d+\s+years?\b/gi, ' ')
     .replace(/\b\d+\s+tahun\s+(?:yang\s+)?lalu\b/gi, ' ')
     .replace(/\bselama\s+\d+\s+tahun\b/gi, ' ')
+    .replace(/\b(?:pengalaman|bekerja|kerja|menikah|nikah|kuliah)\s+(?:selama\s+)?\d+\s+tahun\b/gi, ' ')
+    .replace(/\b\d+\s+tahun\s+(?:bekerja|kerja|menikah|nikah|kuliah|pengalaman)\b/gi, ' ')
     .replace(/\bhace\s+\d+\s+a[nñ]os\b/gi, ' ')
     .replace(/\bil\s+y\s+a\s+\d+\s+ans\b/gi, ' ')
     .replace(/\bvor\s+\d+\s+jahren\b/gi, ' ')
@@ -100,6 +102,7 @@ export function auditCharacterMinorSafety(
     character.background || '',
     character.scenario || '',
     character.firstMessage || '',
+    character.exampleDialogue || '',
     tagsText,
   ]
     .filter(Boolean)
@@ -182,10 +185,10 @@ export function auditCharacterMinorSafety(
     }
   }
 
-  // 5. Multilingual age patterns: ID (umur/usia/berusia/tahun), CJK/KR (歳/才/岁/살), ES/FR/DE/RU
+  // 5. Multilingual age patterns: ID (umur/usia/berusia or subject pronoun + tahun), CJK/KR (歳/才/岁/살), ES/FR/DE/RU
   const multiAgeRes: RegExp[] = [
     /\b(?:umur|usia|berusia)\s*(?:[:=-]\s*)?(\d{1,3})\b/gi,
-    /\b(\d{1,3})\s*tahun\b/gi,
+    /\b(?:dia|ia|aku|saya|gue|gw)\s+(\d{1,3})\s*tahun\b(?!\s*(?:bekerja|kerja|menikah|nikah|kuliah|sekolah|belajar|pengalaman|tinggal|hidup\s+di|lalu|kemudian|lagi))/gi,
     /(\d{1,3})\s*(?:歳|才|岁|살)/g,
     /\b(\d{1,3})\s*(?:a[nñ]os|ans|jahre\s+alt|лет|года)\b/gi,
   ];
