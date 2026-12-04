@@ -32,3 +32,18 @@ test('aiProviderService includes Sezim-style fallback patterns, NON_NAME_STOPWOR
   assert.equal(itsMatch?.[1], 'Sezim');
   assert.equal(verbMatch?.[1], 'Sezim');
 });
+
+test('dashEnd never splits hyphenated words and Name, desc + # Heading patterns work', () => {
+  const dashEndRe = /^.+?(?:\s+-\s+|\s*[—–]\s*)([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ0-9\s.'’_-]{1,27})$/;
+  assert.equal(dashEndRe.test('Sezim, sexually abused demi-human girl from your class'), false);
+  assert.equal(dashEndRe.test('My shy rat-girl roommate'), false);
+
+  const commaDescRe =
+    /^([A-ZÀ-ÖØ-Þ][a-zA-ZÀ-ÖØ-öø-ÿ'’_-]+(?:[ \t]+[A-ZÀ-ÖØ-Þ][a-zA-ZÀ-ÖØ-öø-ÿ'’_-]+){0,2})\s*,\s+(.+)$/;
+  const cm = 'Sezim, sexually abused demi-human girl from your class'.match(commaDescRe);
+  assert.equal(cm?.[1], 'Sezim');
+
+  const headingRe =
+    /^\s*#{1,3}[ \t]+([A-ZÀ-ÖØ-Þ][a-zA-ZÀ-ÖØ-öø-ÿ'’_-]+(?:[ \t]+[A-ZÀ-ÖØ-Þ][a-zA-ZÀ-ÖØ-öø-ÿ'’_-]+){0,2})[ \t]*(?:\n|$)/;
+  assert.equal('# Sezim Tash\nRat girl'.match(headingRe)?.[1], 'Sezim Tash');
+});

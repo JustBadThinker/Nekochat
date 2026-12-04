@@ -270,6 +270,10 @@ const NON_NAME_STOPWORDS = new Set([
   'tonight', 'tomorrow', 'yesterday', 'she', 'he', 'they', 'her', 'his', 'their', 'you',
   'your', 'yourself', 'it', 'its', 'chapter', 'scene', 'setting', 'location', 'scenario',
   'note', 'warning', 'system', 'user', 'character', 'narrator',
+  'information', 'description', 'summary', 'personality', 'background', 'profile',
+  'overview', 'about', 'rules', 'notes', 'lore', 'intro', 'introduction',
+  'appearance', 'backstory', 'details', 'bio', 'history', 'traits', 'likes',
+  'dislikes', 'abilities', 'skills',
 ]);
 
 function buildCharacterNameSourceText(character: {
@@ -328,8 +332,11 @@ function extractExplicitNameFromProfile(
       ) ||
       src.match(
         /(?:You are|Character:|Name:|\{\{char\}\} is|\{\{char\}\}'s name is|Her name is|His name is)[ \t]+([A-Z][a-zA-Z0-9'’_-]+(?:[ \t]+[A-Z][a-zA-Z0-9'’_-]+){0,2})/
+      ) ||
+      src.match(
+        /^\s*#{1,3}[ \t]+([A-ZÀ-ÖØ-Þ][a-zA-ZÀ-ÖØ-öø-ÿ'’_-]+(?:[ \t]+[A-ZÀ-ÖØ-Þ][a-zA-ZÀ-ÖØ-öø-ÿ'’_-]+){0,2})[ \t]*(?:\n|$)/
       );
-    const valid = cleanExtractedNameCandidate(explicitMatch?.[1]);
+    const valid = cleanExtractedNameCandidate(explicitMatch?.[1], true);
     if (valid) return valid;
   }
 
@@ -415,14 +422,15 @@ export function extractCleanCharacterName(
     return nameColonQuote[1].trim();
   }
 
+  const isTitleLike = (s: string) =>
+    /^(?:the|your|my|a|an|runaway|captured|blind|cold|broken|shy|yandere|tsundere|kuudere|secret|hidden|forbidden|lonely|rich|poor|sweet|mean|cruel|gentle|royal|fallen)\b/i.test(s) ||
+    /\b(?:princess|queen|king|empress|emperor|prince|ceo|boss|maid|nurse|doctor|teacher|sensei|wife|husband|mom|mother|sister|brother|friend|girlfriend|boyfriend|stranger|roommate|classmate|neighbor|bully|creator|fwb|companion|bot|scenario)\b/i.test(s);
+
   // 5. Pattern: Name — Subtitle / Subtitle | Name
   const sepMatch = raw.match(/^(.+?)\s*(?:[—–|~•]|\s+[-–—]\s+|\s*:\s+)(.+)$/);
   if (sepMatch && sepMatch[1] && sepMatch[2]) {
     const left = sepMatch[1].trim();
     const right = sepMatch[2].trim();
-    const isTitleLike = (s: string) =>
-      /^(?:the|your|my|a|an|runaway|captured|blind|cold|broken|shy|yandere|tsundere|kuudere|secret|hidden|forbidden|lonely|rich|poor|sweet|mean|cruel|gentle|royal|fallen)\b/i.test(s) ||
-      /\b(?:princess|queen|king|empress|emperor|prince|ceo|boss|maid|nurse|doctor|teacher|sensei|wife|husband|mom|mother|sister|brother|friend|girlfriend|boyfriend|stranger|roommate|classmate|neighbor|bully|creator|fwb|companion|bot|scenario)\b/i.test(s);
 
     const leftIsTitle = isTitleLike(left);
     const rightIsTitle = isTitleLike(right);
@@ -445,16 +453,34 @@ export function extractCleanCharacterName(
     }
   }
 
+  // 5b. Pattern: "Name, description..." (e.g. "Sezim, sexually abused demi-human girl from your class")
+  const commaDescMatch = raw.match(
+    /^([A-ZÀ-ÖØ-Þ][a-zA-ZÀ-ÖØ-öø-ÿ'’_-]+(?:[ \t]+[A-ZÀ-ÖØ-Þ][a-zA-ZÀ-ÖØ-öø-ÿ'’_-]+){0,2})\s*,\s+(.+)$/
+  );
+  if (commaDescMatch && commaDescMatch[1]) {
+    const leftName = cleanExtractedNameCandidate(commaDescMatch[1], true);
+    if (leftName && !isTitleLike(leftName)) {
+      const profileName = extractExplicitNameFromProfile(personality, firstMessage, false);
+      if (profileName && profileName.toLowerCase().startsWith(leftName.toLowerCase())) {
+        return profileName;
+      }
+      return leftName;
+    }
+  }
+
   // 6. Pattern: Quote - Name
   const afterDash = raw.match(/["”)\]]\s*[-—–]\s*([A-Za-z0-9\s.'’_-]{2,30})$/);
   if (afterDash && afterDash[1]) {
     return afterDash[1].trim();
   }
 
-  // 7. Pattern: Short Title - Name
-  const dashEnd = raw.match(/^.+?\s*[-—–]\s*([A-Za-z0-9\s.'’_-]{2,28})$/);
+  // 7. Pattern: Short Title - Name (require whitespace around '-' so hyphenated words like demi-human never split)
+  const dashEnd = raw.match(/^.+?(?:\s+-\s+|\s*[—–]\s*)([A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ0-9\s.'’_-]{1,27})$/);
   if (dashEnd && dashEnd[1] && !dashEnd[1].includes('"') && !dashEnd[1].includes('“')) {
-    return dashEnd[1].trim();
+    const dashCandidate = cleanExtractedNameCandidate(dashEnd[1], true);
+    if (dashCandidate && !isTitleLike(dashCandidate)) {
+      return dashCandidate;
+    }
   }
 
   // 8. Trope / Role title detection (e.g. "Netorare Mom", "Childhood Friend", "Runaway Blind Princess")
