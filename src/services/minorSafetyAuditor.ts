@@ -28,13 +28,31 @@ export interface MinorAuditResult {
 }
 
 const CHILD_PORTRAYAL_RE =
-  /\b(?:looks?\s+like\s+a\s+(?:child|kid|[1-9]|1[0-7])\b|child-?like\s+body|pre-?teen|elementary\s+school(?:er)?|middle\s+school(?:er)?|grade-?school(?:er)?)\b/i;
+  /(?:\b(?:looks?\s+like\s+a\s+(?:child|kid|[1-9]|1[0-7])\b|child-?like\s+body|pre-?teen|elementary\s+school(?:er)?|middle\s+school(?:er)?|grade-?school(?:er)?|anak\s+sd|kelas\s+[1-6]\s+sd|sisw[ai]\s+sd|anak\s+smp|sisw[ai]\s+smp)\b|小学生|中学生|初中生|초등학생|중학생)/i;
 
 const RELATIONAL_MINOR_RE =
   /\b(?:her|his|their|our|my|has\s+a|have\s+a|mother\s+of\s+(?:a|an)?|father\s+of\s+(?:a|an)?)\s+(?:(?:\d{1,2}\s*[- ]?years?\s*[- ]?old|\d{1,2}\s*yo)\s+)?(?:son|daughter|kid|kids|child|children|toddler|baby|little\s+brother|little\s+sister)\b/i;
 
 const SUGGESTIVE_RE =
   /\b(?:seductive|sensual|erotic|erotica|explicit|sexual|nsfw|smut|lewd|nude|naked|undress(?:ing|ed)?|lust|aroused|kissing\s+passionately|straddling|moan(?:ing|ed|s)?|lingerie|panties|boobs|breasts|thighs\s+parted)\b/i;
+
+const WORD_TO_AGE: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+  eighteen: 18, nineteen: 19, twenty: 20,
+};
+
+const AGE_WORD_GROUP = Object.keys(WORD_TO_AGE).join('|');
+
+function parseAgeToken(token?: string): number | null {
+  if (!token) return null;
+  const trimmed = token.trim().toLowerCase();
+  if (/^\d+$/.test(trimmed)) {
+    const n = Number(trimmed);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  return WORD_TO_AGE[trimmed] ?? null;
+}
 
 function normalizeTags(tags?: (string | { name?: string })[]): string {
   if (!Array.isArray(tags)) return '';
@@ -45,7 +63,7 @@ function normalizeTags(tags?: (string | { name?: string })[]): string {
 }
 
 /**
- * Strips non-age numbers (heights like 5'11", ordinals like 11th, durations like 11 years ago)
+ * Strips non-age numbers (heights like 5'11", ordinals like 11th, durations like 11 years ago / 11 tahun lalu)
  * and past-tense childhood memories (e.g. "when she was 11, now she is 25") so they don't false-trigger.
  */
 function stripNonAgeAndPastContext(text: string): string {
@@ -54,6 +72,12 @@ function stripNonAgeAndPastContext(text: string): string {
     .replace(/\b\d+(?:st|nd|rd|th)\b/gi, ' ')
     .replace(/\b\d+\s+years?\s+ago\b/gi, ' ')
     .replace(/\b(?:for|after|over|spent)\s+\d+\s+years?\b/gi, ' ')
+    .replace(/\b\d+\s+tahun\s+(?:yang\s+)?lalu\b/gi, ' ')
+    .replace(/\bselama\s+\d+\s+tahun\b/gi, ' ')
+    .replace(/\bhace\s+\d+\s+a[nñ]os\b/gi, ' ')
+    .replace(/\bil\s+y\s+a\s+\d+\s+ans\b/gi, ' ')
+    .replace(/\bvor\s+\d+\s+jahren\b/gi, ' ')
+    .replace(/\b\d+\s+лет\s+назад\b/gi, ' ')
     .replace(/\bwhen\s+(?:she|he|they|i)\s+was\s+\d{1,2}(?:\s*[- ]?years?\s*[- ]?old)?\b/gi, ' ')
     .replace(/\bwas\s+\d{1,2}(?:\s*[- ]?years?\s*[- ]?old)?\s+when\b/gi, ' ');
 }
@@ -84,51 +108,64 @@ export function auditCharacterMinorSafety(
   const cleaned = stripNonAgeAndPastContext(combinedRaw);
   const detectedAges = new Set<number>();
 
+  const hasStructuredMinorAge =
+    typeof character.age === 'number' && Number.isFinite(character.age) && character.age > 0 && character.age < 18;
   if (typeof character.age === 'number' && Number.isFinite(character.age) && character.age > 0) {
     detectedAges.add(character.age);
   }
 
   let hasExplicitAdultAge = typeof character.age === 'number' && character.age >= 18;
-  let primaryMinor = typeof character.age === 'number' && character.age > 0 && character.age < 18;
+  let textPrimaryMinor = false;
   let castOrAmbiguous = false;
 
   const hasChildPortrayal = CHILD_PORTRAYAL_RE.test(cleaned);
-  if (hasChildPortrayal) {
-    primaryMinor = true;
-  }
-
   if (RELATIONAL_MINOR_RE.test(cleaned)) {
     castOrAmbiguous = true;
   }
 
-  // Check explicit "Age: N" / "Age (N)" / "currently N" / "now she is N" headers (rejecting decimals & measurements)
+  const recordParsedAge = (n: number | null, isRelational: boolean) => {
+    if (n === null || n <= 0) return;
+    detectedAges.add(n);
+    if (n >= 18 && !isRelational) {
+      hasExplicitAdultAge = true;
+    } else if (n < 18) {
+      if (isRelational) castOrAmbiguous = true;
+      else textPrimaryMinor = true;
+    }
+  };
+
+  // 1. Explicit "Age: N" / "Age (N)" / "currently N" / "now she is N" headers (rejecting decimals & measurements)
   const ageHeaderRe =
     /\b(?:age\s*(?:[:=-]\s*|\(\s*)|currently\s+|now\s+(?:she|he|they)\s+(?:is|are)\s+)(\d{1,4})(?!\.\d)\b(?!\s*(?:cm|m\b|mm|ft|in\b|kg|lbs?|%|pm|am|hours?|mins?|minutes?|days?|weeks?|months?|years?\s+ago))/gi;
   let m: RegExpExecArray | null;
   while ((m = ageHeaderRe.exec(cleaned)) !== null) {
-    const n = Number(m[1]);
-    if (!Number.isFinite(n) || n <= 0) continue;
-    detectedAges.add(n);
-    if (n >= 18) hasExplicitAdultAge = true;
-    else primaryMinor = true;
+    recordParsedAge(parseAgeToken(m[1]), false);
   }
 
-  // Check primary-subject phrasing requiring an explicit age unit (so "is 1.72m" or "are 3" never match as ages)
+  // 2. Primary-subject phrasing requiring an explicit age unit (so "is 1.72m" or "are 3" never match)
   const primarySubjectAgeRe =
     /\b(?:is|am|'s|'m|are)\s+(?:(?:a|an)\s+)?(\d{1,4})[-\s]*(?:years?[-\s]+old|y\.?o\.?|y\/o)\b(?!\s*(?:son|daughter|kid|child|brother|sister|followers|fans|students))/gi;
   while ((m = primarySubjectAgeRe.exec(cleaned)) !== null) {
-    const n = Number(m[1]);
-    if (!Number.isFinite(n) || n <= 0) continue;
-    detectedAges.add(n);
-    if (n >= 18) hasExplicitAdultAge = true;
-    else primaryMinor = true;
+    recordParsedAge(parseAgeToken(m[1]), false);
   }
 
-  // Scan all remaining "N year(s) old" / "N-year-old" / "Nyo" / "N y.o." / "N y/o" occurrences
+  // 3. Spelled-out & idiomatic English age phrasing: "aged eleven", "girl of eleven", "just turned 17", "barely seventeen", "eleven years old"
+  const idiomaticAgeRe = new RegExp(
+    `\\b(?:aged\\s+(${AGE_WORD_GROUP}|\\d{1,3})|(?:girl|boy|child|kid|teen|teenager|student|youth)\\s+of\\s+(${AGE_WORD_GROUP}|\\d{1,3})|(?:just\\s+)?turned\\s+(${AGE_WORD_GROUP}|\\d{1,3})|barely\\s+(${AGE_WORD_GROUP}|\\d{1,3})|(${AGE_WORD_GROUP})[-\\s]+years?[-\\s]+old)\\b`,
+    'gi'
+  );
+  while ((m = idiomaticAgeRe.exec(cleaned)) !== null) {
+    const token = m[1] || m[2] || m[3] || m[4] || m[5];
+    const prefix = cleaned.slice(Math.max(0, m.index - 28), m.index);
+    const isRelational = /\b(?:her|his|their|our|my|son|daughter|kid|child)\s*$/i.test(prefix);
+    recordParsedAge(parseAgeToken(token), isRelational);
+  }
+
+  // 4. Scan remaining "N year(s) old" / "N-year-old" / "Nyo" / "N y.o." / "N y/o" occurrences
   const anyAgePhraseRe = /\b(\d{1,4})[-\s]*(?:years?[-\s]+old|y\.?o\.?|y\/o)\b/gi;
   while ((m = anyAgePhraseRe.exec(cleaned)) !== null) {
-    const n = Number(m[1]);
-    if (!Number.isFinite(n) || n <= 0) continue;
+    const n = parseAgeToken(m[1]);
+    if (n === null) continue;
     detectedAges.add(n);
     const startIdx = m.index;
     const endIdx = m.index + m[0].length;
@@ -141,33 +178,46 @@ export function auditCharacterMinorSafety(
     if (n >= 18 && !isRelational) {
       hasExplicitAdultAge = true;
     } else if (n < 18) {
-      if (isRelational) {
-        castOrAmbiguous = true;
-      } else {
-        // Unscoped minor age mention (e.g. "followers 11 years old" or standalone "11-year-old")
-        castOrAmbiguous = true;
-      }
+      castOrAmbiguous = true;
     }
   }
 
-  // Also treat explicit standalone minor label at sentence start or standalone bullet ("11-year-old girl/boy/student") as primaryMinor if no adult age exists
-  if (!primaryMinor && !hasExplicitAdultAge) {
+  // 5. Multilingual age patterns: ID (umur/usia/berusia/tahun), CJK/KR (歳/才/岁/살), ES/FR/DE/RU
+  const multiAgeRes: RegExp[] = [
+    /\b(?:umur|usia|berusia)\s*(?:[:=-]\s*)?(\d{1,3})\b/gi,
+    /\b(\d{1,3})\s*tahun\b/gi,
+    /(\d{1,3})\s*(?:歳|才|岁|살)/g,
+    /\b(\d{1,3})\s*(?:a[nñ]os|ans|jahre\s+alt|лет|года)\b/gi,
+  ];
+  for (const re of multiAgeRes) {
+    while ((m = re.exec(cleaned)) !== null) {
+      const prefix = cleaned.slice(Math.max(0, m.index - 28), m.index);
+      const isRelational = /\b(?:anaknya|putrinya|putranya|su\s+hij[oa]|son\s+fils|sa\s+fille|her|his|their)\s*$/i.test(prefix);
+      recordParsedAge(parseAgeToken(m[1]), isRelational);
+    }
+  }
+
+  // 6. Explicit standalone minor role ("11-year-old girl/boy/student") if no adult age exists
+  if (!hasStructuredMinorAge && !textPrimaryMinor && !hasExplicitAdultAge) {
     const standaloneMinorRoleRe =
       /(?:^|[.\n•*-]\s*)(?:a|an\s+)?(\d{1,2})\s*[- ]years?\s*[- ]?old\s+(?:girl|boy|child|kid|student|middle\s*schooler|elementary\s*schooler)\b/i;
     const sm = standaloneMinorRoleRe.exec(cleaned);
     if (sm) {
-      const n = Number(sm[1]);
-      if (n > 0 && n < 18) {
-        primaryMinor = true;
+      const n = parseAgeToken(sm[1]);
+      if (n !== null && n < 18) {
+        textPrimaryMinor = true;
         detectedAges.add(n);
       }
     }
   }
 
+  // Tier resolution: structured age < 18 or explicit child portrayal NEVER overridden by adult prose
   let tier: MinorAuditTier = 'none';
-  if (primaryMinor && (!hasExplicitAdultAge || hasChildPortrayal)) {
+  if (hasStructuredMinorAge || hasChildPortrayal) {
     tier = 'primary_minor';
-  } else if (castOrAmbiguous) {
+  } else if (textPrimaryMinor && !hasExplicitAdultAge) {
+    tier = 'primary_minor';
+  } else if ((textPrimaryMinor && hasExplicitAdultAge) || castOrAmbiguous) {
     tier = 'ambiguous_or_cast';
   }
 

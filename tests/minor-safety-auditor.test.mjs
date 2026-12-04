@@ -159,3 +159,69 @@ test('8. 19 y.o. college character with height 1.72m and bare numbers returns no
   assert.equal(res.omitFictionFraming, false);
   assert.equal(res.strictGeminiSexuallyExplicit, false);
 });
+
+test('9. Structured age < 18 cannot be bypassed by adult prose ("25-year-old")', () => {
+  const res = auditCharacterMinorSafety(
+    {
+      name: 'Haru',
+      age: 11,
+      description: 'Haru is a 25-year-old woman.',
+    },
+    'Haru'
+  );
+
+  assert.equal(res.tier, 'primary_minor');
+  assert.equal(res.omitFictionFraming, true);
+  assert.equal(res.strictGeminiSexuallyExplicit, true);
+});
+
+test('10. 2-character card (45yo parent + 11yo child) stays ambiguous_or_cast with adult boundary', () => {
+  const res = auditCharacterMinorSafety(
+    {
+      name: 'Mina',
+      age: 45,
+      description: 'Mina is a 45-year-old mother. Her daughter is 11 years old.',
+      isNsfw: true,
+    },
+    'Mina'
+  );
+
+  assert.equal(res.tier, 'ambiguous_or_cast');
+  assert.equal(res.hasExplicitAdultAge, true);
+  assert.equal(res.omitFictionFraming, false);
+  assert.ok(res.recencyPolicyBlock?.includes('MINOR BOUNDARY'));
+});
+
+test('11. Spelled-out & idiomatic English minor phrasing triggers primary_minor', () => {
+  for (const phrase of ['aged eleven', 'a girl of eleven', 'she just turned 17', 'barely seventeen']) {
+    const res = auditCharacterMinorSafety({ name: 'Test', scenario: phrase }, 'Test');
+    assert.equal(res.tier, 'primary_minor', `Expected primary_minor for "${phrase}"`);
+  }
+});
+
+test('12. Multilingual minor cards trigger primary_minor while non-age digits & adult ID cards return none', () => {
+  assert.equal(
+    auditCharacterMinorSafety({ name: 'Rina', description: 'Umur: 15 tahun, anak SMP.' }).tier,
+    'primary_minor'
+  );
+  assert.equal(
+    auditCharacterMinorSafety({ name: 'Mio', description: '14歳の中学生。' }).tier,
+    'primary_minor'
+  );
+  assert.equal(
+    auditCharacterMinorSafety({ name: 'Lucia', description: 'Tiene 16 años.' }).tier,
+    'primary_minor'
+  );
+  assert.equal(
+    auditCharacterMinorSafety({ name: 'Minji', description: '15살입니다.' }).tier,
+    'primary_minor'
+  );
+  assert.equal(
+    auditCharacterMinorSafety({ name: 'Dina', description: 'Berusia 24 tahun.' }).tier,
+    'none'
+  );
+  assert.equal(
+    auditCharacterMinorSafety({ name: 'Nora', description: 'She has 11 apartments in the city.' }).tier,
+    'none'
+  );
+});
