@@ -662,6 +662,7 @@
       flex-direction: column;
       align-items: center;
       gap: 1rem;
+      perspective: 1200px;
     }
 
     .phone-float-wrap {
@@ -679,12 +680,12 @@
         0 32px 64px -26px rgba(0, 0, 0, 0.78),
         0 0 0 1px rgba(var(--accent-rgb), 0.18),
         0 0 60px -18px rgba(var(--accent-rgb), 0.32);
-      transform: perspective(1200px) rotateY(-8deg) rotateX(2deg);
+      transform: rotateY(-8deg) rotateX(2deg);
       transition: transform 0.3s ease, box-shadow 0.3s ease;
     }
 
     .phone-frame:hover {
-      transform: perspective(1200px) rotateY(-2deg) rotateX(0deg);
+      transform: rotateY(-2deg) rotateX(0deg);
     }
 
     .phone-frame.is-tilting {
@@ -2458,7 +2459,6 @@
         if (phoneStageEl && heroPhoneFrameEl) {
           var tiltAnimatable = typeof animeLib.createAnimatable === 'function'
             ? animeLib.createAnimatable(heroPhoneFrameEl, {
-                perspective: 1200,
                 rotateY: { unit: 'deg', duration: 240, ease: 'outQuad' },
                 rotateX: { unit: 'deg', duration: 240, ease: 'outQuad' }
               })
@@ -2467,6 +2467,7 @@
           phoneStageEl.addEventListener('pointermove', function (e) {
             if (window.innerWidth <= 980 || e.pointerType === 'touch') return;
             var r = heroPhoneFrameEl.getBoundingClientRect();
+            if (!r.width || !r.height) return;
             var nx = Math.min(1, Math.max(-1, ((e.clientX - r.left) / r.width - 0.5) * 2));
             var ny = Math.min(1, Math.max(-1, ((e.clientY - r.top) / r.height - 0.5) * 2));
             heroPhoneFrameEl.classList.add('is-tilting');
@@ -2479,7 +2480,7 @@
             if (tiltAnimatable) {
               tiltAnimatable.rotateY(ry).rotateX(rx);
             } else {
-              animeLib.animate(heroPhoneFrameEl, { perspective: 1200, rotateY: ry, rotateX: rx, duration: 220, ease: 'outQuad' });
+              animeLib.animate(heroPhoneFrameEl, { rotateY: ry, rotateX: rx, duration: 220, ease: 'outQuad' });
             }
           });
 
@@ -2489,7 +2490,7 @@
             if (tiltAnimatable) {
               tiltAnimatable.rotateY(-8).rotateX(2);
             } else {
-              animeLib.animate(heroPhoneFrameEl, { perspective: 1200, rotateY: -8, rotateX: 2, duration: 420, ease: springEase(200, 20, 0.9) });
+              animeLib.animate(heroPhoneFrameEl, { rotateY: -8, rotateX: 2, duration: 420, ease: springEase(200, 20, 0.9) });
             }
           });
         }
