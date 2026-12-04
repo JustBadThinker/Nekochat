@@ -24,9 +24,25 @@ NekoChat acts solely as a local client application on your device. **NekoChat ha
 ---
 
 ## 3. Minor Safety Policy (Best-Effort Safeguards)
-Sexual, romantic, suggestive, or explicit roleplay involving anyone under 18—or characters portrayed as minors—is strictly prohibited. NekoChat includes local, best-effort safeguards currently in active development to detect and restrict minor-related sexual content; however, as a BYOK client connecting to external catalogs and third-party models, no automated filter is 100% infallible against deliberate bypasses.
+NekoChat strictly prohibits the creation, generation, solicitation, import, storage, or distribution of sexual or sexually suggestive content involving anyone under the age of 18, including fictional characters who are explicitly or implicitly portrayed as minors.
+
+This prohibition applies regardless of whether the content is fictional, AI-generated, user-created, or imported from external character catalogs.
+
+NekoChat includes local, best-effort safeguards designed to detect and restrict interactions involving minors in sexual or sexually suggestive contexts. These safeguards are intended to reduce the risk of harmful outputs but cannot guarantee detection or prevention in every situation, particularly when users deliberately attempt to bypass them or use third-party models with different safety behaviors.
+
+Users must not attempt to circumvent these safeguards or use NekoChat to facilitate prohibited content.
+
+Ordinary, non-sexual interactions involving minor characters in appropriate fictional contexts are not prohibited by this policy.
 
 ---
 
-## 4. Local Privacy Summary
-Your chats, personas, lorebooks, themes, and API keys stay locally on your device (`SQLite`, `SecureStore`, and local app storage) with no NekoChat account system or telemetry servers. Prompts you send travel directly from your device to the third-party AI provider you configured, governed by that provider's privacy policy.
+## 4. Local Storage, Network Activity & Privacy
+NekoChat is designed as a **local-first application**. Chats, personas, lorebooks, themes, and API keys are stored locally on your device (`SQLite`, `SecureStore`, and local app storage). NekoChat does not operate a centralized chat server or require a NekoChat account.
+
+- **External Services & User-Configured Endpoints:** Certain features communicate with external services at your direction:
+  - *AI Chat & Image Generation:* API requests, prompts, and any attached reference images are sent directly to the AI provider, router, or image endpoint you configure.
+  - *Character Discovery & Themes:* Character discovery retrieves cards and metadata from third-party catalogs (such as Chub.ai and Datacat), and Theme Store imports fetch packs from the URLs you choose.
+  - *Exports & Update Checks:* Exported backups/cards are transferred only to the destination you select, and optional update checks query GitHub Releases.
+- **Crash Reports:** Crash reports are submitted solely through a user-initiated GitHub Issue workflow. Reports do not intentionally include device names, though diagnostic logs may contain technical information and should be reviewed by you before submission.
+- **Text-to-Speech (TTS):** Built-in TTS uses your device's available operating-system speech engine. Any network activity during speech synthesis depends on your selected OS engine and its configuration.
+- **API Key Handling:** NekoChat does not intentionally log or transmit API keys outside the endpoints you configure. API key storage, processing, and logging on third-party provider or router infrastructure are governed by their respective security and privacy policies.
