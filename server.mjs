@@ -218,6 +218,19 @@ class DatacatService {
       });
     }
 
+    // Datacat rate limiting: retry on HTTP 429 using Retry-After / exponential backoff.
+    for (let attempt = 0; res.status === 429 && attempt < 4; attempt++) {
+      const retryAfter = Number(res.headers.get('retry-after'));
+      const waitMs = (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1500 * 2 ** attempt) + Math.floor(Math.random() * 400);
+      console.warn(`[DatacatProxy] 429 from Datacat, retrying in ${Math.round(waitMs)}ms (attempt ${attempt + 1}/4)`);
+      await new Promise((r) => setTimeout(r, Math.min(10000, waitMs)));
+      res = await fetch(`https://datacat.run${endpoint}`, {
+        ...options,
+        headers,
+        signal: options.signal || AbortSignal.timeout(20000),
+      });
+    }
+
     return res;
   }
 

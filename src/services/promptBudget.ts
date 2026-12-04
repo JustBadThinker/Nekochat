@@ -362,10 +362,8 @@ export function estimateTokensRough(text: string): number {
 export function applyPromptMacros(text: string, charName: string, userName: string): string {
   if (!text) return '';
   return text
-    .replace(/\{\{\s*char\s*\}\}/gi, charName)
-    .replace(/\{\{\s*user\s*\}\}/gi, userName)
-    .replace(/<BOT>/g, charName)
-    .replace(/<USER>/g, userName);
+    .replace(/\{\{\s*char\s*\}\}|\[\[\s*char\s*\]\]|<\s*(?:bot|char)\s*>/gi, charName)
+    .replace(/\{\{\s*user\s*\}\}|\[\[\s*user\s*\]\]|<\s*user\s*>/gi, userName);
 }
 
 export interface SimpleTurn {

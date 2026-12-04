@@ -34,6 +34,42 @@ async function fetchWithAbortTimeout(
   }
 }
 
+const DATACAT_MIN_GAP_MS = 450;
+const DATACAT_MAX_RETRIES = 4;
+let datacatQueueTail: Promise<void> = Promise.resolve();
+let datacatLastRequestAt = 0;
+
+const sleepMs = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Serializes Datacat requests with a minimum gap so bursts (SFW batch scan, detail, identify) don't trip 429. */
+function datacatThrottle(): Promise<void> {
+  const slot = datacatQueueTail.then(async () => {
+    const wait = datacatLastRequestAt + DATACAT_MIN_GAP_MS - Date.now();
+    if (wait > 0) await sleepMs(wait);
+    datacatLastRequestAt = Date.now();
+  });
+  datacatQueueTail = slot.catch(() => undefined);
+  return slot;
+}
+
+/** Datacat fetch: throttled, and on HTTP 429 retries with Retry-After / exponential backoff. */
+async function fetchDatacat(url: string, init: RequestInit = {}, timeoutMs = 10000): Promise<Response> {
+  let res: Response | null = null;
+  for (let attempt = 0; attempt <= DATACAT_MAX_RETRIES; attempt++) {
+    await datacatThrottle();
+    res = await fetchWithAbortTimeout(url, init, timeoutMs);
+    if (res.status !== 429) return res;
+    if (attempt === DATACAT_MAX_RETRIES) break;
+    const retryAfter = Number(res.headers?.get?.('Retry-After'));
+    const backoff = Number.isFinite(retryAfter) && retryAfter > 0
+      ? retryAfter * 1000
+      : 1500 * Math.pow(2, attempt);
+    const jitter = Math.floor(Math.random() * 400);
+    await sleepMs(Math.min(10000, backoff) + jitter);
+  }
+  return res as Response;
+}
+
 export interface CommunityCategory {
   label: string;
   value: string;
@@ -150,7 +186,7 @@ class CommunityCatalogService {
       try {
         const rand = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');
         const deviceToken = `anon_${rand}_${Date.now().toString(36)}`;
-        const res = await fetchWithAbortTimeout('https://datacat.run/api/liberator/identify', {
+        const res = await fetchDatacat('https://datacat.run/api/liberator/identify', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -213,7 +249,7 @@ class CommunityCatalogService {
 
       const requestUrl = `https://datacat.run/api/characters/recent-public?${query.toString()}`;
       const runBatchFetch = (token: string) =>
-        fetchWithAbortTimeout(requestUrl, {
+        fetchDatacat(requestUrl, {
           headers: {
             'X-Session-Token': token,
             ...(Platform.OS !== 'web'
@@ -230,7 +266,11 @@ class CommunityCatalogService {
       }
 
       if (!res.ok) {
-        throw new Error(`Direct Datacat query failed (${res.status})`);
+        throw new Error(
+          res.status === 429
+            ? 'Datacat is rate-limiting requests (429). Please wait a few seconds and retry.'
+            : `Direct Datacat query failed (${res.status})`
+        );
       }
 
       const data = await res.json();
@@ -325,7 +365,7 @@ class CommunityCatalogService {
     try {
       const detailUrl = `https://datacat.run/api/characters/${encodeURIComponent(id)}`;
       const runDetailFetch = (token: string) =>
-        fetchWithAbortTimeout(detailUrl, {
+        fetchDatacat(detailUrl, {
           headers: {
             'X-Session-Token': token,
             ...(Platform.OS !== 'web'

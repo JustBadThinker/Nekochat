@@ -215,10 +215,8 @@ function describeHttpError(status: number, body: string, label: string): string 
 export function applyMacros(text: string, charName: string, userName: string): string {
   if (!text) return '';
   return text
-    .replace(/\{\{\s*char\s*\}\}/gi, charName)
-    .replace(/\{\{\s*user\s*\}\}/gi, userName)
-    .replace(/<BOT>/g, charName)
-    .replace(/<USER>/g, userName);
+    .replace(/\{\{\s*char\s*\}\}|\[\[\s*char\s*\]\]|<\s*(?:bot|char)\s*>/gi, charName)
+    .replace(/\{\{\s*user\s*\}\}|\[\[\s*user\s*\]\]|<\s*user\s*>/gi, userName);
 }
 
 export function isErrorMessage(m: ChatMessage): boolean {
@@ -1056,7 +1054,9 @@ export const aiProviderService = {
     // Priority 1: Application-owned safety policy (separated from character & user prompts)
     const sections: string[] = [];
     const sectionBreakdowns: PromptSectionBreakdown[] = [];
-    const pushSection = (label: string, text: string) => {
+    const pushSection = (label: string, rawText: string) => {
+      // Expand {{user}}/{{char}} everywhere (lorebook entries, persona fields, memory, rules), not only character fields.
+      const text = applyMacros(rawText, chatCharName, userName);
       sections.push(text);
       sectionBreakdowns.push({ label, tokens: estimateTokens(text), chars: text.length });
     };
