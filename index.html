@@ -2119,19 +2119,45 @@
         });
       });
 
-      // Phone screenshot switcher
+      // Phone screenshot switcher (preloaded & race-safe)
       var phoneImg = document.getElementById('heroPhoneImg');
       var screenPills = document.querySelectorAll('[data-screen]');
+      var screenCache = {};
+      var screenSwitchSeq = 0;
+      var screenSwitchTimer = null;
+
+      screenPills.forEach(function (pill) {
+        var url = pill.getAttribute('data-screen');
+        if (url && !screenCache[url]) {
+          var pre = new Image();
+          pre.src = url;
+          screenCache[url] = pre;
+        }
+      });
+
       screenPills.forEach(function (pill) {
         pill.addEventListener('click', function () {
           var nextSrc = pill.getAttribute('data-screen');
           var nextAlt = pill.getAttribute('data-alt') || 'NekoChat app screenshot';
-          if (!phoneImg || !nextSrc || phoneImg.getAttribute('src') === nextSrc) return;
+          if (!phoneImg || !nextSrc) return;
+          if (pill.classList.contains('active') && phoneImg.getAttribute('src') === nextSrc) return;
 
-          screenPills.forEach(function (p) { p.classList.remove('active'); });
+          var seq = ++screenSwitchSeq;
+          if (screenSwitchTimer) {
+            window.clearTimeout(screenSwitchTimer);
+            screenSwitchTimer = null;
+          }
+
+          screenPills.forEach(function (p) {
+            p.classList.remove('active');
+            p.setAttribute('aria-selected', 'false');
+          });
           pill.classList.add('active');
+          pill.setAttribute('aria-selected', 'true');
           phoneImg.classList.add('is-fading');
-          window.setTimeout(function () {
+
+          var swapAndReveal = function () {
+            if (seq !== screenSwitchSeq) return;
             phoneImg.setAttribute('src', nextSrc);
             phoneImg.setAttribute('alt', nextAlt);
             phoneImg.classList.remove('is-fading');
@@ -2144,11 +2170,29 @@
               });
               if (swAnim && typeof swAnim.then === 'function') {
                 swAnim.then(function () {
-                  phoneImg.style.opacity = '';
+                  if (seq === screenSwitchSeq) {
+                    phoneImg.style.opacity = '';
+                  }
                 });
               }
             }
-          }, 120);
+          };
+
+          screenSwitchTimer = window.setTimeout(function () {
+            if (seq !== screenSwitchSeq) return;
+            var cached = screenCache[nextSrc];
+            if (cached && cached.complete) {
+              swapAndReveal();
+            } else {
+              var loader = cached || new Image();
+              if (!cached) {
+                loader.src = nextSrc;
+                screenCache[nextSrc] = loader;
+              }
+              loader.addEventListener('load', swapAndReveal, { once: true });
+              loader.addEventListener('error', swapAndReveal, { once: true });
+            }
+          }, 100);
         });
       });
 
