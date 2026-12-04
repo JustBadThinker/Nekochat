@@ -6,6 +6,7 @@
 
 import React, {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -114,32 +115,112 @@ export const ChatComposerBar = React.memo(
     const isJanitor = resolvedComposer ? resolvedComposer === 'classic_pill' : skin.id === 'janitor';
     const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
 
-    const [inputText, setInputText] = useState('');
+    const draftTextRef = useRef('');
+    const [hasDraft, setHasDraft] = useState(false);
+    const [isOocDraft, setIsOocDraft] = useState(false);
+    const [programmaticSeq, setProgrammaticSeq] = useState(0);
     const [composerWidth, setComposerWidth] = useState(340);
     const [showActionDeck, setShowActionDeck] = useState(false);
     const actionDeckAnim = useRef(new Animated.Value(0)).current;
     const [isInputExpanded, setIsInputExpanded] = useState(false);
     const [isInputFocused, setIsInputFocused] = useState(false);
-    const [composerInputHeight, setComposerInputHeight] = useState(34);
     const composerInputRef = useRef<any>(null);
-    const composerExpandAnim = useRef(new Animated.Value(0)).current;
     const janitorMergeAnim = useRef(new Animated.Value(0)).current;
     const bentoDockAnim = useRef(new Animated.Value(0)).current;
     const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const androidBlurReduction = Platform.OS === 'android' ? 5 : 3;
+    const blurTint = contrast.isLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark';
+
+    const actionDeckBlurStyle = useMemo(
+      () => [StyleSheet.absoluteFill, { borderRadius: isJanitor ? 22 : 24 }],
+      [isJanitor]
+    );
+    const janitorMergedBlurStyle = useMemo(
+      () => [StyleSheet.absoluteFill, { borderRadius: 24 }],
+      []
+    );
+    const janitorButtonBlurStyle = useMemo(
+      () => [StyleSheet.absoluteFill, { borderRadius: 21 }],
+      []
+    );
+    const janitorInputBlurStyle = useMemo(
+      () => [StyleSheet.absoluteFill, { borderRadius: 22 }],
+      []
+    );
+    const unifiedGlassBlurStyle = useMemo(
+      () => [StyleSheet.absoluteFill, { borderRadius: skin.inputRadius }],
+      [skin.inputRadius]
+    );
 
     const isJanitorMerged =
       isJanitor &&
-      (isInputFocused || showActionDeck || isInputExpanded || inputText.trim().length > 0);
+      (isInputFocused || showActionDeck || isInputExpanded || hasDraft);
 
     const isBentoActive =
       isNekoBento &&
-      (isInputFocused || showActionDeck || isInputExpanded || inputText.trim().length > 0);
+      (isInputFocused || showActionDeck || isInputExpanded || hasDraft);
+
+    const [janitorBlurPhase, setJanitorBlurPhase] = useState<'separate' | 'both' | 'merged'>(
+      isJanitorMerged ? 'merged' : 'separate'
+    );
 
     const janitorSeparateOpacity = janitorMergeAnim.interpolate({
       inputRange: [0, 1],
       outputRange: [1, 0],
       extrapolate: 'clamp',
     });
+
+    const syncWebTextareaHeight = useCallback((expanded: boolean, textOverride?: string) => {
+      if (Platform.OS !== 'web' || !composerInputRef.current) return;
+      const el = composerInputRef.current as any;
+      if (!el?.style) return;
+      if (expanded) {
+        el.style.height = '196px';
+        return;
+      }
+      const currentVal = textOverride !== undefined ? textOverride : (el.value ?? draftTextRef.current);
+      if (!currentVal) {
+        el.style.height = '34px';
+        return;
+      }
+      el.style.height = '34px';
+      const nextH = Math.max(34, Math.min(200, el.scrollHeight || 34));
+      el.style.height = `${nextH}px`;
+    }, []);
+
+    const updateDraftFlags = useCallback((text: string) => {
+      draftTextRef.current = text;
+      const nextHasDraft = text.trim().length > 0;
+      const nextIsOoc = text.trimStart().toLowerCase().startsWith('[ooc]');
+      setHasDraft(prev => (prev === nextHasDraft ? prev : nextHasDraft));
+      setIsOocDraft(prev => (prev === nextIsOoc ? prev : nextIsOoc));
+    }, []);
+
+    const handleChangeText = useCallback(
+      (text: string) => {
+        updateDraftFlags(text);
+        if (Platform.OS === 'web') {
+          syncWebTextareaHeight(isInputExpanded, text);
+        }
+      },
+      [isInputExpanded, syncWebTextareaHeight, updateDraftFlags]
+    );
+
+    const applyProgrammaticText = useCallback(
+      (nextText: string) => {
+        updateDraftFlags(nextText);
+        if (typeof composerInputRef.current?.setNativeProps === 'function') {
+          composerInputRef.current.setNativeProps({ text: nextText });
+        }
+        if (Platform.OS === 'web' && composerInputRef.current && 'value' in composerInputRef.current) {
+          (composerInputRef.current as any).value = nextText;
+          syncWebTextareaHeight(isInputExpanded, nextText);
+        } else {
+          setProgrammaticSeq(seq => seq + 1);
+        }
+      },
+      [isInputExpanded, syncWebTextareaHeight, updateDraftFlags]
+    );
 
     const scheduleComposerBlur = () => {
       if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
@@ -164,7 +245,12 @@ export const ChatComposerBar = React.memo(
 
     useEffect(() => {
       if (!isJanitor) return;
+      setJanitorBlurPhase('both');
       runComposerAnimation(janitorMergeAnim, isJanitorMerged ? 1 : 0, skin.animation, false);
+      const timer = setTimeout(() => {
+        setJanitorBlurPhase(isJanitorMerged ? 'merged' : 'separate');
+      }, 280);
+      return () => clearTimeout(timer);
     }, [isJanitor, isJanitorMerged, janitorMergeAnim, skin.animation]);
 
     useEffect(() => {
@@ -184,10 +270,10 @@ export const ChatComposerBar = React.memo(
     useImperativeHandle(
       ref,
       () => ({
-        setText: (text: string) => setInputText(text),
+        setText: (text: string) => applyProgrammaticText(text),
         closeActionDeck: () => setShowActionDeck(false),
       }),
-      []
+      [applyProgrammaticText]
     );
 
     useEffect(() => {
@@ -195,37 +281,33 @@ export const ChatComposerBar = React.memo(
     }, [showActionDeck, actionDeckAnim, skin.animation]);
 
     useEffect(() => {
-      if (!inputText) {
-        setComposerInputHeight(34);
-        if (Platform.OS === 'web' && composerInputRef.current) {
-          (composerInputRef.current as any).style.height = '100%';
-        }
-        return;
+      if (Platform.OS === 'web') {
+        syncWebTextareaHeight(isInputExpanded);
       }
-      if (Platform.OS === 'web' && composerInputRef.current && !isInputExpanded) {
-        const el = composerInputRef.current as any;
-        requestAnimationFrame(() => {
-          el.style.height = '34px';
-          const nextH = Math.max(34, Math.min(200, el.scrollHeight));
-          el.style.height = '100%';
-          setComposerInputHeight(nextH);
-        });
-      }
-    }, [inputText, isInputExpanded]);
+    }, [isInputExpanded, programmaticSeq, resolvedComposer, syncWebTextareaHeight]);
 
     const handleToggleInputExpanded = () => {
       const nextExpanded = !isInputExpanded;
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setIsInputExpanded(nextExpanded);
-      runComposerAnimation(composerExpandAnim, nextExpanded ? 1 : 0, skin.animation, false);
+      if (Platform.OS === 'web') {
+        syncWebTextareaHeight(nextExpanded);
+      }
     };
 
     const handlePressSend = () => {
-      const text = inputText.trim();
+      const text = draftTextRef.current.trim();
       if (!text || isStreaming) return;
-      setInputText('');
-      setComposerInputHeight(34);
-      if (Platform.OS === 'web' && composerInputRef.current) {
-        (composerInputRef.current as any).style.height = '34px';
+      composerInputRef.current?.clear?.();
+      if (typeof composerInputRef.current?.setNativeProps === 'function') {
+        composerInputRef.current.setNativeProps({ text: '' });
+      }
+      if (Platform.OS === 'web' && composerInputRef.current && 'value' in composerInputRef.current) {
+        (composerInputRef.current as any).value = '';
+      }
+      updateDraftFlags('');
+      if (Platform.OS === 'web') {
+        syncWebTextareaHeight(isInputExpanded, '');
       }
       setShowActionDeck(false);
       onSend(text);
@@ -252,7 +334,7 @@ export const ChatComposerBar = React.memo(
           >
             <DeskNekoWalker
               containerWidth={composerWidth}
-              isTypingUser={inputText.trim().length > 0}
+              isTypingUser={hasDraft}
               isAiWaiting={isStreaming}
               onPress={onOpenFidget}
               onGrabChange={onNekoGrabChange}
@@ -299,14 +381,16 @@ export const ChatComposerBar = React.memo(
                 overflow: 'hidden',
                 borderRadius: 24,
                 backgroundColor: contrast.isLight
-                  ? palette.bgSurface
+                  ? Platform.OS === 'web'
+                    ? 'rgba(255, 255, 255, 0.56)'
+                    : 'rgba(255, 255, 255, 0.28)'
                   : Platform.OS === 'web'
                     ? 'rgba(18, 20, 30, 0.48)'
-                    : 'rgba(18, 20, 30, 0.42)',
+                    : 'rgba(18, 20, 30, 0.18)',
                 borderColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.26)',
-                borderTopColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.56)',
+                borderTopColor: contrast.isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.56)',
                 borderBottomColor: contrast.isLight ? contrast.borderSubtle : 'rgba(0, 0, 0, 0.35)',
-                elevation: 16,
+                elevation: Platform.OS === 'android' ? 0 : 16,
                 ...(Platform.OS === 'web'
                   ? ({ backdropFilter: 'blur(26px) saturate(190%)' } as any)
                   : null),
@@ -359,12 +443,12 @@ export const ChatComposerBar = React.memo(
           >
             {(isIosGlass || isJanitor) && Platform.OS !== 'web' && (
               <SafeBlurView
-                intensity={Platform.OS === 'android' ? 75 : 55}
-                blurReductionFactor={3}
-                tint="dark"
+                intensity={Platform.OS === 'android' ? 62 : 55}
+                blurReductionFactor={androidBlurReduction}
+                tint={blurTint}
                 blurMethod="dimezisBlurViewSdk31Plus"
                 blurTarget={blurTargetRef}
-                style={[StyleSheet.absoluteFill, { borderRadius: isJanitor ? 22 : 24 }]}
+                style={actionDeckBlurStyle}
                 pointerEvents="none"
               />
             )}
@@ -405,14 +489,15 @@ export const ChatComposerBar = React.memo(
                     borderColor: 'rgba(255, 255, 255, 0.14)',
                     borderTopColor: 'rgba(255, 255, 255, 0.26)',
                   },
-                  inputText.trim().toLowerCase().startsWith('[ooc]') && {
+                  isOocDraft && {
                     borderColor: `rgba(${palette.accentRgb}, 0.55)`,
                     backgroundColor: `rgba(${palette.accentRgb}, 0.1)`,
                   },
                 ]}
                 onPress={() => {
-                  setInputText(prev =>
-                    prev.trim().toLowerCase().startsWith('[ooc]')
+                  const prev = draftTextRef.current;
+                  applyProgrammaticText(
+                    prev.trimStart().toLowerCase().startsWith('[ooc]')
                       ? prev.replace(/^\[ooc\]\s*/i, '')
                       : `[ooc] ${prev}`
                   );
@@ -426,7 +511,7 @@ export const ChatComposerBar = React.memo(
                 <View style={{ flex: 1 }}>
                   <Text style={styles.actionGridTitle}>OOC</Text>
                   <Text style={styles.actionGridSub} numberOfLines={1}>
-                    {inputText.trim().toLowerCase().startsWith('[ooc]') ? 'Active in draft' : 'Note to AI'}
+                    {isOocDraft ? 'Active in draft' : 'Note to AI'}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -440,13 +525,13 @@ export const ChatComposerBar = React.memo(
                     borderColor: 'rgba(255, 255, 255, 0.14)',
                     borderTopColor: 'rgba(255, 255, 255, 0.26)',
                   },
-                  (!inputText.trim() || isRefining) && { opacity: 0.55 },
+                  (!hasDraft || isRefining) && { opacity: 0.55 },
                 ]}
                 onPress={() => {
                   setShowActionDeck(false);
-                  onRefine('refine', inputText);
+                  onRefine('refine', draftTextRef.current);
                 }}
-                disabled={!inputText.trim() || isRefining}
+                disabled={!hasDraft || isRefining}
                 activeOpacity={0.8}
               >
                 <View style={[styles.actionGridIconBox, { backgroundColor: `rgba(${palette.accentRgb}, 0.14)` }]}>
@@ -457,7 +542,7 @@ export const ChatComposerBar = React.memo(
                     {isRefining && refineMode === 'refine' ? 'Refining...' : 'Refine Text'}
                   </Text>
                   <Text style={styles.actionGridSub} numberOfLines={1}>
-                    {inputText.trim() ? 'Polish your draft' : 'Type draft first'}
+                    {hasDraft ? 'Polish your draft' : 'Type draft first'}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -475,7 +560,7 @@ export const ChatComposerBar = React.memo(
                 ]}
                 onPress={() => {
                   setShowActionDeck(false);
-                  onRefine('write', inputText);
+                  onRefine('write', draftTextRef.current);
                 }}
                 disabled={isRefining}
                 activeOpacity={0.8}
@@ -599,18 +684,18 @@ export const ChatComposerBar = React.memo(
                 : null),
             }}
           >
-            {Platform.OS !== 'web' && (
+            {Platform.OS !== 'web' && janitorBlurPhase !== 'separate' && (
               <Animated.View
                 pointerEvents="none"
                 style={[StyleSheet.absoluteFill, { opacity: janitorMergeAnim }]}
               >
                 <SafeBlurView
-                  intensity={Platform.OS === 'android' ? 75 : 55}
-                  blurReductionFactor={3}
-                  tint="dark"
+                  intensity={Platform.OS === 'android' ? 62 : 55}
+                  blurReductionFactor={androidBlurReduction}
+                  tint={blurTint}
                   blurMethod="dimezisBlurViewSdk31Plus"
                   blurTarget={blurTargetRef}
-                  style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+                  style={janitorMergedBlurStyle}
                   pointerEvents="none"
                 />
               </Animated.View>
@@ -635,7 +720,7 @@ export const ChatComposerBar = React.memo(
                     : janitorMergeAnim.interpolate({
                         inputRange: [0, 1],
                         outputRange: [
-                          Platform.OS === 'web' ? 'rgba(24, 24, 28, 0.56)' : 'rgba(24, 24, 28, 0.44)',
+                          Platform.OS === 'web' ? 'rgba(24, 24, 28, 0.56)' : 'rgba(24, 24, 28, 0.24)',
                           'rgba(255, 255, 255, 0.08)',
                         ],
                         extrapolate: 'clamp',
@@ -650,18 +735,18 @@ export const ChatComposerBar = React.memo(
                     : null),
                 }}
               >
-                {Platform.OS !== 'web' && (
+                {Platform.OS !== 'web' && janitorBlurPhase !== 'merged' && (
                   <Animated.View
                     pointerEvents="none"
                     style={[StyleSheet.absoluteFill, { opacity: janitorSeparateOpacity }]}
                   >
                     <SafeBlurView
-                      intensity={Platform.OS === 'android' ? 75 : 55}
-                      blurReductionFactor={3}
-                      tint="dark"
+                      intensity={Platform.OS === 'android' ? 62 : 55}
+                      blurReductionFactor={androidBlurReduction}
+                      tint={blurTint}
                       blurMethod="dimezisBlurViewSdk31Plus"
                       blurTarget={blurTargetRef}
-                      style={[StyleSheet.absoluteFill, { borderRadius: 21 }]}
+                      style={janitorButtonBlurStyle}
                       pointerEvents="none"
                     />
                   </Animated.View>
@@ -720,7 +805,7 @@ export const ChatComposerBar = React.memo(
                   backgroundColor: janitorMergeAnim.interpolate({
                     inputRange: [0, 1],
                     outputRange: [
-                      Platform.OS === 'web' ? 'rgba(24, 24, 28, 0.56)' : 'rgba(24, 24, 28, 0.44)',
+                      Platform.OS === 'web' ? 'rgba(24, 24, 28, 0.56)' : 'rgba(24, 24, 28, 0.24)',
                       'rgba(24, 24, 28, 0)',
                     ],
                     extrapolate: 'clamp',
@@ -740,66 +825,42 @@ export const ChatComposerBar = React.memo(
                     : null),
                 }}
               >
-                {Platform.OS !== 'web' && (
+                {Platform.OS !== 'web' && janitorBlurPhase !== 'merged' && (
                   <Animated.View
                     pointerEvents="none"
                     style={[StyleSheet.absoluteFill, { opacity: janitorSeparateOpacity }]}
                   >
                     <SafeBlurView
-                      intensity={Platform.OS === 'android' ? 75 : 55}
-                      blurReductionFactor={3}
-                      tint="dark"
+                      intensity={Platform.OS === 'android' ? 62 : 55}
+                      blurReductionFactor={androidBlurReduction}
+                      tint={blurTint}
                       blurMethod="dimezisBlurViewSdk31Plus"
                       blurTarget={blurTargetRef}
-                      style={[StyleSheet.absoluteFill, { borderRadius: 22 }]}
+                      style={janitorInputBlurStyle}
                       pointerEvents="none"
                     />
                   </Animated.View>
                 )}
-                <Animated.View
-                  style={{
-                    height: composerExpandAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [Math.max(40, inputText ? composerInputHeight + 6 : 40), 196],
-                    }),
-                    overflow: 'hidden',
+                <TextInput
+                  key={`janitor-${programmaticSeq}`}
+                  ref={composerInputRef}
+                  style={[
+                    styles.unifiedTextInput,
+                    isInputExpanded
+                      ? { height: 196, minHeight: 196, maxHeight: 196, paddingVertical: 9, textAlignVertical: 'top' }
+                      : { minHeight: 40, maxHeight: 200, paddingVertical: 9, textAlignVertical: 'center' },
+                  ]}
+                  placeholder="Message here..."
+                  placeholderTextColor={contrast.textMuted}
+                  defaultValue={draftTextRef.current}
+                  onFocus={() => {
+                    cancelComposerBlur();
+                    setIsInputFocused(true);
                   }}
-                >
-                  <TextInput
-                    ref={composerInputRef}
-                    style={[
-                      styles.unifiedTextInput,
-                      {
-                        height: '100%',
-                        maxHeight: undefined,
-                        paddingVertical: 9,
-                        textAlignVertical: isInputExpanded || composerInputHeight > 44 ? 'top' : 'center',
-                      },
-                    ]}
-                    placeholder="Message here..."
-                    placeholderTextColor={contrast.textMuted}
-                    value={inputText}
-                    numberOfLines={Platform.OS === 'web' && !isInputExpanded ? 1 : undefined}
-                    onFocus={() => {
-                      cancelComposerBlur();
-                      setIsInputFocused(true);
-                    }}
-                    onBlur={scheduleComposerBlur}
-                    onChangeText={setInputText}
-                    onContentSizeChange={e => {
-                      if (Platform.OS === 'web') return;
-                      if (!inputText) {
-                        setComposerInputHeight(34);
-                        return;
-                      }
-                      const h = e.nativeEvent.contentSize?.height || 34;
-                      setComposerInputHeight(Math.max(34, Math.min(200, Math.ceil(h))));
-                    }}
-                    scrollEnabled={isInputExpanded || composerInputHeight >= 200}
-                    multiline
-                    textAlignVertical={isInputExpanded || composerInputHeight > 44 ? 'top' : 'center'}
-                  />
-                </Animated.View>
+                  onBlur={scheduleComposerBlur}
+                  onChangeText={handleChangeText}
+                  multiline
+                />
               </Animated.View>
 
               <Animated.View
@@ -837,11 +898,11 @@ export const ChatComposerBar = React.memo(
                       backgroundColor: palette.accent,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      opacity: inputText.trim() ? 1 : 0.45,
+                      opacity: hasDraft ? 1 : 0.45,
                     }}
                     onPressIn={cancelComposerBlur}
                     onPress={handlePressSend}
-                    disabled={!inputText.trim()}
+                    disabled={!hasDraft}
                     activeOpacity={0.8}
                     accessibilityLabel="Send message"
                   >
@@ -1002,51 +1063,28 @@ export const ChatComposerBar = React.memo(
                   )}
                 </TouchableOpacity>
 
-                <Animated.View
-                  style={{
-                    flex: 1,
-                    height: composerExpandAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [Math.max(34, inputText ? composerInputHeight : 34), 196],
-                    }),
-                    overflow: 'hidden',
-                  }}
-                >
+                <View style={{ flex: 1 }}>
                   <TextInput
+                    key={`bento-${programmaticSeq}`}
                     ref={composerInputRef}
                     style={[
                       styles.unifiedTextInput,
-                      {
-                        height: '100%',
-                        maxHeight: undefined,
-                        paddingVertical: 7,
-                        textAlignVertical: isInputExpanded || composerInputHeight > 44 ? 'top' : 'center',
-                      },
+                      isInputExpanded
+                        ? { height: 196, minHeight: 196, maxHeight: 196, paddingVertical: 7, textAlignVertical: 'top' }
+                        : { minHeight: 34, maxHeight: 200, paddingVertical: 7, textAlignVertical: 'center' },
                     ]}
                     placeholder="Message or *action*..."
                     placeholderTextColor={contrast.textMuted}
-                    value={inputText}
-                    numberOfLines={Platform.OS === 'web' && !isInputExpanded ? 1 : undefined}
+                    defaultValue={draftTextRef.current}
                     onFocus={() => {
                       cancelComposerBlur();
                       setIsInputFocused(true);
                     }}
                     onBlur={scheduleComposerBlur}
-                    onChangeText={setInputText}
-                    onContentSizeChange={e => {
-                      if (Platform.OS === 'web') return;
-                      if (!inputText) {
-                        setComposerInputHeight(34);
-                        return;
-                      }
-                      const h = e.nativeEvent.contentSize?.height || 34;
-                      setComposerInputHeight(Math.max(34, Math.min(200, Math.ceil(h))));
-                    }}
-                    scrollEnabled={isInputExpanded || composerInputHeight >= 200}
+                    onChangeText={handleChangeText}
                     multiline
-                    textAlignVertical={isInputExpanded || composerInputHeight > 44 ? 'top' : 'center'}
                   />
-                </Animated.View>
+                </View>
               </View>
 
               {/* Row 2: Tactile Sub-Dock ([Persona Chip]) */}
@@ -1134,24 +1172,19 @@ export const ChatComposerBar = React.memo(
                   <Square size={16} color="#FFFFFF" fill="#FFFFFF" />
                 </TouchableOpacity>
               ) : (
-                (() => {
-                  const hasDraft = inputText.trim().length > 0;
-                  return (
-                    <TouchableOpacity
-                      style={[styles.bentoSendKeycap, hasDraft && styles.bentoSendKeycapActive]}
-                      onPressIn={cancelComposerBlur}
-                      onPress={handlePressSend}
-                      disabled={!hasDraft}
-                      activeOpacity={0.8}
-                      accessibilityLabel="Send message"
-                    >
-                      <Send
-                        size={17}
-                        color={hasDraft ? palette.bgDark : `rgba(${palette.accentRgb}, 0.55)`}
-                      />
-                    </TouchableOpacity>
-                  );
-                })()
+                <TouchableOpacity
+                  style={[styles.bentoSendKeycap, hasDraft && styles.bentoSendKeycapActive]}
+                  onPressIn={cancelComposerBlur}
+                  onPress={handlePressSend}
+                  disabled={!hasDraft}
+                  activeOpacity={0.8}
+                  accessibilityLabel="Send message"
+                >
+                  <Send
+                    size={17}
+                    color={hasDraft ? palette.bgDark : `rgba(${palette.accentRgb}, 0.55)`}
+                  />
+                </TouchableOpacity>
               )}
 
               <Animated.View
@@ -1197,20 +1230,25 @@ export const ChatComposerBar = React.memo(
             styles.unifiedComposerCard,
             getInputSurfaceStyle(palette, skin),
             {
-              backgroundColor:
-                isIosGlass && !contrast.isLight
+              backgroundColor: isIosGlass
+                ? contrast.isLight
                   ? Platform.OS === 'web'
+                    ? 'rgba(255, 255, 255, 0.56)'
+                    : 'rgba(255, 255, 255, 0.24)'
+                  : Platform.OS === 'web'
                     ? 'rgba(18, 20, 30, 0.38)'
-                    : 'rgba(18, 20, 30, 0.28)'
-                  : isM3
-                    ? getM3TonalContainer(palette, 'high')
-                    : getSurfaceBg(palette, skin),
+                    : 'rgba(18, 20, 30, 0.16)'
+                : isM3
+                  ? getM3TonalContainer(palette, 'high')
+                  : getSurfaceBg(palette, skin),
               ...(!skin.surfaceOverrides?.cardBorderColor
                 ? {
                     borderColor: isJanitor
                       ? contrast.borderSubtle
-                      : isIosGlass && !contrast.isLight
-                        ? 'rgba(255, 255, 255, 0.28)'
+                      : isIosGlass
+                        ? contrast.isLight
+                          ? contrast.borderSubtle
+                          : 'rgba(255, 255, 255, 0.28)'
                         : contrast.borderSubtle,
                   }
                 : null),
@@ -1231,27 +1269,26 @@ export const ChatComposerBar = React.memo(
               shadowOffset: { width: 0, height: 4 },
               elevation: 6,
             },
-            isIosGlass &&
-              !contrast.isLight && {
-                overflow: 'hidden',
-                borderTopColor: 'rgba(255, 255, 255, 0.60)',
-                borderBottomColor: 'rgba(255, 255, 255, 0.12)',
-                elevation: 14,
-                ...(Platform.OS === 'web'
-                  ? ({ backdropFilter: 'blur(26px) saturate(190%)' } as any)
-                  : null),
-              },
+            isIosGlass && {
+              overflow: 'hidden',
+              borderTopColor: contrast.isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(255, 255, 255, 0.60)',
+              borderBottomColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.12)',
+              elevation: Platform.OS === 'android' ? 0 : 14,
+              ...(Platform.OS === 'web'
+                ? ({ backdropFilter: 'blur(26px) saturate(190%)' } as any)
+                : null),
+            },
             isInputExpanded && { borderColor: palette.accent },
           ]}
         >
-          {isIosGlass && !contrast.isLight && Platform.OS !== 'web' && (
+          {isIosGlass && Platform.OS !== 'web' && (
             <SafeBlurView
-              intensity={Platform.OS === 'android' ? 75 : 55}
-              blurReductionFactor={3}
-              tint="dark"
+              intensity={Platform.OS === 'android' ? 62 : 55}
+              blurReductionFactor={androidBlurReduction}
+              tint={blurTint}
               blurMethod="dimezisBlurViewSdk31Plus"
               blurTarget={blurTargetRef}
-              style={[StyleSheet.absoluteFill, { borderRadius: skin.inputRadius }]}
+              style={unifiedGlassBlurStyle}
               pointerEvents="none"
             />
           )}
@@ -1281,49 +1318,31 @@ export const ChatComposerBar = React.memo(
               />
             </>
           )}
-          <Animated.View
-            style={{
-              height: composerExpandAnim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [inputText ? composerInputHeight : 34, 196],
-              }),
-              overflow: 'hidden',
+          <TextInput
+            key={`unified-${programmaticSeq}`}
+            ref={composerInputRef}
+            style={[
+              styles.unifiedTextInput,
+              isInputExpanded
+                ? { height: 196, minHeight: 196, maxHeight: 196 }
+                : { minHeight: 34, maxHeight: 200 },
+            ]}
+            placeholder={`${t('chat.typeMessage')} (*actions*, "dialogue")`}
+            placeholderTextColor={contrast.textMuted}
+            defaultValue={draftTextRef.current}
+            onChangeText={handleChangeText}
+            onKeyPress={e => {
+              if (Platform.OS !== 'web') return;
+              const key = (e.nativeEvent as { key?: string; shiftKey?: boolean }).key;
+              const shift = (e.nativeEvent as { shiftKey?: boolean }).shiftKey;
+              if (key === 'Enter' && !shift) {
+                (e as { preventDefault?: () => void }).preventDefault?.();
+                handlePressSend();
+              }
             }}
-          >
-            <TextInput
-              ref={composerInputRef}
-              style={[
-                styles.unifiedTextInput,
-                { height: '100%', maxHeight: undefined },
-              ]}
-              placeholder={`${t('chat.typeMessage')} (*actions*, "dialogue")`}
-              placeholderTextColor={contrast.textMuted}
-              value={inputText}
-              numberOfLines={Platform.OS === 'web' && !isInputExpanded ? 1 : undefined}
-              onChangeText={setInputText}
-              onKeyPress={e => {
-                if (Platform.OS !== 'web') return;
-                const key = (e.nativeEvent as { key?: string; shiftKey?: boolean }).key;
-                const shift = (e.nativeEvent as { shiftKey?: boolean }).shiftKey;
-                if (key === 'Enter' && !shift) {
-                  (e as { preventDefault?: () => void }).preventDefault?.();
-                  handlePressSend();
-                }
-              }}
-              onContentSizeChange={e => {
-                if (Platform.OS === 'web') return;
-                if (!inputText) {
-                  setComposerInputHeight(34);
-                  return;
-                }
-                const h = e.nativeEvent.contentSize?.height || 34;
-                setComposerInputHeight(Math.max(34, Math.min(200, Math.ceil(h))));
-              }}
-              scrollEnabled={isInputExpanded || composerInputHeight >= 200}
-              multiline
-              textAlignVertical="top"
-            />
-          </Animated.View>
+            multiline
+            textAlignVertical="top"
+          />
 
           {/* Bottom Inner Control Dock (+ | [Avatar Name v] ... [Expand] [Send]) */}
           <View style={styles.composerControlRow}>
@@ -1486,10 +1505,10 @@ export const ChatComposerBar = React.memo(
                     styles.sendBtnLime,
                     getButtonSurfaceStyle(palette, skin, true),
                     isM3 && { minWidth: 42, height: 36 },
-                    !inputText.trim() && styles.sendBtnDisabled,
+                    !hasDraft && styles.sendBtnDisabled,
                   ]}
                   onPress={handlePressSend}
-                  disabled={!inputText.trim()}
+                  disabled={!hasDraft}
                   activeOpacity={0.8}
                   accessibilityLabel="Send message"
                 >

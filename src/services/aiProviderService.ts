@@ -19,11 +19,17 @@ import { matchLorebookEntriesWithDiagnostics } from './lorebookService';
 import { getDefaultLanguagePrompt } from '../i18n/translations';
 import {
   APPLICATION_SAFETY_POLICY,
+  NARRATIVE_FICTION_FRAMING,
+  type ResponseLengthMode,
   applyPromptMacros,
+  buildCharacterIdentitySection,
   buildGeminiRequestBody,
   buildOpenAiChatPayload,
   buildTurns,
+  getResponseLengthDirective,
+  isRedundantPromptSection,
   normalizeEndpointIdentity,
+  normalizeResponseLength,
   resolveContextBudget,
 } from './promptBudget';
 import { readOpenAiStream } from './openAiStream';
@@ -1027,6 +1033,7 @@ export const aiProviderService = {
       memory?: string;
       extraContext?: string;
       tokenOptimizer?: TokenOptimizerLevel;
+      responseLength?: ResponseLengthMode;
     }
   ): Promise<void> {
     this.abortGeneration();
@@ -1054,6 +1061,9 @@ export const aiProviderService = {
       sectionBreakdowns.push({ label, tokens: estimateTokens(text), chars: text.length });
     };
     pushSection('Safety Policy', APPLICATION_SAFETY_POLICY);
+    if (!isOoc) {
+      pushSection('Creative Fiction Context', NARRATIVE_FICTION_FRAMING);
+    }
 
     // Lorebook / JanitorAI Script keyword matching (merges character + persona attached IDs)
     let lorebookSummary = 'Lorebooks: none loaded';
@@ -1103,12 +1113,30 @@ export const aiProviderService = {
       );
     }
 
+    const strippedPersonality = stripPromptText(
+      applyMacros(character.personality || '', chatCharName, userName),
+      optimizerLevel
+    );
+    const strippedBackground = stripPromptText(
+      applyMacros(character.background || '', chatCharName, userName),
+      optimizerLevel
+    );
+    const strippedDescription = stripPromptText(
+      applyMacros(character.description || '', chatCharName, userName),
+      optimizerLevel
+    );
+    const strippedBackstory = strippedBackground || strippedDescription;
+
     pushSection(
       'Character Identity',
-      `You are roleplaying as ${chatCharName}.\n` +
-      `Identity: ${applyMacros(character.name, chatCharName, userName)} (${applyMacros(character.tagline || '', chatCharName, userName)})\n` +
-      `Personality: ${stripPromptText(applyMacros(character.personality || '', chatCharName, userName), optimizerLevel)}\n` +
-      `Backstory: ${stripPromptText(applyMacros(character.background || character.description || '', chatCharName, userName), optimizerLevel)}`
+      buildCharacterIdentitySection({
+        chatCharName,
+        name: applyMacros(character.name, chatCharName, userName),
+        tagline: applyMacros(character.tagline || '', chatCharName, userName),
+        personality: strippedPersonality,
+        background: strippedBackground,
+        description: strippedDescription,
+      })
     );
 
     if (character.exampleDialogue && character.exampleDialogue.trim()) {
@@ -1134,16 +1162,26 @@ export const aiProviderService = {
         }`
       );
     } else if (character.scenario) {
-      pushSection(
-        'Scenario Context',
-        `[SCENARIO CONTEXT]\n${stripPromptText(applyMacros(character.scenario, chatCharName, userName), optimizerLevel)}`
+      const strippedScenario = stripPromptText(
+        applyMacros(character.scenario, chatCharName, userName),
+        optimizerLevel
       );
+      if (!isRedundantPromptSection(strippedScenario, [strippedPersonality, strippedBackstory])) {
+        pushSection(
+          'Scenario Context',
+          `[SCENARIO CONTEXT]\n${strippedScenario}`
+        );
+      }
     }
 
-    if (options?.extraContext && options.extraContext.trim()) {
+    const expandedExtraContext =
+      options?.extraContext && options.extraContext.trim()
+        ? applyMacros(options.extraContext.trim(), chatCharName, userName)
+        : '';
+    if (expandedExtraContext) {
       pushSection(
         'Chat Custom Rules',
-        `[CHAT CUSTOM RULES & OVERRIDES]\n${applyMacros(options.extraContext.trim(), chatCharName, userName)}`
+        `[CHAT CUSTOM RULES & OVERRIDES]\n${expandedExtraContext}`
       );
     }
 
@@ -1213,10 +1251,13 @@ export const aiProviderService = {
     }
 
     if (config.customPrompt && config.customPrompt.trim()) {
-      pushSection(
-        'User System Prompt',
-        `[USER SYSTEM PROMPT]\n${applyMacros(config.customPrompt.trim(), chatCharName, userName)}`
-      );
+      const expandedCustomPrompt = applyMacros(config.customPrompt.trim(), chatCharName, userName);
+      if (!isRedundantPromptSection(expandedCustomPrompt, [expandedExtraContext])) {
+        pushSection(
+          'User System Prompt',
+          `[USER SYSTEM PROMPT]\n${expandedCustomPrompt}`
+        );
+      }
     }
 
     try {
@@ -1277,6 +1318,10 @@ export const aiProviderService = {
         `- Bold emphasis, key sounds, or dramatic words ONLY in **double asterisks** (never use ***triple asterisks***).\n` +
         `- System readouts, notes, or \`inline code\` in \`backticks\`.\n` +
         `- Do not speak or act on behalf of ${userName}.`
+      );
+      pushSection(
+        'Response Length',
+        getResponseLengthDirective(normalizeResponseLength(options?.responseLength))
       );
     }
 

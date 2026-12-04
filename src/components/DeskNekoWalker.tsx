@@ -48,13 +48,13 @@ const FRAME_SIZE = 44;
  * Walking, Paw-Licking & Typing-Reactive Desk Neko perched on top of the input box.
  * Never auto-opens the game; tapping her opens the InlineWaitFidget card.
  */
-export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
+export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = React.memo(function DeskNekoWalker({
   containerWidth,
   isTypingUser,
   isAiWaiting,
   onPress,
   onGrabChange,
-}) => {
+}) {
   const { palette } = useTheme();
   const styles = useMemo(() => createStyles(palette), [palette]);
   const [action, setAction] = useState<DeskAction>('idle');
@@ -85,23 +85,15 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
   const dragStartRef = useRef({ x: 28, y: 0 });
   const recentMovesRef = useRef<{ dx: number; dy: number; t: number }[]>([]);
 
-  // Autonomous behavior loop when neither typing nor waiting
+  // Cleanup timers/animations on unmount without continuous 120Hz listener traffic
   useEffect(() => {
-    const idX = posX.addListener(({ value }) => {
-      currentXRef.current = value;
-    });
-    const idY = bounceY.addListener(({ value }) => {
-      currentYRef.current = value;
-    });
     return () => {
-      posX.removeListener(idX);
-      bounceY.removeListener(idY);
       if (throwRafRef.current !== null) cancelAnimationFrame(throwRafRef.current);
       walkAnimRef.current?.stop();
       landingAnimRef.current?.stop();
       onGrabChangeRef.current?.(false);
     };
-  }, [posX, bounceY]);
+  }, []);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -149,6 +141,8 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
         if (Math.abs(gesture.dx) > 4) {
           setFacing(gesture.dx >= 0 ? 1 : -1);
         }
+        currentXRef.current = nextX;
+        currentYRef.current = nextY;
         posX.setValue(nextX);
         bounceY.setValue(nextY);
         if (nextY < -12) {
@@ -212,6 +206,8 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
           }
 
           if (y >= 0) {
+            currentXRef.current = x;
+            currentYRef.current = 0;
             posX.setValue(x);
             bounceY.setValue(0);
             throwRafRef.current = null;
@@ -221,6 +217,8 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
             return;
           }
 
+          currentXRef.current = x;
+          currentYRef.current = y;
           posX.setValue(x);
           bounceY.setValue(y);
           pillowXAnim.setValue(x);
@@ -238,6 +236,7 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
           tension: 160,
           useNativeDriver: true,
         }).start(({ finished }) => {
+          currentYRef.current = 0;
           if (finished && !isGrabbedRef.current) {
             setAction('landing');
           }
@@ -254,6 +253,7 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
       walkAnimRef.current?.stop();
       setAction('curious');
       bounceY.setValue(-4);
+      currentYRef.current = 0;
       Animated.spring(bounceY, {
         toValue: 0,
         friction: 5,
@@ -331,6 +331,7 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
           walkAnimRef.current = anim;
           anim.start(({ finished }) => {
             if (finished) {
+              currentXRef.current = targetX;
               setAction('idle');
             }
           });
@@ -630,7 +631,7 @@ export const DeskNekoWalker: React.FC<DeskNekoWalkerProps> = ({
       </Animated.View>
     </View>
   );
-};
+});
 
 const createStyles = (palette: ThemePalette) => StyleSheet.create({
   rail: {

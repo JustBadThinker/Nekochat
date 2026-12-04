@@ -13,7 +13,7 @@
  * - Novel Mode & Bubble Mode layout
  */
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -126,6 +126,7 @@ import { aiProviderService, extractCleanCharacterName } from '../services/aiProv
 import { storageService } from '../services/storageService';
 import { getSqliteConversationRepository, resolveBranchCheckpointState } from '../services/sqliteDatabase';
 import { RECENT_RAW_OVERLAP_TURNS, selectPromptHistoryWithMemory } from '../services/memoryRecall';
+import { normalizeResponseLength, type ResponseLengthMode } from '../services/promptBudget';
 import { DeveloperInspectorModal, InspectorTab } from '../components/DeveloperInspectorModal';
 import {
   CastCandidateSuggestion,
@@ -152,6 +153,19 @@ import {
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+function useDeferredModalMount(visible: boolean, delayMs = 280): boolean {
+  const [mounted, setMounted] = useState(visible);
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      return;
+    }
+    const timer = setTimeout(() => setMounted(false), delayMs);
+    return () => clearTimeout(timer);
+  }, [visible, delayMs]);
+  return visible || mounted;
 }
 
 interface ChatRoomScreenProps {
@@ -323,7 +337,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const [showAdvancedControls, setShowAdvancedControls] = useState(false);
   const [attachedLorebookIds, setAttachedLorebookIds] = useState<string[]>(character.lorebookIds || []);
   const [helpLorebookVisible, setHelpLorebookVisible] = useState(false);
-  const [responseLength, setResponseLength] = useState<'standard' | 'shorter'>('standard');
+  const [responseLength, setResponseLength] = useState<ResponseLengthMode>('balanced');
   const [tokenOptimizerLevel, setTokenOptimizerLevel] = useState<TokenOptimizerLevel>('off');
   const [chatCurrency, setChatCurrency] = useState<TokenCurrency>('IDR');
   const [prefillEnabled, setPrefillEnabled] = useState(false);
@@ -374,6 +388,13 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   // Quick Persona Switcher State (Dynamic from storage)
   const [showPersonaModal, setShowPersonaModal] = useState(false);
   const [allPersonas, setAllPersonas] = useState<Persona[]>(personas || []);
+  const castSheetMounted = useDeferredModalMount(showCastSheet);
+  const sessionModalMounted = useDeferredModalMount(showSessionModal);
+  const scenarioModalMounted = useDeferredModalMount(showScenarioModal);
+  const imageModalMounted = useDeferredModalMount(showImageModal);
+  const personaModalMounted = useDeferredModalMount(showPersonaModal);
+  const characterCardModalMounted = useDeferredModalMount(showCharacterCardModal);
+  const chatControlModalMounted = useDeferredModalMount(showChatControlModal);
 
   const composerRef = useRef<ChatComposerBarHandle | null>(null);
   const chatBlurTargetRef = useRef<React.ComponentRef<typeof View> | null>(null);
@@ -383,6 +404,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const scrollViewRef = useRef<any>(null);
   const lastStreamFlushRef = useRef<number>(0);
   const isNearBottomRef = useRef(true);
+  const userDraggingRef = useRef(false);
+  const lastListScrollYRef = useRef(0);
   const prevMsgCountRef = useRef(0);
   const initialScrollSettledRef = useRef(false);
   const chatListOpacity = useRef(new Animated.Value(0)).current;
@@ -505,7 +528,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   // Load per-character settings whenever character.id changes (resetting defaults first)
   useEffect(() => {
     let cancelled = false;
-    setResponseLength('standard');
+    setResponseLength('balanced');
     setTokenOptimizerLevel('off');
     setChatTemperature(0.7);
     setChatMaxTokens(512);
@@ -522,7 +545,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       if (cancelled || !raw) return;
       try {
         const s = JSON.parse(raw);
-        if (s.responseLength === 'standard' || s.responseLength === 'shorter') setResponseLength(s.responseLength);
+        if (s.responseLength) setResponseLength(normalizeResponseLength(s.responseLength));
         if (
           s.tokenOptimizer === 'off' ||
           s.tokenOptimizer === 'easy' ||
@@ -907,7 +930,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   };
 
   const persistChatSettings = async (overrides: Partial<{
-    responseLength: 'standard' | 'shorter';
+    responseLength: ResponseLengthMode;
     temperature: number;
     maxTokens: number;
     prefillEnabled: boolean;
@@ -973,9 +996,6 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const buildExtraContext = () =>
     [
       customPrompt.trim() ? `[Custom Chat Rules & Prompt: ${customPrompt.trim()}]` : '',
-      responseLength === 'shorter'
-        ? '[Response Length: Shorter — keep replies concise and minimum length, maximum 5 paragraphs.]'
-        : '[Response Length: Standard — write rich, detailed roleplay replies of 6 to 9 well-paced paragraphs.]',
       forbiddenWords.length > 0
         ? `[Avoid using these words or phrases: ${forbiddenWords.join(', ')}]`
         : '',
@@ -994,9 +1014,9 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         ? chatModel.trim()
         : baseCfg.model || baseCfg.defaultModel || 'gpt-4o-mini';
     const rawTokens = chatMaxTokens === 0 ? 0 : (chatMaxTokens ?? baseCfg.maxTokens ?? 4096);
-    const effectiveTokens = responseLength === 'shorter' ? (rawTokens > 0 ? Math.min(rawTokens, 950) : 950) : rawTokens;
+    const effectiveTokens = responseLength === 'concise' ? (rawTokens > 0 ? Math.min(rawTokens, 650) : 650) : rawTokens;
     const isPerChatOverride =
-      responseLength === 'shorter' ||
+      responseLength === 'concise' ||
       (typeof chatMaxTokens === 'number' && chatMaxTokens !== (baseCfg.maxTokens ?? 4096));
     return {
       ...baseCfg,
@@ -1623,6 +1643,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       setCastCandidate(candidates[0]);
     }
 
+    isNearBottomRef.current = true;
     setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
 
     await triggerAiStream(updated, text);
@@ -1713,7 +1734,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   m.id === assistantPlaceholderId ? { ...m, content: snapshot } : m
                 )
               );
-              if (autoScrollEnabled) {
+              if (autoScrollEnabled && isNearBottomRef.current && !userDraggingRef.current) {
                 scrollViewRef.current?.scrollToEnd({ animated: false });
               }
             }
@@ -1881,7 +1902,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           m.id === assistantPlaceholderId ? { ...m, content: snapshot } : m
                         )
                       );
-                      if (autoScrollEnabled) {
+                      if (autoScrollEnabled && isNearBottomRef.current && !userDraggingRef.current) {
                         scrollViewRef.current?.scrollToEnd({ animated: false });
                       }
                     }
@@ -1953,6 +1974,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 memory: chatMemory,
                 extraContext,
                 tokenOptimizer: tokenOptimizerLevel,
+                responseLength,
               }
             );
             return;
@@ -1992,6 +2014,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         memory: chatMemory,
         extraContext,
         tokenOptimizer: tokenOptimizerLevel,
+        responseLength,
       }
     );
   };
@@ -2335,7 +2358,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               setMessages(prev =>
                 prev.map((m, idx) => (idx === lastIdx ? { ...m, content: snapshot } : m))
               );
-              if (autoScrollEnabled) {
+              if (autoScrollEnabled && isNearBottomRef.current && !userDraggingRef.current) {
                 scrollViewRef.current?.scrollToEnd({ animated: false });
               }
             }
@@ -2462,6 +2485,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         memory: chatMemory,
         extraContext,
         tokenOptimizer: tokenOptimizerLevel,
+        responseLength,
       }
     );
   };
@@ -2586,6 +2610,55 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     setShowImageModal(true);
     void handleAiDirectScenePrompt(imageStyle, false);
   };
+
+  const composerCallbacksRef = useRef({
+    onSend: handleSend,
+    onRefine: handleRefine,
+    onOpenSceneDepict: handleOpenSceneDepict,
+    onOpenCastSheet: handleOpenCastSheet,
+    onOpenPersonaModal: () => {
+      loadPersonas();
+      setShowPersonaModal(true);
+    },
+    onStopStreaming: () => {
+      activeStreamTokenRef.current += 1;
+      aiProviderService.abortGeneration();
+      setIsStreaming(false);
+      setIsContinuingWait(false);
+    },
+    onOpenFidget: () => setFidgetOpen(true),
+  });
+  composerCallbacksRef.current = {
+    onSend: handleSend,
+    onRefine: handleRefine,
+    onOpenSceneDepict: handleOpenSceneDepict,
+    onOpenCastSheet: handleOpenCastSheet,
+    onOpenPersonaModal: () => {
+      loadPersonas();
+      setShowPersonaModal(true);
+    },
+    onStopStreaming: () => {
+      activeStreamTokenRef.current += 1;
+      aiProviderService.abortGeneration();
+      setIsStreaming(false);
+      setIsContinuingWait(false);
+    },
+    onOpenFidget: () => setFidgetOpen(true),
+  };
+
+  const stableOnSend = useCallback((text: string) => composerCallbacksRef.current.onSend(text), []);
+  const stableOnStopStreaming = useCallback(() => composerCallbacksRef.current.onStopStreaming(), []);
+  const stableOnRefine = useCallback(
+    (mode: 'refine' | 'write', draftText: string) => composerCallbacksRef.current.onRefine(mode, draftText),
+    []
+  );
+  const stableOnOpenFidget = useCallback(() => composerCallbacksRef.current.onOpenFidget(), []);
+  const stableOnOpenSceneDepict = useCallback(() => composerCallbacksRef.current.onOpenSceneDepict(), []);
+  const stableOnOpenCastSheet = useCallback(
+    (candidateName?: string) => composerCallbacksRef.current.onOpenCastSheet(candidateName),
+    []
+  );
+  const stableOnOpenPersonaModal = useCallback(() => composerCallbacksRef.current.onOpenPersonaModal(), []);
 
   const handleGenerateSceneArt = async () => {
     if (!imagePrompt.trim() || isGeneratingImage) return;
@@ -2989,8 +3062,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       .trim();
 
   const renderInspectorDrawer = (msg: ChatMessage, liveThought: string) => {
-    const cleanedPrompt = msg.backendPrompt ? formatInspectorPrompt(msg.backendPrompt) : '';
-    const hasPrompt = Boolean(cleanedPrompt);
+    const hasPrompt = Boolean(msg.backendPrompt && msg.backendPrompt.trim());
     const hasThought = Boolean(liveThought && liveThought.trim());
     const finishReasonLabel = msg.finishReason?.trim() || '';
     const rawFinishCode = finishReasonLabel.split(/\s+/)[0] || '';
@@ -2998,6 +3070,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       Boolean(rawFinishCode) && !/^(stop|end_turn)$/i.test(rawFinishCode);
     if (!hasPrompt && !hasThought && !finishReasonLabel) return null;
     const isExpanded = Boolean(expandedInspectorIds[msg.id]);
+    const cleanedPrompt = isExpanded && msg.backendPrompt ? formatInspectorPrompt(msg.backendPrompt) : '';
     const pillBg = getSurfaceBg(palette, skin);
     const pillBorder = isAbnormalFinish ? 'rgba(251, 191, 36, 0.45)' : contrast.borderSubtle;
     const pillTextColor = isAbnormalFinish
@@ -3076,7 +3149,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               style={{ maxHeight: 220, flexGrow: 0 }}
               contentContainerStyle={{ padding: 10, gap: 10 }}
             >
-              {hasPrompt && (
+              {hasPrompt && Boolean(cleanedPrompt) && (
                 <View>
                   <Text
                     style={{
@@ -3184,7 +3257,13 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const isM3 = skin.id === 'material';
   const isNekoBento = skin.id === 'bento';
   const isJanitor = skin.id === 'janitor';
-  const useFloatingBlurChrome = isIosGlass || isJanitor;
+  const useFloatingBlurChrome =
+    isIosGlass ||
+    isJanitor ||
+    skin.composerStyle === 'ios_glass' ||
+    skin.composerStyle === 'classic_pill' ||
+    skin.surfaceMode === 'frosted' ||
+    skin.surfaceMode === 'glass';
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: getScreenBg(palette, skin) }]}>
@@ -3216,13 +3295,18 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   paddingVertical: 10,
                   borderRadius: 26,
                   overflow: 'hidden',
-                  backgroundColor:
-                    Platform.OS === 'web' ? 'rgba(18, 20, 30, 0.38)' : 'rgba(18, 20, 30, 0.28)',
+                  backgroundColor: contrast.isLight
+                    ? Platform.OS === 'web'
+                      ? 'rgba(255, 255, 255, 0.56)'
+                      : 'rgba(255, 255, 255, 0.28)'
+                    : Platform.OS === 'web'
+                      ? 'rgba(18, 20, 30, 0.38)'
+                      : 'rgba(18, 20, 30, 0.16)',
                   borderWidth: 1,
-                  borderColor: 'rgba(255, 255, 255, 0.28)',
-                  borderTopColor: 'rgba(255, 255, 255, 0.62)',
-                  borderBottomColor: 'rgba(255, 255, 255, 0.14)',
-                  elevation: 14,
+                  borderColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.28)',
+                  borderTopColor: contrast.isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(255, 255, 255, 0.62)',
+                  borderBottomColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.14)',
+                  elevation: Platform.OS === 'android' ? 0 : 14,
                   shadowColor: '#000',
                   shadowOffset: { width: 0, height: 10 },
                   shadowOpacity: 0.48,
@@ -3242,10 +3326,15 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   right: 0,
                   zIndex: 30,
                   overflow: 'hidden',
-                  backgroundColor:
-                    Platform.OS === 'web' ? 'rgba(20, 20, 24, 0.56)' : 'rgba(20, 20, 24, 0.36)',
+                  backgroundColor: contrast.isLight
+                    ? Platform.OS === 'web'
+                      ? 'rgba(255, 255, 255, 0.56)'
+                      : 'rgba(255, 255, 255, 0.28)'
+                    : Platform.OS === 'web'
+                      ? 'rgba(20, 20, 24, 0.56)'
+                      : 'rgba(20, 20, 24, 0.20)',
                   borderBottomWidth: 1,
-                  borderBottomColor: 'rgba(255, 255, 255, 0.12)',
+                  borderBottomColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.12)',
                   ...(Platform.OS === 'web'
                     ? ({ backdropFilter: 'blur(22px) saturate(160%)' } as any)
                     : null),
@@ -3254,9 +3343,9 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
             >
               {(isIosGlass || isJanitor) && Platform.OS !== 'web' && (
                 <SafeBlurView
-                  intensity={Platform.OS === 'android' ? 75 : 55}
-                  blurReductionFactor={3}
-                  tint="dark"
+                  intensity={Platform.OS === 'android' ? 62 : 55}
+                  blurReductionFactor={Platform.OS === 'android' ? 5 : 3}
+                  tint={contrast.isLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
                   blurMethod="dimezisBlurViewSdk31Plus"
                   blurTarget={chatBlurTargetRef}
                   style={[StyleSheet.absoluteFill, isIosGlass && { borderRadius: 26 }]}
@@ -3456,11 +3545,17 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     right: 12,
                     borderRadius: 22,
                     overflow: 'hidden',
-                    backgroundColor:
-                      Platform.OS === 'web' ? 'rgba(18, 20, 30, 0.54)' : 'rgba(18, 20, 30, 0.44)',
-                    borderColor: 'rgba(255, 255, 255, 0.28)',
-                    borderTopColor: 'rgba(255, 255, 255, 0.56)',
-                    borderBottomColor: 'rgba(0, 0, 0, 0.40)',
+                    backgroundColor: contrast.isLight
+                      ? Platform.OS === 'web'
+                        ? 'rgba(255, 255, 255, 0.58)'
+                        : 'rgba(255, 255, 255, 0.42)'
+                      : Platform.OS === 'web'
+                        ? 'rgba(18, 20, 30, 0.54)'
+                        : 'rgba(18, 20, 30, 0.26)',
+                    borderColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.28)',
+                    borderTopColor: contrast.isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(255, 255, 255, 0.56)',
+                    borderBottomColor: contrast.isLight ? contrast.borderSubtle : 'rgba(0, 0, 0, 0.40)',
+                    elevation: Platform.OS === 'android' ? 0 : 14,
                     ...(Platform.OS === 'web'
                       ? ({ backdropFilter: 'blur(26px) saturate(190%)' } as any)
                       : null),
@@ -3474,9 +3569,15 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     top: 66,
                     borderRadius: 18,
                     overflow: 'hidden',
-                    backgroundColor:
-                      Platform.OS === 'web' ? 'rgba(22, 22, 26, 0.62)' : 'rgba(22, 22, 26, 0.44)',
-                    borderColor: 'rgba(255, 255, 255, 0.14)',
+                    backgroundColor: contrast.isLight
+                      ? Platform.OS === 'web'
+                        ? 'rgba(255, 255, 255, 0.58)'
+                        : 'rgba(255, 255, 255, 0.42)'
+                      : Platform.OS === 'web'
+                        ? 'rgba(22, 22, 26, 0.62)'
+                        : 'rgba(22, 22, 26, 0.28)',
+                    borderColor: contrast.isLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.14)',
+                    elevation: Platform.OS === 'android' ? 0 : 12,
                     ...(Platform.OS === 'web'
                       ? ({ backdropFilter: 'blur(22px) saturate(155%)' } as any)
                       : null),
@@ -3502,9 +3603,9 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
               >
                 {(isIosGlass || isJanitor) && Platform.OS !== 'web' && (
                   <SafeBlurView
-                    intensity={Platform.OS === 'android' ? 75 : 55}
-                    blurReductionFactor={3}
-                    tint="dark"
+                    intensity={Platform.OS === 'android' ? 62 : 55}
+                    blurReductionFactor={Platform.OS === 'android' ? 5 : 3}
+                    tint={contrast.isLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
                     blurMethod="dimezisBlurViewSdk31Plus"
                     blurTarget={chatBlurTargetRef}
                     style={[StyleSheet.absoluteFill, { borderRadius: isJanitor ? 18 : 22 }]}
@@ -4270,10 +4371,25 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 removeClippedSubviews={Platform.OS === 'android'}
                 maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
                 scrollEventThrottle={32}
+                onScrollBeginDrag={() => {
+                  userDraggingRef.current = true;
+                }}
+                onScrollEndDrag={() => {
+                  userDraggingRef.current = false;
+                }}
+                onMomentumScrollEnd={() => {
+                  userDraggingRef.current = false;
+                }}
                 onScroll={e => {
                   const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+                  const prevY = lastListScrollYRef.current;
+                  lastListScrollYRef.current = contentOffset.y;
                   const distFromBottom = contentSize.height - layoutMeasurement.height - contentOffset.y;
-                  isNearBottomRef.current = distFromBottom <= 140;
+                  if (userDraggingRef.current && contentOffset.y < prevY - 4) {
+                    isNearBottomRef.current = false;
+                  } else {
+                    isNearBottomRef.current = distFromBottom <= 80;
+                  }
                   const nextShow = distFromBottom > 140;
                   setShowScrollBottom(prev => (prev === nextShow ? prev : nextShow));
                 }}
@@ -4299,7 +4415,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     }
                     return;
                   }
-                  if (autoScrollEnabled && isNearBottomRef.current && (isStreaming || grewMessages)) {
+                  if (autoScrollEnabled && isNearBottomRef.current && !userDraggingRef.current && (isStreaming || grewMessages)) {
                     scrollViewRef.current?.scrollToEnd({ animated: false });
                   }
                 }}
@@ -4586,22 +4702,14 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 activeImageProvider={activeImageProvider}
                 castMembers={castMembers}
                 castCandidate={castCandidate}
-                onSend={handleSend}
-                onStopStreaming={() => {
-                  activeStreamTokenRef.current += 1;
-                  aiProviderService.abortGeneration();
-                  setIsStreaming(false);
-                  setIsContinuingWait(false);
-                }}
-                onRefine={handleRefine}
-                onOpenFidget={() => setFidgetOpen(true)}
+                onSend={stableOnSend}
+                onStopStreaming={stableOnStopStreaming}
+                onRefine={stableOnRefine}
+                onOpenFidget={stableOnOpenFidget}
                 onNekoGrabChange={setIsNekoGrabbed}
-                onOpenSceneDepict={handleOpenSceneDepict}
-                onOpenCastSheet={handleOpenCastSheet}
-                onOpenPersonaModal={() => {
-                  loadPersonas();
-                  setShowPersonaModal(true);
-                }}
+                onOpenSceneDepict={stableOnOpenSceneDepict}
+                onOpenCastSheet={stableOnOpenCastSheet}
+                onOpenPersonaModal={stableOnOpenPersonaModal}
               />
             </>
           );
@@ -4646,6 +4754,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       </KeyboardAvoidingView>
 
       {/* ================= MODAL: DYNAMIC CAST & SCENE ================= */}
+      {castSheetMounted && (
       <BottomSheetModal
         visible={showCastSheet}
         onClose={() => {
@@ -4939,8 +5048,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           </View>
         </BottomSheetScrollView>
       </BottomSheetModal>
+      )}
 
       {/* ================= MODAL: MULTI-SESSION MANAGER ================= */}
+      {sessionModalMounted && (
       <BottomSheetModal
         visible={showSessionModal}
         onClose={() => setShowSessionModal(false)}
@@ -5010,8 +5121,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           <Text style={styles.newSessionBtnText}>Start New Session</Text>
         </TouchableOpacity>
       </BottomSheetModal>
+      )}
 
       {/* ================= MODAL: SCENARIOS ================= */}
+      {scenarioModalMounted && (
       <BottomSheetModal
         visible={showScenarioModal}
         onClose={() => setShowScenarioModal(false)}
@@ -5049,8 +5162,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           })}
         </BottomSheetScrollView>
       </BottomSheetModal>
+      )}
 
       {/* ================= MODAL: SCENE DEPICTION ART ================= */}
+      {imageModalMounted && (
       <BottomSheetModal
         visible={showImageModal}
         onClose={() => setShowImageModal(false)}
@@ -5184,8 +5299,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           </View>
         </BottomSheetScrollView>
       </BottomSheetModal>
+      )}
 
       {/* ================= MODAL: QUICK PERSONA SWITCHER ================= */}
+      {personaModalMounted && (
       <BottomSheetModal
         visible={showPersonaModal}
         onClose={() => setShowPersonaModal(false)}
@@ -5291,8 +5408,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           })()}
         </BottomSheetScrollView>
       </BottomSheetModal>
+      )}
 
       {/* ================= MODAL: FULL CHARACTER PROFILE CARD (Header Name Tap) ================= */}
+      {characterCardModalMounted && (
       <BottomSheetModal
         visible={showCharacterCardModal}
         onClose={() => {
@@ -5466,8 +5585,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           ) : null}
         </BottomSheetScrollView>
       </BottomSheetModal>
+      )}
 
       {/* ================= MODAL: AVATAR / PROFILE PHOTO LIGHTBOX ================= */}
+      {Boolean(lightboxImageUrl) && (
       <Modal
         visible={!!lightboxImageUrl}
         transparent
@@ -5496,8 +5617,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           ) : null}
         </TouchableOpacity>
       </Modal>
+      )}
 
       {/* ================= MODAL: 3-DOT CHAT CONTROL (JanitorAI / SillyTavern Style) ================= */}
+      {chatControlModalMounted && (
       <BottomSheetModal
         visible={showChatControlModal}
         onClose={() => setShowChatControlModal(false)}
@@ -5878,8 +6001,9 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                           borderColor: contrast.borderSubtle,
                         }}
                       >
-                        {(['standard', 'shorter'] as const).map(len => {
+                        {(['concise', 'balanced', 'detailed'] as const).map(len => {
                           const active = responseLength === len;
+                          const label = len === 'concise' ? 'Concise' : len === 'balanced' ? 'Balanced' : 'Detailed';
                           return (
                             <TouchableOpacity
                               key={len}
@@ -5905,14 +6029,14 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                                   fontWeight: active ? '700' : '600',
                                 }}
                               >
-                                {len === 'standard' ? 'Standard' : 'Shorter'}
+                                {label}
                               </Text>
                             </TouchableOpacity>
                           );
                         })}
                       </View>
                       <Text style={{ color: '#64748b', fontSize: 11, marginTop: 6 }}>
-                        Standard: 6–9 paragraphs · Shorter: concise (max 5 paragraphs)
+                        Concise: 1–2 paragraphs · Balanced: adaptive 2–4 paragraphs (chat-card friendly) · Detailed: 5–7 paragraphs
                       </Text>
                     </View>
 
@@ -7384,6 +7508,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           <Text style={[styles.appearanceDoneText, { color: contrast.onAccent }]}>{t('chat.applyClose')}</Text>
         </TouchableOpacity>
       </BottomSheetModal>
+      )}
       <HelpCenterModal
         visible={helpLorebookVisible}
         onClose={() => setHelpLorebookVisible(false)}

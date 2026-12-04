@@ -73,13 +73,13 @@ interface UserStudioScreenProps {
   onCharactersChanged?: () => void;
 }
 
-export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
+export const UserStudioScreen: React.FC<UserStudioScreenProps> = React.memo(function UserStudioScreen({
   onStartChat,
   activePersona,
   onUpdateActivePersona,
   onScrollDirectionChange,
   onCharactersChanged,
-}) => {
+}) {
   const lastScrollYRef = useRef(0);
   const { palette, skin, contrast } = useTheme();
   const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
@@ -1818,7 +1818,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = ({
       />
     </View>
   );
-};
+});
 
 const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const screenBg = getScreenBg(palette, skin);

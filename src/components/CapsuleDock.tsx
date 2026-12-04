@@ -4,7 +4,7 @@
  * Pure monochrome white icons (#FFFFFF), clean labels, smooth sliding active indicator.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -74,19 +74,23 @@ const ITEM_WIDTH = 70;
 const ITEM_MARGIN = 2;
 const STEP_WIDTH = ITEM_WIDTH + ITEM_MARGIN * 2;
 
+export interface CapsuleDockHandle {
+  setVisible: (visible: boolean) => void;
+}
+
 interface CapsuleDockProps {
   activeTab: TabScreen;
   onTabChange: (tab: TabScreen) => void;
   blurTargetRef?: React.RefObject<React.ComponentRef<typeof View> | null>;
   visible?: boolean;
+  suspendBlur?: boolean;
 }
 
-export const CapsuleDock: React.FC<CapsuleDockProps> = ({
-  activeTab,
-  onTabChange,
-  blurTargetRef,
-  visible = true,
-}) => {
+export const CapsuleDock = React.memo(
+  forwardRef<CapsuleDockHandle, CapsuleDockProps>(function CapsuleDockInner(
+    { activeTab, onTabChange, blurTargetRef, visible = true, suspendBlur = false },
+    ref
+  ) {
   const { palette, skin, contrast } = useTheme();
   const insets = useSafeAreaInsets();
   const dockIsLight = isLightColor(palette.dockBg);
@@ -130,16 +134,37 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
     onTabChange(tab);
   };
 
+  const androidBlurReduction = Platform.OS === 'android' ? 5 : 3;
+  const effectiveVisibleRef = useRef(visible);
+
+  const animateVisibility = useCallback(
+    (nextVisible: boolean) => {
+      if (effectiveVisibleRef.current === nextVisible) return;
+      effectiveVisibleRef.current = nextVisible;
+      dockVisibilityAnim.stopAnimation();
+      Animated.timing(dockVisibilityAnim, {
+        toValue: nextVisible ? 1 : 0,
+        duration: nextVisible
+          ? Math.max(300, skin.animation.enterDuration)
+          : Math.max(240, Math.round(skin.animation.enterDuration * 0.85)),
+        easing: skin.animation.easing,
+        useNativeDriver: true,
+      }).start();
+    },
+    [dockVisibilityAnim, skin.animation]
+  );
+
   useEffect(() => {
-    Animated.timing(dockVisibilityAnim, {
-      toValue: visible ? 1 : 0,
-      duration: visible
-        ? Math.max(300, skin.animation.enterDuration)
-        : Math.max(240, Math.round(skin.animation.enterDuration * 0.85)),
-      easing: skin.animation.easing,
-      useNativeDriver: true,
-    }).start();
-  }, [visible, dockVisibilityAnim, skin.animation]);
+    animateVisibility(visible);
+  }, [visible, animateVisibility]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      setVisible: (nextVisible: boolean) => animateVisibility(nextVisible),
+    }),
+    [animateVisibility]
+  );
 
   // Keep opacity at 1 so CSS backdrop-filter / native BlurView never drops its
   // frosted blur mid-transition; slide cleanly via translateY only.
@@ -155,20 +180,30 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
   };
 
   useEffect(() => {
-    runDockSlideAnimation(slideAnim, activeIdx * STEP_WIDTH, skin.animation);
+    const hasDockConfig = Boolean(skin.dockConfig);
+    const isMaterial = !hasDockConfig && skin.id === 'material';
+    const isClassic = !hasDockConfig && skin.id === 'janitor';
+    const usesSlide = !hasDockConfig && !isMaterial && !isClassic;
+
+    if (usesSlide) {
+      runDockSlideAnimation(slideAnim, activeIdx * STEP_WIDTH, skin.animation);
+    }
 
     TAB_ITEMS.forEach((_, idx) => {
       const isItemActive = idx === activeIdx;
       runDockIconScale(scaleAnims[idx], isItemActive, skin.animation);
-      runDockActiveProgress(tabActiveAnims[idx], isItemActive, skin.animation);
-      Animated.spring(m3PillAnims[idx], {
-        toValue: isItemActive ? 1 : 0,
-        useNativeDriver: true,
-        friction: 6.5,
-        tension: 150,
-      }).start();
+      if (hasDockConfig) {
+        runDockActiveProgress(tabActiveAnims[idx], isItemActive, skin.animation);
+      } else if (isMaterial) {
+        Animated.spring(m3PillAnims[idx], {
+          toValue: isItemActive ? 1 : 0,
+          useNativeDriver: true,
+          friction: 6.5,
+          tension: 150,
+        }).start();
+      }
     });
-  }, [activeIdx, skin.animation, slideAnim, scaleAnims, tabActiveAnims, m3PillAnims]);
+  }, [activeIdx, skin.animation, skin.dockConfig, skin.id, slideAnim, scaleAnims, tabActiveAnims, m3PillAnims]);
 
   if (skin.dockConfig) {
     const dock = skin.dockConfig;
@@ -237,7 +272,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               shadowOffset: { width: 0, height: isFloating ? 8 : -3 },
               shadowOpacity: glowOpacity,
               shadowRadius: 14,
-              elevation: 10,
+              elevation: useBlur && Platform.OS === 'android' ? 0 : 10,
             }
             : null;
 
@@ -337,7 +372,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                               shadowOffset: { width: 0, height: 6 },
                               shadowOpacity: glowOpacity,
                               shadowRadius: 12,
-                              elevation: 8,
+                              elevation: useBlur && Platform.OS === 'android' ? 0 : 8,
                             }
                             : null),
                         ...(useBlur && Platform.OS === 'web'
@@ -346,10 +381,10 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                       },
                     ]}
                   >
-                    {useBlur && Platform.OS !== 'web' && !isFilledBlock && (
+                    {useBlur && !suspendBlur && Platform.OS !== 'web' && !isFilledBlock && (
                       <SafeBlurView
                         intensity={nativeBlurIntensity}
-                        blurReductionFactor={3}
+                        blurReductionFactor={androidBlurReduction}
                         tint={dockIsLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
                         blurMethod="dimezisBlurViewSdk31Plus"
                         blurTarget={blurTargetRef}
@@ -485,6 +520,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
             overflow: isNotched ? 'visible' : 'hidden',
             ...dockCornerStyle,
             ...dockFrameShadow,
+            ...(useBlur && Platform.OS === 'android' ? { elevation: 0 } : null),
           }}
         >
           {/* Dock surface background layer (stays clipped even when `notched` lets active tab rise) */}
@@ -505,10 +541,10 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               },
             ]}
           >
-            {useBlur && Platform.OS !== 'web' && (
+            {useBlur && !suspendBlur && Platform.OS !== 'web' && (
               <SafeBlurView
                 intensity={nativeBlurIntensity}
-                blurReductionFactor={3}
+                blurReductionFactor={androidBlurReduction}
                 tint={dockIsLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
                 blurMethod="dimezisBlurViewSdk31Plus"
                 blurTarget={blurTargetRef}
@@ -968,7 +1004,13 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
           style={{
             padding: 1,
             borderRadius: iosDockRadius + 1,
-            backgroundColor: skin.packId || dockIsLight ? solidDockBg : 'rgba(0, 0, 0, 0.44)',
+            backgroundColor: skin.packId
+              ? solidDockBg
+              : Platform.OS === 'android'
+                ? 'transparent'
+                : dockIsLight
+                  ? solidDockBg
+                  : 'rgba(0, 0, 0, 0.44)',
             ...(hasCustomDefaultDockShadow
               ? defaultDockFrameShadow
               : {
@@ -976,7 +1018,7 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
                 shadowOffset: { width: 0, height: 14 },
                 shadowOpacity: dockIsLight ? 0.18 : 0.65,
                 shadowRadius: 26,
-                elevation: 18,
+                elevation: !skin.packId && Platform.OS === 'android' ? 0 : 18,
               }),
           }}
         >
@@ -985,15 +1027,18 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               styles.dockCapsule,
               {
                 borderRadius: iosDockRadius,
-                backgroundColor:
-                  skin.packId || dockIsLight
-                    ? solidDockBg
+                backgroundColor: skin.packId
+                  ? solidDockBg
+                  : dockIsLight
+                    ? Platform.OS === 'web'
+                      ? 'rgba(255, 255, 255, 0.56)'
+                      : 'rgba(255, 255, 255, 0.28)'
                     : Platform.OS === 'web'
                       ? 'rgba(18, 20, 30, 0.38)'
                       : 'rgba(18, 20, 30, 0.14)',
                 borderWidth: iosBorderWidth,
                 borderColor: dockIsLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.28)',
-                borderTopColor: dockIsLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.62)',
+                borderTopColor: dockIsLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(255, 255, 255, 0.62)',
                 borderBottomColor: dockIsLight ? contrast.borderSubtle : 'rgba(255, 255, 255, 0.14)',
                 elevation: 0,
                 shadowOpacity: 0,
@@ -1003,11 +1048,11 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
               },
             ]}
           >
-            {Platform.OS !== 'web' && !dockIsLight && (
+            {!suspendBlur && Platform.OS !== 'web' && !skin.packId && (
               <SafeBlurView
-                intensity={Platform.OS === 'android' ? 75 : 60}
-                blurReductionFactor={3}
-                tint="systemUltraThinMaterialDark"
+                intensity={Platform.OS === 'android' ? 62 : 60}
+                blurReductionFactor={androidBlurReduction}
+                tint={dockIsLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
                 blurMethod="dimezisBlurViewSdk31Plus"
                 blurTarget={blurTargetRef}
                 style={[StyleSheet.absoluteFill, { borderRadius: iosDockRadius }]}
@@ -1110,27 +1155,31 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
             borderWidth: skin.dockBorderWidth,
           },
           skin.id === 'bento' && {
-            backgroundColor:
-              skin.packId || dockIsLight
-                ? solidDockBg
+            backgroundColor: skin.packId
+              ? solidDockBg
+              : dockIsLight
+                ? Platform.OS === 'web'
+                  ? 'rgba(255, 255, 255, 0.56)'
+                  : 'rgba(255, 255, 255, 0.28)'
                 : Platform.OS === 'web'
                   ? 'rgba(18, 22, 34, 0.56)'
-                  : 'rgba(18, 22, 34, 0.22)',
+                  : 'rgba(18, 22, 34, 0.18)',
             borderWidth: skin.packId ? skin.dockBorderWidth : 1.25,
             borderColor: `rgba(${palette.accentRgb}, 0.30)`,
             borderBottomWidth: 3.5,
             borderBottomColor: 'rgba(0, 0, 0, 0.65)',
+            elevation: !skin.packId && Platform.OS === 'android' ? 0 : 14,
             ...(Platform.OS === 'web'
               ? ({ backdropFilter: 'blur(22px) saturate(170%)' } as any)
               : null),
           },
         ]}
       >
-        {skin.id === 'bento' && Platform.OS !== 'web' && (
+        {skin.id === 'bento' && !skin.packId && !suspendBlur && Platform.OS !== 'web' && (
           <SafeBlurView
-            intensity={Platform.OS === 'android' ? 75 : 55}
-            blurReductionFactor={3}
-            tint="systemUltraThinMaterialDark"
+            intensity={Platform.OS === 'android' ? 62 : 55}
+            blurReductionFactor={androidBlurReduction}
+            tint={dockIsLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
             blurMethod="dimezisBlurViewSdk31Plus"
             blurTarget={blurTargetRef}
             style={[StyleSheet.absoluteFill, { borderRadius: skin.dockRadius }]}
@@ -1195,7 +1244,8 @@ export const CapsuleDock: React.FC<CapsuleDockProps> = ({
       </View>
     </Animated.View>
   );
-};
+  })
+);
 
 const styles = StyleSheet.create({
   dockContainer: {

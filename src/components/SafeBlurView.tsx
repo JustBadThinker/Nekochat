@@ -20,12 +20,17 @@ export const SafeBlurView: React.FC<BlurViewProps> = ({
     Boolean(blurTarget) &&
     (blurMethod === 'dimezisBlurView' || blurMethod === 'dimezisBlurViewSdk31Plus');
 
+  const [targetReady, setTargetReady] = useState<boolean>(
+    () => !needsDeferredEnable || Boolean(blurTarget?.current)
+  );
+  const [mountKey, setMountKey] = useState<number>(0);
   const [activeMethod, setActiveMethod] = useState<BlurViewProps['blurMethod']>(
     needsDeferredEnable ? 'none' : blurMethod
   );
 
   useEffect(() => {
     if (!needsDeferredEnable) {
+      setTargetReady(true);
       setActiveMethod(blurMethod);
       return;
     }
@@ -33,20 +38,32 @@ export const SafeBlurView: React.FC<BlurViewProps> = ({
     let cancelled = false;
     let attempts = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let innerRafId: number | null = null;
+
+    const enableBlur = () => {
+      if (cancelled) return;
+      setTargetReady(prevReady => {
+        if (!prevReady) {
+          setMountKey(k => k + 1);
+        }
+        return true;
+      });
+      innerRafId = requestAnimationFrame(() => {
+        if (!cancelled) {
+          setActiveMethod(blurMethod);
+        }
+      });
+    };
 
     const tryEnable = () => {
       if (cancelled) return;
       if (blurTarget?.current) {
-        requestAnimationFrame(() => {
-          if (!cancelled) {
-            setActiveMethod(blurMethod);
-          }
-        });
+        enableBlur();
         return;
       }
       attempts += 1;
-      if (attempts <= 6) {
-        timer = setTimeout(tryEnable, 50);
+      if (attempts <= 12) {
+        timer = setTimeout(tryEnable, 40);
       }
     };
 
@@ -55,9 +72,14 @@ export const SafeBlurView: React.FC<BlurViewProps> = ({
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
+      if (innerRafId !== null) cancelAnimationFrame(innerRafId);
       if (timer) clearTimeout(timer);
     };
   }, [needsDeferredEnable, blurMethod, blurTarget]);
 
-  return <BlurView {...rest} blurTarget={blurTarget} blurMethod={activeMethod} />;
+  if (needsDeferredEnable && !targetReady) {
+    return null;
+  }
+
+  return <BlurView key={mountKey} {...rest} blurTarget={blurTarget} blurMethod={activeMethod} />;
 };

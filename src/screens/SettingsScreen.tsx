@@ -95,7 +95,7 @@ import { showNoticeAlert } from '../utils/platformAlert';
 import { useTranslation } from '../i18n/LanguageContext';
 import { LANGUAGE_OPTIONS, UiLanguage, getDefaultLanguagePrompt } from '../i18n/translations';
 import { NekoLogoSvg } from '../components/NekoLogoSvg';
-import { BottomSheetModal, BottomSheetScrollView, BottomSheetGestureLock } from '../components/BottomSheetModal';
+import { BottomSheetModal, BottomSheetScrollView, BottomSheetGestureLock, BottomSheetNestedScrollView } from '../components/BottomSheetModal';
 import { HelpCenterModal } from '../components/HelpCenterModal';
 import { CapabilityMatrixModal } from '../components/CapabilityMatrixModal';
 import { ThemeStoreModal } from '../components/ThemeStoreModal';
@@ -124,7 +124,7 @@ interface SettingsScreenProps {
   onVaultImported?: () => void;
 }
 
-export const SettingsScreen: React.FC<SettingsScreenProps> = ({
+export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(function SettingsScreen({
   config,
   onUpdateConfig,
   settings,
@@ -134,7 +134,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   openNotificationsSignal,
   onRefreshDropsInbox,
   onVaultImported,
-}) => {
+}) {
   const lastScrollYRef = useRef(0);
   const { palette, skin, activePack, contrast } = useTheme();
   const { t } = useTranslation();
@@ -1911,13 +1911,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                             borderBottomColor: contrast.borderSubtle,
                           }}
                         />
-                        <BottomSheetGestureLock>
-                          <ScrollView
-                            style={{ maxHeight: 220 }}
-                            nestedScrollEnabled
-                            keyboardShouldPersistTaps="handled"
-                            showsVerticalScrollIndicator
-                          >
+                        <BottomSheetNestedScrollView
+                          style={{ maxHeight: 220 }}
+                          showsVerticalScrollIndicator
+                        >
                             {availableModels
                               .filter(m => {
                                 const q = modelSearchQuery.trim().toLowerCase();
@@ -1984,8 +1981,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                   </TouchableOpacity>
                                 );
                               })}
-                          </ScrollView>
-                        </BottomSheetGestureLock>
+                          </BottomSheetNestedScrollView>
                       </View>
                     )}
                   </View>
@@ -4389,7 +4385,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       </ScrollView >
     </View >
   );
-};
+});
 
 const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const screenBg = getScreenBg(palette, skin);

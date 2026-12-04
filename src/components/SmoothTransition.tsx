@@ -29,17 +29,19 @@ export const AnimatedCollapsible: React.FC<AnimatedCollapsibleProps> = ({
   const { skin } = useTheme();
   const anim = useRef(new Animated.Value(expanded ? 1 : 0)).current;
   const [rendered, setRendered] = useState(expanded);
+  const renderedRef = useRef(expanded);
+  renderedRef.current = rendered;
 
   useEffect(() => {
     if (expanded) {
       setRendered(true);
       runToggleAnimation(anim, true, skin.animation);
-    } else if (rendered) {
+    } else if (renderedRef.current) {
       runCollapsibleAnimation(anim, 0, skin.animation, true, finished => {
         if (finished) setRendered(false);
       });
     }
-  }, [expanded, rendered, anim, skin.animation]);
+  }, [expanded, anim, skin.animation]);
 
   if (!rendered) return null;
 

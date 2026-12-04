@@ -6,11 +6,17 @@ import { fileURLToPath } from 'node:url';
 import {
   APPLICATION_SAFETY_POLICY,
   CONSERVATIVE_DEFAULT_CONTEXT_LIMIT,
+  NARRATIVE_FICTION_FRAMING,
+  buildCharacterIdentitySection,
   buildGeminiRequestBody,
   buildOpenAiChatPayload,
   buildTurns,
+  estimateTokensRough,
+  getResponseLengthDirective,
+  isRedundantPromptSection,
   migrateLegacyProviderConfig,
   normalizeEndpointIdentity,
+  normalizeResponseLength,
   resolveContextBudget,
 } from '../src/services/promptBudget.ts';
 
@@ -290,4 +296,98 @@ test('ChatRoomScreen scopes memory and checkpoint keys to conversationId and avo
   assert.equal(legacyMatches.length, 1);
 
   assert.doesNotMatch(chatRoomSrc, /\[Permanent Roleplay Memory Notes:/);
+});
+
+test('Prompt assembly deduplicates matching Personality, Backstory, Scenario, and Custom Prompt sections', () => {
+  const identical = '<p>A sharp-tongued cybernetic courier navigating Neo-Kyoto with dry wit.</p>';
+  const dupSection = buildCharacterIdentitySection({
+    chatCharName: 'Vesper',
+    name: 'Vesper',
+    tagline: 'Courier',
+    personality: identical,
+    description: '  A sharp-tongued cybernetic   courier navigating Neo-Kyoto with dry wit. ',
+  });
+  assert.match(dupSection, /^You are roleplaying as Vesper\./);
+  assert.match(dupSection, /\nPersonality: /);
+  assert.doesNotMatch(dupSection, /\nBackstory: /);
+
+  const containedSection = buildCharacterIdentitySection({
+    chatCharName: 'Vesper',
+    name: 'Vesper',
+    personality: 'A sharp-tongued cybernetic courier navigating Neo-Kyoto under neon rain with secret loyalties.',
+    description: 'cybernetic courier navigating Neo-Kyoto under neon rain',
+  });
+  assert.match(containedSection, /\nPersonality: /);
+  assert.doesNotMatch(containedSection, /\nBackstory: /);
+
+  const distinctSection = buildCharacterIdentitySection({
+    chatCharName: 'Vesper',
+    name: 'Vesper',
+    personality: 'Stoic, dryly humorous, protective under pressure.',
+    background: 'Former orbital dock engineer who deserted after the Kepler incident.',
+  });
+  assert.match(distinctSection, /\nPersonality: Stoic/);
+  assert.match(distinctSection, /\nBackstory: Former orbital/);
+
+  assert.equal(
+    isRedundantPromptSection(
+      'cybernetic courier navigating Neo-Kyoto under neon rain',
+      ['A sharp-tongued cybernetic courier navigating Neo-Kyoto under neon rain with secret loyalties.']
+    ),
+    true
+  );
+  assert.equal(
+    isRedundantPromptSection(
+      'Always respond in vivid third-person prose with atmospheric sensory pacing.',
+      ['[Custom Chat Rules & Prompt: Always respond in vivid third-person prose with atmospheric sensory pacing.]']
+    ),
+    true
+  );
+  assert.equal(
+    isRedundantPromptSection(
+      'Midnight train station platform during an autumn downpour.',
+      ['Stoic, dryly humorous, protective under pressure.']
+    ),
+    false
+  );
+});
+
+test('NARRATIVE_FICTION_FRAMING stays concise, subordinate to Safety Policy, and ordered after it', async () => {
+  assert.ok(NARRATIVE_FICTION_FRAMING.includes('fictional'));
+  assert.ok(NARRATIVE_FICTION_FRAMING.includes('Application Safety Policy'));
+  assert.ok(estimateTokensRough(NARRATIVE_FICTION_FRAMING) < 100);
+
+  const aiSrc = await fs.readFile(path.join(ROOT, 'src/services/aiProviderService.ts'), 'utf8');
+  const safetyIdx = aiSrc.indexOf("pushSection('Safety Policy', APPLICATION_SAFETY_POLICY)");
+  const fictionIdx = aiSrc.indexOf("pushSection('Creative Fiction Context', NARRATIVE_FICTION_FRAMING)");
+  assert.ok(safetyIdx > 0 && fictionIdx > safetyIdx);
+});
+
+test('Response length modes migrate legacy settings, stay adaptive, and append near the end of system prompt', async () => {
+  assert.equal(normalizeResponseLength('standard'), 'balanced');
+  assert.equal(normalizeResponseLength('shorter'), 'concise');
+  assert.equal(normalizeResponseLength('detailed'), 'detailed');
+  assert.equal(normalizeResponseLength(undefined), 'balanced');
+
+  const concise = getResponseLengthDirective('concise');
+  const balanced = getResponseLengthDirective('balanced');
+  const detailed = getResponseLengthDirective('detailed');
+
+  assert.notEqual(concise, balanced);
+  assert.notEqual(balanced, detailed);
+  assert.match(balanced, /2–4/);
+  assert.match(balanced, /chat-style cards/i);
+
+  const aiSrc = await fs.readFile(path.join(ROOT, 'src/services/aiProviderService.ts'), 'utf8');
+  const fmtIdx = aiSrc.indexOf("pushSection(\r\n        'Formatting Rules'") !== -1
+    ? aiSrc.indexOf("pushSection(\r\n        'Formatting Rules'")
+    : aiSrc.indexOf("pushSection(\n        'Formatting Rules'");
+  const lenIdx = aiSrc.indexOf("pushSection(\r\n        'Response Length'") !== -1
+    ? aiSrc.indexOf("pushSection(\r\n        'Response Length'")
+    : aiSrc.indexOf("pushSection(\n        'Response Length'");
+  assert.ok(fmtIdx > 0 && lenIdx > fmtIdx);
+
+  const chatSrc = await fs.readFile(path.join(ROOT, 'src/screens/ChatRoomScreen.tsx'), 'utf8');
+  const unguardedMatches = chatSrc.match(/if \(autoScrollEnabled\) \{\s*scrollViewRef\.current\?\.scrollToEnd/g) || [];
+  assert.equal(unguardedMatches.length, 0);
 });

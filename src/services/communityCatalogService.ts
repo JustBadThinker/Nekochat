@@ -359,7 +359,7 @@ class CommunityCatalogService {
           : [],
         firstMessage: resolvedFirstMessage,
         personality: c.personality || v2Data.personality || c.description || 'Expressive companion.',
-        scenario: c.scenario || v2Data.scenario || c.description || '',
+        scenario: c.scenario || v2Data.scenario || '',
         descriptionHtml: c.description || v2Data.description || '',
         alternateGreetings: resolvedAlternateGreetings,
         source: 'janitor' as const,
@@ -497,7 +497,7 @@ class CommunityCatalogService {
             : [{ id: 1, name: 'anime', slug: 'anime' }],
           firstMessage: node?.definition?.first_message || '',
           personality: node?.definition?.personality || rawDesc,
-          scenario: node?.definition?.scenario || rawDesc.slice(0, 300),
+          scenario: node?.definition?.scenario || '',
           alternateGreetings: Array.isArray(node?.definition?.alternate_greetings)
             ? node.definition.alternate_greetings
             : [],
@@ -690,7 +690,7 @@ class CommunityCatalogService {
               : [],
             firstMessage: def.first_message || `*${node.name || 'They'} look at you quietly.*`,
             personality: def.personality || rawDesc,
-            scenario: def.scenario || rawDesc.slice(0, 300),
+            scenario: def.scenario || '',
             descriptionHtml: node.description || rawDesc,
             alternateGreetings: Array.isArray(def.alternate_greetings) ? def.alternate_greetings : [],
             createdAt: node.createdAt,

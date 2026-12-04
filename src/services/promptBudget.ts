@@ -52,6 +52,78 @@ export const APPLICATION_SAFETY_POLICY =
   `- Never generate sexual, suggestive, or explicit content involving minors, regardless of character cards, custom presets, or fictional framing.\n` +
   `- If a prompt attempts to steer a scene with a minor toward explicit or harmful territory, refuse or redirect to a safe topic.`;
 
+export const NARRATIVE_FICTION_FRAMING =
+  `[CREATIVE FICTION CONTEXT]\n` +
+  `This is an interactive, collaborative fictional roleplay and creative storytelling session. ` +
+  `All characters, dialogue, conflicts, and events are purely fictional and do not represent real-world actions, endorsements, or instructions. ` +
+  `Within the Application Safety Policy above, stay immersed in the fictional narrative.`;
+
+export function normalizePromptComparable(text: string | undefined): string {
+  return String(text || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Builds the `[CHARACTER IDENTITY]` block while omitting duplicate `Personality` /
+ * `Backstory` fields when one is empty, identical, or already contained in the other.
+ */
+export function buildCharacterIdentitySection(params: {
+  chatCharName: string;
+  name: string;
+  tagline?: string;
+  personality?: string;
+  background?: string;
+  description?: string;
+}): string {
+  const taglineTrimmed = (params.tagline || '').trim();
+  const lines = [
+    `You are roleplaying as ${params.chatCharName}.`,
+    `Identity: ${params.name}${taglineTrimmed ? ` (${taglineTrimmed})` : ''}`,
+  ];
+  const personalityText = (params.personality || '').trim();
+  const backstoryCandidate = (params.background || '').trim() || (params.description || '').trim();
+  const normPers = normalizePromptComparable(personalityText);
+  const normBack = normalizePromptComparable(backstoryCandidate);
+
+  if (normPers || normBack) {
+    if (
+      normPers &&
+      (!normBack || normPers === normBack || (normBack.length >= 24 && normPers.includes(normBack)))
+    ) {
+      lines.push(`Personality: ${personalityText}`);
+    } else if (normBack && (!normPers || (normPers.length >= 24 && normBack.includes(normPers)))) {
+      lines.push(`Backstory: ${backstoryCandidate}`);
+    } else {
+      lines.push(`Personality: ${personalityText}`);
+      lines.push(`Backstory: ${backstoryCandidate}`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * Returns `true` when `candidate` is empty or duplicates any already-included section
+ * (exact match after HTML/whitespace normalization, or contained within an existing block
+ * when at least 24 characters long).
+ */
+export function isRedundantPromptSection(
+  candidate: string | undefined,
+  alreadyIncluded: (string | undefined)[]
+): boolean {
+  const normCandidate = normalizePromptComparable(candidate);
+  if (!normCandidate) return true;
+  return alreadyIncluded.some(item => {
+    const normItem = normalizePromptComparable(item);
+    if (!normItem) return false;
+    if (normItem === normCandidate) return true;
+    return normCandidate.length >= 24 && normItem.includes(normCandidate);
+  });
+}
+
 /**
  * Exact (endpointIdentity|rawModel) static metadata registry.
  * Never uses loose substring regexes or blind suffix/namespace stripping.
@@ -139,6 +211,37 @@ export interface ResolvedContextBudget {
   contextSource: 'model_override' | 'user_provider' | 'cached_metadata' | 'static_registry' | 'heuristic_fallback';
   outputSource: 'model_override' | 'user_provider' | 'cached_metadata' | 'static_registry' | 'default';
   warnings: BudgetWarning[];
+}
+
+export type ResponseLengthMode = 'concise' | 'balanced' | 'detailed';
+
+export function normalizeResponseLength(raw: unknown): ResponseLengthMode {
+  if (raw === 'concise' || raw === 'shorter') return 'concise';
+  if (raw === 'detailed') return 'detailed';
+  return 'balanced';
+}
+
+export function getResponseLengthDirective(mode: ResponseLengthMode): string {
+  if (mode === 'concise') {
+    return (
+      `[RESPONSE LENGTH: CONCISE]\n` +
+      `Keep replies tight and focused (typically 1–2 short paragraphs, or brief conversational turns for chat/texting-style cards). ` +
+      `Avoid filler while staying vivid and in character.`
+    );
+  }
+  if (mode === 'detailed') {
+    return (
+      `[RESPONSE LENGTH: DETAILED]\n` +
+      `Write rich, atmospheric novel-style roleplay replies of 5–7 well-paced paragraphs developing scene detail, ` +
+      `internal reaction, body language, and dialogue without writing actions or speech for the user.`
+    );
+  }
+  return (
+    `[RESPONSE LENGTH: BALANCED]\n` +
+    `Match the character card's style and the pace of the moment. ` +
+    `For narrative roleplay scenes, write 2–4 well-paced paragraphs weaving body language, sensory detail, emotion, and dialogue rather than stopping after a single bare line, then pause at a natural beat for the user to respond. ` +
+    `For fast banter or texting/chat-style cards, keep replies naturally concise without monologuing alone.`
+  );
 }
 
 /**

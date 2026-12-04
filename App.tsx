@@ -3,7 +3,7 @@
  * Bento-OLED High-Contrast Design System with Minimalist Floating Navigation Dock.
  */
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { View, StyleSheet, Platform, ScrollView, Dimensions, Animated, Easing, BackHandler, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -38,7 +38,7 @@ import {
   markDropRead,
   syncNotificationSchedule,
 } from './src/services/notificationService';
-import { CapsuleDock, TabScreen } from './src/components/CapsuleDock';
+import { CapsuleDock, CapsuleDockHandle, TabScreen } from './src/components/CapsuleDock';
 import { ActivityInboxModal } from './src/components/ActivityInboxModal';
 import { AppErrorBoundary } from './src/components/AppErrorBoundary';
 import { SplashScreen } from './src/components/SplashScreen';
@@ -69,11 +69,18 @@ function AppContent() {
     setVisitedTabs(prev => (prev[tab] ? prev : { ...prev, [tab]: true }));
   };
   const [isDiscoverMatchMode, setIsDiscoverMatchMode] = useState(false);
-  const [isDockVisible, setIsDockVisible] = useState(true);
+  const dockRef = useRef<CapsuleDockHandle | null>(null);
+  const handleScrollDirectionChange = useCallback((visible: boolean) => {
+    dockRef.current?.setVisible(visible);
+  }, []);
   const [pagerWidth, setPagerWidth] = useState<number>(() => {
     const w = Dimensions.get('window').width;
     return Platform.OS === 'web' ? Math.min(w, 1080) : w;
   });
+  const activeTabRef = useRef<TabScreen>(activeTab);
+  activeTabRef.current = activeTab;
+  const pagerWidthRef = useRef<number>(pagerWidth);
+  pagerWidthRef.current = pagerWidth;
   const pagerRef = useRef<any>(null);
   const mainPagerBlurTargetRef = useRef<React.ComponentRef<typeof View> | null>(null);
   const scrollSettleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -155,7 +162,7 @@ function AppContent() {
     initApp();
   }, []);
 
-  const initApp = async () => {
+  const initApp = useCallback(async () => {
     try {
       if (Platform.OS === 'web') {
         await storageService.reclaimWebStorageQuota().catch(() => { });
@@ -196,9 +203,9 @@ function AppContent() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const refreshInboxState = async () => {
+  const refreshInboxState = useCallback(async () => {
     try {
       const [inbox, followed] = await Promise.all([
         getDropsInbox(),
@@ -207,7 +214,7 @@ function AppContent() {
       setDropsInbox(inbox);
       setFollowedCount(followed.length);
     } catch { }
-  };
+  }, []);
 
   useEffect(() => {
     if (!settings) return;
@@ -356,19 +363,19 @@ function AppContent() {
     }
   }, [activeChatCharacter?.id]);
 
-  const handleToggleFavorite = async (character: Character) => {
+  const handleToggleFavorite = useCallback(async (character: Character) => {
     await storageService.toggleFavorite(character.id);
     const updated = await storageService.getCharacters();
     setCharacters(updated);
-  };
+  }, []);
 
-  const handleDeleteCharacter = async (characterId: string) => {
+  const handleDeleteCharacter = useCallback(async (characterId: string) => {
     await storageService.deleteCharacter(characterId);
     const updated = await storageService.getCharacters();
     setCharacters(updated);
-  };
+  }, []);
 
-  const handleStartChat = async (character: any, detail?: any, conversationId?: string) => {
+  const handleStartChat = useCallback(async (character: any, detail?: any, conversationId?: string) => {
     let resolvedDetail = detail;
     const rawFirst = String(detail?.firstMessage || character.firstMessage || '').trim();
     const isPlaceholderGreeting =
@@ -422,11 +429,11 @@ function AppContent() {
         (character.creatorName ? `Created by @${character.creatorName}` : 'Roleplay Companion'),
       avatar: resolvedAvatar,
       description:
-        resolvedDetail?.personality ||
         resolvedDetail?.descriptionHtml ||
         character.shortDescription ||
         character.description ||
         existingSaved?.description ||
+        resolvedDetail?.personality ||
         'Expressive companion ready to chat.',
       firstMessage:
         resolvedDetail?.firstMessage ||
@@ -492,7 +499,7 @@ function AppContent() {
       .then(() => storageService.getCharacters())
       .then(updated => setCharacters(updated))
       .catch(() => { });
-  };
+  }, []);
 
   // Active theme background tokens (memoized so ThemeProvider never receives unstable array/object identities)
   const currentTheme = settings?.theme || 'midnight';
@@ -539,10 +546,10 @@ function AppContent() {
     } catch { }
   }, [appReady, isPasscodeUnlocked, settings?.passcodeEnabled, settings?.passcodeHash, settings?.passcodePin]);
 
-  const handleTabChange = (tab: TabScreen, recordHistory = true) => {
-    setIsDockVisible(true);
+  const handleTabChange = useCallback((tab: TabScreen, recordHistory = true) => {
+    dockRef.current?.setVisible(true);
     markTabVisited(tab);
-    if (recordHistory && tab !== activeTab) {
+    if (recordHistory && tab !== activeTabRef.current) {
       const hist = tabHistoryRef.current;
       if (hist[hist.length - 1] !== tab) {
         tabHistoryRef.current = [...hist.slice(-9), tab];
@@ -550,10 +557,30 @@ function AppContent() {
     }
     setActiveTab(tab);
     const idx = TABS.indexOf(tab);
-    if (idx >= 0 && pagerRef.current && pagerWidth > 0) {
-      pagerRef.current.scrollTo({ x: idx * pagerWidth, animated: true });
+    if (idx >= 0 && pagerRef.current && pagerWidthRef.current > 0) {
+      pagerRef.current.scrollTo({ x: idx * pagerWidthRef.current, animated: true });
     }
-  };
+  }, []);
+
+  const handleNavigateDiscover = useCallback(() => handleTabChange('discover'), [handleTabChange]);
+  const handleNavigateStudio = useCallback(() => handleTabChange('studio'), [handleTabChange]);
+  const handleCharactersChanged = useCallback(() => {
+    storageService.getCharacters().then(setCharacters).catch(() => { });
+  }, []);
+  const handleReplayOnboarding = useCallback(() => setForceShowOnboarding(true), []);
+  const handleOpenInbox = useCallback(async () => {
+    const [list, followed] = await Promise.all([
+      getDropsInbox(),
+      storageService.getFollowedCreators(),
+    ]);
+    setDropsInbox(list);
+    setFollowedCount(followed.length);
+    setInboxVisible(true);
+  }, []);
+  const unreadDropsCount = useMemo(
+    () => dropsInbox.filter(d => !d.read).length,
+    [dropsInbox]
+  );
 
   const syncTabFromOffset = (offsetX: number) => {
     if (pagerWidth <= 0) return;
@@ -665,19 +692,11 @@ function AppContent() {
                       onSelectCharacter={handleStartChat}
                       onToggleFavorite={handleToggleFavorite}
                       onDeleteCharacter={handleDeleteCharacter}
-                      onNavigateDiscover={() => handleTabChange('discover')}
-                      onNavigateStudio={() => handleTabChange('studio')}
-                      onScrollDirectionChange={setIsDockVisible}
-                      unreadDropsCount={dropsInbox.filter(d => !d.read).length}
-                      onOpenInbox={async () => {
-                        const [list, followed] = await Promise.all([
-                          getDropsInbox(),
-                          storageService.getFollowedCreators(),
-                        ]);
-                        setDropsInbox(list);
-                        setFollowedCount(followed.length);
-                        setInboxVisible(true);
-                      }}
+                      onNavigateDiscover={handleNavigateDiscover}
+                      onNavigateStudio={handleNavigateStudio}
+                      onScrollDirectionChange={handleScrollDirectionChange}
+                      unreadDropsCount={unreadDropsCount}
+                      onOpenInbox={handleOpenInbox}
                     />
                   </View>
 
@@ -689,7 +708,7 @@ function AppContent() {
                         onStartChat={handleStartChat}
                         onToggleFavorite={handleToggleFavorite}
                         onMatchModeChange={setIsDiscoverMatchMode}
-                        onScrollDirectionChange={setIsDockVisible}
+                        onScrollDirectionChange={handleScrollDirectionChange}
                       />
                     ) : (
                       <View style={{ flex: 1, backgroundColor: themeBg }} />
@@ -702,10 +721,8 @@ function AppContent() {
                         onStartChat={handleStartChat}
                         activePersona={activePersona}
                         onUpdateActivePersona={setActivePersona}
-                        onScrollDirectionChange={setIsDockVisible}
-                        onCharactersChanged={() => {
-                          storageService.getCharacters().then(setCharacters).catch(() => { });
-                        }}
+                        onScrollDirectionChange={handleScrollDirectionChange}
+                        onCharactersChanged={handleCharactersChanged}
                       />
                     ) : (
                       <View style={{ flex: 1, backgroundColor: themeBg }} />
@@ -719,13 +736,11 @@ function AppContent() {
                         onUpdateConfig={setConfig}
                         settings={settings}
                         onUpdateSettings={setSettings}
-                        onReplayOnboarding={() => setForceShowOnboarding(true)}
-                        onScrollDirectionChange={setIsDockVisible}
+                        onReplayOnboarding={handleReplayOnboarding}
+                        onScrollDirectionChange={handleScrollDirectionChange}
                         openNotificationsSignal={openNotifSignal}
                         onRefreshDropsInbox={refreshInboxState}
-                        onVaultImported={() => {
-                          initApp();
-                        }}
+                        onVaultImported={initApp}
                       />
                     ) : (
                       <View style={{ flex: 1, backgroundColor: themeBg }} />
@@ -749,7 +764,8 @@ function AppContent() {
                 activeSkinTokens.id === 'ios' ||
                 activeSkinTokens.id === 'bento' ||
                 activeSkinTokens.navBarStyle === 'ios_tab_bar' ||
-                Boolean(activeSkinTokens.dockConfig?.blur)
+                Boolean(activeSkinTokens.dockConfig?.blur) ||
+                Boolean(activeSkinTokens.parsedCustomCss?.dock?.blurPx && activeSkinTokens.parsedCustomCss.dock.blurPx > 0)
               ) ? (
                 <BlurTargetView
                   ref={mainPagerBlurTargetRef}
@@ -767,10 +783,12 @@ function AppContent() {
 
             {/* Minimalist Floating Capsule Dock (slides away cleanly in Discover Match/For You modes) */}
             <CapsuleDock
+              ref={dockRef}
               activeTab={activeTab}
               onTabChange={handleTabChange}
               blurTargetRef={mainPagerBlurTargetRef}
-              visible={isDockVisible && !(activeTab === 'discover' && isDiscoverMatchMode)}
+              visible={!(activeTab === 'discover' && isDiscoverMatchMode)}
+              suspendBlur={Boolean(activeChatCharacter)}
             />
 
             <ActivityInboxModal

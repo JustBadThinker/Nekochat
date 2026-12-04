@@ -102,7 +102,7 @@ type ScopeMode = 'all' | 'following' | 'favorites';
 type CatalogSort = 'latest' | 'trending' | 'popular';
 type CatalogSource = 'local_db' | 'janitor' | 'chub';
 
-export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
+export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(function DiscoverScreen({
   characters,
   activePersona,
   onStartChat,
@@ -110,7 +110,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
   onImportCard,
   onMatchModeChange,
   onScrollDirectionChange,
-}) => {
+}) {
   const { palette, skin, contrast } = useTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(palette, skin), [palette, skin]);
@@ -165,8 +165,12 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     }
   };
 
+  const prevFloatingRowsRef = useRef({ mid: false, full: false });
+  const lastDockVisibleRef = useRef<boolean | null>(null);
+
   useEffect(() => {
     if (catalogScrollMode === 'top') {
+      prevFloatingRowsRef.current = { mid: false, full: false };
       floatingHeaderAnim.setValue(0);
       midRowAnim.setValue(0);
       fullRowAnim.setValue(0);
@@ -174,6 +178,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     }
     const showMid = catalogScrollMode === 'floating_mid' || catalogScrollMode === 'floating';
     const showFull = catalogScrollMode === 'floating';
+    if (
+      prevFloatingRowsRef.current.mid !== showMid ||
+      prevFloatingRowsRef.current.full !== showFull
+    ) {
+      prevFloatingRowsRef.current = { mid: showMid, full: showFull };
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    }
     Animated.parallel([
       Animated.timing(floatingHeaderAnim, {
         toValue: 1,
@@ -183,15 +194,15 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
       }),
       Animated.timing(midRowAnim, {
         toValue: showMid ? 1 : 0,
-        duration: Math.max(280, skin.animation.enterDuration),
+        duration: Math.max(240, skin.animation.enterDuration),
         easing: skin.animation.easing,
-        useNativeDriver: false,
+        useNativeDriver: true,
       }),
       Animated.timing(fullRowAnim, {
         toValue: showFull ? 1 : 0,
-        duration: Math.max(320, skin.animation.enterDuration),
+        duration: Math.max(260, skin.animation.enterDuration),
         easing: skin.animation.easing,
-        useNativeDriver: false,
+        useNativeDriver: true,
       }),
     ]).start();
   }, [catalogScrollMode, floatingHeaderAnim, midRowAnim, fullRowAnim, skin.animation]);
@@ -200,18 +211,23 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     const y = event?.nativeEvent?.contentOffset?.y ?? 0;
     const dy = y - lastCatalogScrollYRef.current;
     lastCatalogScrollYRef.current = y;
+    const emitDock = (next: boolean) => {
+      if (lastDockVisibleRef.current === next) return;
+      lastDockVisibleRef.current = next;
+      onScrollDirectionChange?.(next);
+    };
     if (y <= 14) {
       upwardScrollAccumRef.current = 0;
       setCatalogScrollMode(prev => (prev === 'top' ? prev : 'top'));
-      onScrollDirectionChange?.(true);
+      emitDock(true);
     } else if (dy > 6 && y > 90) {
       upwardScrollAccumRef.current = 0;
       setCatalogScrollMode(prev => (prev === 'compact' ? prev : 'compact'));
-      onScrollDirectionChange?.(false);
+      emitDock(false);
     } else if (dy < 0 && y > 14) {
       upwardScrollAccumRef.current += Math.abs(dy);
       if (dy < -6) {
-        onScrollDirectionChange?.(true);
+        emitDock(true);
       }
       if (upwardScrollAccumRef.current >= 220) {
         setCatalogScrollMode(prev => (prev === 'floating' ? prev : 'floating'));
@@ -1653,34 +1669,48 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 />
               )}
               {/* Row 1 (slides in smoothly on first upward scroll): Top Mode + Source Bar */}
-              <Animated.View
-                style={{
-                  zIndex: 50,
-                  overflow: showCatalogDropdown ? 'visible' : 'hidden',
-                  maxHeight: midRowAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0, 68],
-                  }),
-                }}
-              >
-                {renderTopPrimarySwitcher()}
-              </Animated.View>
+              {(catalogScrollMode === 'floating_mid' || catalogScrollMode === 'floating') && (
+                <Animated.View
+                  style={{
+                    zIndex: 50,
+                    overflow: showCatalogDropdown ? 'visible' : 'hidden',
+                    opacity: midRowAnim,
+                    transform: [
+                      {
+                        translateY: midRowAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [-10, 0],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  {renderTopPrimarySwitcher()}
+                </Animated.View>
+              )}
 
               {/* Row 2 (always in floating/compact): Search + Filter */}
               {renderSearchBarOnly(true)}
 
               {/* Row 3 (slides in smoothly on deeper upward scroll): Single Horizontal Strip */}
-              <Animated.View
-                style={{
-                  overflow: 'hidden',
-                  maxHeight: fullRowAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0, 56],
-                  }),
-                }}
-              >
-                {renderCatalogControls(true)}
-              </Animated.View>
+              {catalogScrollMode === 'floating' && (
+                <Animated.View
+                  style={{
+                    overflow: 'hidden',
+                    opacity: fullRowAnim,
+                    transform: [
+                      {
+                        translateY: fullRowAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [-8, 0],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  {renderCatalogControls(true)}
+                </Animated.View>
+              )}
             </Animated.View>
           )}
 
@@ -1719,6 +1749,11 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                         : creatorProfiles
                     }
                     keyExtractor={item => item.creatorName}
+                    initialNumToRender={8}
+                    maxToRenderPerBatch={6}
+                    windowSize={5}
+                    updateCellsBatchingPeriod={50}
+                    removeClippedSubviews={Platform.OS === 'android'}
                     contentContainerStyle={styles.creatorsList}
                     ListHeaderComponent={
                       <View style={{ marginHorizontal: -12 }}>
@@ -2288,7 +2323,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
       />
     </View>
   );
-};
+});
 
 const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const screenBg = getScreenBg(palette, skin);

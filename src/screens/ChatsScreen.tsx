@@ -188,7 +188,7 @@ interface ChatsScreenProps {
 
 let cachedChatsViewMode: 'grid' | 'accordion' | null = null;
 
-export const ChatsScreen: React.FC<ChatsScreenProps> = ({
+export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function ChatsScreen({
   characters,
   trendingCharacters,
   userPersona,
@@ -200,8 +200,9 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
   onScrollDirectionChange,
   unreadDropsCount = 0,
   onOpenInbox,
-}) => {
+}) {
   const lastScrollYRef = useRef(0);
+  const lastDockVisibleRef = useRef<boolean | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'accordion'>(cachedChatsViewMode || 'grid');
   const [viewModeLoaded, setViewModeLoaded] = useState<boolean>(cachedChatsViewMode !== null);
   const [expandedCharId, setExpandedCharId] = useState<string | null>(null);
@@ -659,15 +660,25 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
         data={chatListRows}
         keyExtractor={row => row.key}
         contentContainerStyle={styles.listContent}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        updateCellsBatchingPeriod={50}
+        removeClippedSubviews={Platform.OS === 'android'}
         scrollEventThrottle={16}
         onScroll={e => {
           if (!onScrollDirectionChange) return;
           const y = e?.nativeEvent?.contentOffset?.y ?? 0;
           const dy = y - lastScrollYRef.current;
           lastScrollYRef.current = y;
-          if (y <= 14) onScrollDirectionChange(true);
-          else if (dy > 8 && y > 60) onScrollDirectionChange(false);
-          else if (dy < -8) onScrollDirectionChange(true);
+          let nextVisible: boolean | null = null;
+          if (y <= 14) nextVisible = true;
+          else if (dy > 8 && y > 60) nextVisible = false;
+          else if (dy < -8) nextVisible = true;
+          if (nextVisible !== null && lastDockVisibleRef.current !== nextVisible) {
+            lastDockVisibleRef.current = nextVisible;
+            onScrollDirectionChange(nextVisible);
+          }
         }}
         ListHeaderComponent={
           <>
@@ -1377,7 +1388,7 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = ({
       </BottomSheetModal>
     </View>
   );
-};
+});
 
 const createStyles = (palette: ThemePalette, skin: UiSkinTokens) => {
   const screenBg = getScreenBg(palette, skin);

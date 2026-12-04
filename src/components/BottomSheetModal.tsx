@@ -27,6 +27,7 @@ import {
   GestureDetector,
   GestureHandlerRootView,
   PanGesture,
+  ScrollView as GestureScrollView,
   useNativeGesture,
   usePanGesture,
 } from 'react-native-gesture-handler';
@@ -62,6 +63,7 @@ export function useSheetDismissGestures({ translateY, animation, onDismiss }: Us
 
   const [scrollAtTop, setScrollAtTopState] = useState(true);
   const [isSheetDragging, setIsSheetDragging] = useState(false);
+  const [isInnerGestureLocked, setIsInnerGestureLockedState] = useState(false);
   const innerGestureLockedRef = useRef(false);
   const isDraggingBodyRef = useRef(false);
   const isDraggingTopRef = useRef(false);
@@ -72,11 +74,13 @@ export function useSheetDismissGestures({ translateY, animation, onDismiss }: Us
 
   const setInnerGestureLocked = useCallback((locked: boolean) => {
     innerGestureLockedRef.current = locked;
+    setIsInnerGestureLockedState(prev => (prev === locked ? prev : locked));
   }, []);
 
   const resetGestureState = useCallback(() => {
     setScrollAtTopState(true);
     innerGestureLockedRef.current = false;
+    setIsInnerGestureLockedState(false);
     isDraggingBodyRef.current = false;
     isDraggingTopRef.current = false;
     setIsSheetDragging(false);
@@ -88,7 +92,7 @@ export function useSheetDismissGestures({ translateY, animation, onDismiss }: Us
 
   const bodyPanGesture = usePanGesture({
     disableReanimated: true,
-    enabled: scrollAtTop,
+    enabled: scrollAtTop && !isInnerGestureLocked,
     activeOffsetY: 10,
     failOffsetY: -8,
     failOffsetX: [-14, 14],
@@ -106,6 +110,7 @@ export function useSheetDismissGestures({ translateY, animation, onDismiss }: Us
       isDraggingBodyRef.current = false;
       setIsSheetDragging(false);
       innerGestureLockedRef.current = false;
+      setIsInnerGestureLockedState(false);
       if (!wasDragging) return;
       if (!e.canceled && (e.translationY > 100 || (e.translationY > 40 && e.velocityY > 650))) {
         onDismissRef.current();
@@ -117,6 +122,7 @@ export function useSheetDismissGestures({ translateY, animation, onDismiss }: Us
       isDraggingBodyRef.current = false;
       setIsSheetDragging(false);
       innerGestureLockedRef.current = false;
+      setIsInnerGestureLockedState(false);
     },
   });
 
@@ -155,6 +161,7 @@ export function useSheetDismissGestures({ translateY, animation, onDismiss }: Us
     scrollAtTop,
     setScrollAtTop,
     isSheetDragging,
+    isInnerGestureLocked,
     setInnerGestureLocked,
     innerGestureLockedRef,
     bodyPanGesture,
@@ -167,6 +174,7 @@ interface BottomSheetGestureContextValue {
   setScrollAtTop: (atTop: boolean) => void;
   setInnerGestureLocked: (locked: boolean) => void;
   isSheetDragging: boolean;
+  isInnerGestureLocked: boolean;
   sheetPanGesture: PanGesture;
 }
 
@@ -212,13 +220,73 @@ export const BottomSheetScrollView = forwardRef<React.ComponentRef<typeof Scroll
           bounces={bounces ?? false}
           overScrollMode={overScrollMode ?? 'never'}
           keyboardShouldPersistTaps={props.keyboardShouldPersistTaps ?? 'handled'}
-          scrollEnabled={ctx?.isSheetDragging ? false : scrollEnabled}
+          scrollEnabled={ctx?.isSheetDragging || ctx?.isInnerGestureLocked ? false : scrollEnabled}
           onScroll={handleScroll}
         />
       </GestureDetector>
     );
   }
 );
+
+/**
+ * Nested vertical ScrollView inside a BottomSheetScrollView (e.g. searchable model dropdown).
+ * Disables outer sheet panning and outer sheet scrolling immediately on touch so Android
+ * lets the inner list scroll freely without fighting the sheet or modal backdrop.
+ */
+export const BottomSheetNestedScrollView = forwardRef<
+  React.ComponentRef<typeof GestureScrollView>,
+  React.ComponentProps<typeof GestureScrollView>
+>(function BottomSheetNestedScrollViewInner(
+  {
+    nestedScrollEnabled,
+    overScrollMode,
+    keyboardShouldPersistTaps,
+    onTouchStart,
+    onTouchEnd,
+    onTouchCancel,
+    onScrollBeginDrag,
+    onScrollEndDrag,
+    onMomentumScrollEnd,
+    ...props
+  },
+  ref
+) {
+  const ctx = useContext(BottomSheetGestureContext);
+  return (
+    <GestureScrollView
+      {...props}
+      ref={ref}
+      disallowInterruption
+      nestedScrollEnabled={nestedScrollEnabled ?? true}
+      overScrollMode={overScrollMode ?? 'always'}
+      keyboardShouldPersistTaps={keyboardShouldPersistTaps ?? 'handled'}
+      onTouchStart={e => {
+        ctx?.setInnerGestureLocked(true);
+        onTouchStart?.(e);
+      }}
+      onTouchEnd={e => {
+        ctx?.setInnerGestureLocked(false);
+        onTouchEnd?.(e);
+      }}
+      onTouchCancel={e => {
+        ctx?.setInnerGestureLocked(false);
+        onTouchCancel?.(e);
+      }}
+      onScrollBeginDrag={e => {
+        ctx?.setInnerGestureLocked(true);
+        onScrollBeginDrag?.(e);
+      }}
+      onScrollEndDrag={e => {
+        ctx?.setInnerGestureLocked(false);
+        onScrollEndDrag?.(e);
+      }}
+      onMomentumScrollEnd={e => {
+        ctx?.setInnerGestureLocked(false);
+        onMomentumScrollEnd?.(e);
+      }}
+    />
+  );
+});
 
 export const BottomSheetGestureLock: React.FC<ViewProps> = ({
   onTouchStartCapture,
@@ -324,6 +392,7 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
   const {
     setScrollAtTop,
     isSheetDragging,
+    isInnerGestureLocked,
     setInnerGestureLocked,
     innerGestureLockedRef,
     bodyPanGesture,
@@ -340,9 +409,10 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
       setScrollAtTop,
       setInnerGestureLocked,
       isSheetDragging,
+      isInnerGestureLocked,
       sheetPanGesture: bodyPanGesture,
     }),
-    [setScrollAtTop, setInnerGestureLocked, isSheetDragging, bodyPanGesture]
+    [setScrollAtTop, setInnerGestureLocked, isSheetDragging, isInnerGestureLocked, bodyPanGesture]
   );
 
   useEffect(() => {
@@ -391,6 +461,8 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
         : Platform.OS === 'android'
           ? Math.max(insets.bottom + 18, 44)
           : Math.max(insets.bottom + 12, 24);
+
+  if (!visible && !internalVisible) return null;
 
   return (
     <Modal
