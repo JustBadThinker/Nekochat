@@ -10,7 +10,7 @@ on:
       tag_name:
         description: 'Release tag (e.g. draft-v0.2.5 or v0.2.5)'
         required: false
-        default: 'draft-v0.2.6'
+        default: 'draft-v0.2.7'
       draft:
         description: 'Create as unpublished Draft release for testing'
         type: boolean
@@ -132,19 +132,17 @@ jobs:
             - **`arm64-v8a` (Recommended):** Stripped build for modern 64-bit Android phones — much smaller download and faster install.
             - **`universal`:** Larger fallback build if `arm64-v8a` doesn't install (older 32-bit devices or emulators).
 
-            ### ✨ What's New in v0.2.6
-            - **5 New Theme Store Packs & Dock Engine Upgrades**:
-              - Added **Neo-Brutal Pop** (6 Paper Light & Ink Dark colorways in Orange/Purple/Blue), **Sage Glass Pulse** (expanding white pill dock), **Monolith Lime**, **Trantor Mint** (notched raised dock), and **Obsidian Sheet** (compact floating black capsule).
-              - Added reusable template tokens: `dock.bgAlpha` (`0..1`), `dock.blurIntensity` (`0..100`), `dock.activeIndicatorColor`, `dock.inactiveItemBg`, `dock.activePillLayout` (`expanding_row`), safe `customCss` (`.nc-dock`, `.nc-card`, `.nc-bubble`, `.nc-button`, `.nc-input`), and cross-platform Android `boxShadow` for hard `neo_brutal` shadows.
-            - **Unified Theme Accordion & Store Sync**:
-              - Refactored Theming & Theme Store into an interactive accordion with compact tri-color swatch circles, live non-closing color switching, bundled starter previews, cache-busted catalog refresh, and updated GitHub Pages Skin Studio preview.
-            - **Light-Theme Contrast & UI Fixes**:
-              - Added light-mode Material 3 tonal surfaces (`getM3TonalContainer`), dark-surface auto-contrast for `neo_brutal`, fixed dark-dock-on-light-theme icon contrast, Settings row icon/badge/divider contrast, Creator Profile modal surfaces, Thinking window scrolling, and light `placeholderTextColor` + safe-area/StatusBar handling.
-            - **Smooth Transitions & Inline Custom Prompt Editing**:
-              - Added theme-driven spring/timing animations across dock tab switches (`expanding_row`, `notched`, `top_line`, `underline`, `dot`), the chat message tap action bar (and fixed light-theme `Edit`/`Regenerate` icon colors), Discover Match dock visibility, and theme accordions.
-              - Added an inline **Edit** button on saved Custom Prompt presets in Chat Room settings to update name/prompt in place and sync active chats automatically.
-            - **Mobile Stability, Providers & Testing**:
-              - Fixed Android model dropdown tap selection (`BottomSheetGestureLock`), Chub AI / `gateway.chub.ai` HTTP 403 mobile headers, avatar fallbacks, Smart GitHub Bug Catcher in `AppErrorBoundary`, stronger Compatibility Matrix & live chat refusal detection, and expanded automated coverage to **158 passing tests**.
+            ### ✨ What's New in v0.2.7
+            - **Smooth Streaming & 120Hz Chat Performance**:
+              - Added an isolated streaming buffer (`streamingBuffer.ts`) and memoized `StreamingMessageBody` leaf with frozen completed paragraphs and word-by-word reveal, eliminating full-screen re-renders per SSE chunk.
+              - Tuned Android Liquid Glass blur, floating dock chrome, list virtualization, upward-drag auto-scroll yielding, and nested `BottomSheetNestedScrollView` model dropdown selection.
+            - **Per-Session Personas, Response Length & Prompt Quality**:
+              - Each chat session now saves and restores its own persona (`resolveSessionPersona`) independently of the global default persona.
+              - Added adaptive **Concise / Balanced / Detailed** response length modes plus `NARRATIVE_FICTION_FRAMING` and `buildCharacterIdentitySection` prompt deduplication.
+            - **Themed Alert Dialogs (`ThemedAlertHost`)**:
+              - Replaced generic OS alert boxes (`confirmAction` / `showNoticeAlert`) with centered, skin-aware modals matching your active palette, Theme Pack, and destructive action styling.
+            - **Discover API Resilience & Test Coverage**:
+              - Added 10s timeouts across all Datacat & Chub.ai fetches, automatic Datacat `401` session refresh retry, a themed Discover Retry footer with clearer error details, and expanded coverage to **166 passing tests**.
           generate_release_notes: true
           files: ${{ steps.apk.outputs.files }}
           draft: ${{ steps.apk.outputs.is_draft == 'true' }}

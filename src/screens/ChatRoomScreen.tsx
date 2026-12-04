@@ -126,7 +126,7 @@ import { aiProviderService, extractCleanCharacterName } from '../services/aiProv
 import { storageService } from '../services/storageService';
 import { getSqliteConversationRepository, resolveBranchCheckpointState } from '../services/sqliteDatabase';
 import { RECENT_RAW_OVERLAP_TURNS, selectPromptHistoryWithMemory } from '../services/memoryRecall';
-import { normalizeResponseLength, type ResponseLengthMode } from '../services/promptBudget';
+import { normalizeResponseLength, resolveSessionPersona, type ResponseLengthMode } from '../services/promptBudget';
 import { DeveloperInspectorModal, InspectorTab } from '../components/DeveloperInspectorModal';
 import {
   CastCandidateSuggestion,
@@ -144,6 +144,8 @@ import { tokenPriceService } from '../services/tokenPriceService';
 import { NekoPulseLoader } from '../components/NekoPulseLoader';
 import { InlineWaitFidget } from '../components/InlineWaitFidget';
 import { ChatComposerBar, ChatComposerBarHandle } from '../components/ChatComposerBar';
+import { StreamingMessageBody } from '../components/StreamingMessageBody';
+import { extractLiveThinkAndVisible, liveStreamStore } from '../utils/streamingBuffer';
 import { HelpCenterModal } from '../components/HelpCenterModal';
 import {
   ChatBackgroundLayer,
@@ -172,7 +174,7 @@ interface ChatRoomScreenProps {
   character: Character;
   persona: Persona;
   personas: Persona[];
-  onSelectPersona: (p: Persona) => void;
+  onSelectPersona?: (p: Persona) => void;
   onUpdateCharacter?: (updated: Character) => void;
   config: ProviderConfig;
   developerMode?: boolean;
@@ -237,9 +239,8 @@ const MemoizedMessageRow = React.memo(
 
 export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   character,
-  persona,
+  persona: defaultPersona,
   personas,
-  onSelectPersona,
   onUpdateCharacter,
   config,
   developerMode = false,
@@ -385,9 +386,13 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const [castLocationDraft, setCastLocationDraft] = useState('');
   const [castTimeDraft, setCastTimeDraft] = useState('');
 
-  // Quick Persona Switcher State (Dynamic from storage)
+  // Quick Persona Switcher State (Dynamic from storage, scoped per session)
   const [showPersonaModal, setShowPersonaModal] = useState(false);
   const [allPersonas, setAllPersonas] = useState<Persona[]>(personas || []);
+  const allPersonasRef = useRef<Persona[]>(allPersonas);
+  allPersonasRef.current = allPersonas;
+  const [sessionPersona, setSessionPersona] = useState<Persona>(defaultPersona);
+  const persona = sessionPersona;
   const castSheetMounted = useDeferredModalMount(showCastSheet);
   const sessionModalMounted = useDeferredModalMount(showSessionModal);
   const scenarioModalMounted = useDeferredModalMount(showScenarioModal);
@@ -402,10 +407,19 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const [dismissedRefusalMsgId, setDismissedRefusalMsgId] = useState<string | null>(null);
 
   const scrollViewRef = useRef<any>(null);
-  const lastStreamFlushRef = useRef<number>(0);
   const isNearBottomRef = useRef(true);
   const userDraggingRef = useRef(false);
   const lastListScrollYRef = useRef(0);
+  const autoScrollEnabledRef = useRef(autoScrollEnabled);
+  autoScrollEnabledRef.current = autoScrollEnabled;
+  const expandedInspectorIdsRef = useRef(expandedInspectorIds);
+  expandedInspectorIdsRef.current = expandedInspectorIds;
+
+  useEffect(() => {
+    return () => {
+      liveStreamStore.stop();
+    };
+  }, []);
   const prevMsgCountRef = useRef(0);
   const initialScrollSettledRef = useRef(false);
   const chatListOpacity = useRef(new Animated.Value(0)).current;
@@ -601,6 +615,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       const list = await storageService.getPersonas();
       if (list && list.length > 0) {
         setAllPersonas(list);
+        setSessionPersona(prev => list.find(p => p.id === prev.id) || prev);
       }
     } catch { }
   };
@@ -1219,6 +1234,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
 
   const cancelActiveSessionWork = () => {
     aiProviderService.abortGeneration();
+    liveStreamStore.stop();
     activeStreamTokenRef.current += 1;
     activeSessionEpochRef.current += 1;
     setIsStreaming(false);
@@ -1231,10 +1247,22 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
     cancelActiveSessionWork();
     const myEpoch = activeSessionEpochRef.current;
 
-    // 1. Load active Lorebooks
-    const lbs = await storageService.getLorebooks();
+    // 1. Load active Lorebooks & latest Personas in parallel
+    const [lbs, latestPersonas] = await Promise.all([
+      storageService.getLorebooks(),
+      storageService.getPersonas().catch(() => allPersonasRef.current),
+    ]);
     if (myEpoch !== activeSessionEpochRef.current) return;
     setLorebooks(lbs);
+    const resolvedPersonas =
+      latestPersonas && latestPersonas.length > 0
+        ? latestPersonas
+        : allPersonasRef.current.length > 0
+          ? allPersonasRef.current
+          : personas || [];
+    if (latestPersonas && latestPersonas.length > 0) {
+      setAllPersonas(latestPersonas);
+    }
 
     // 2. Load conversations for this character
     const convs = await storageService.getConversationsForCharacter(character.id);
@@ -1245,6 +1273,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       const activeConv = initialConversationId
         ? convs.find(c => c.id === initialConversationId) || convs[0]
         : convs[0];
+      setSessionPersona(resolveSessionPersona(activeConv.personaId, resolvedPersonas, defaultPersona));
       setActiveConversationId(activeConv.id);
       setActiveScenarioId(activeConv.scenarioId || null);
       setActivePresetId(null);
@@ -1257,10 +1286,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       setVisibleMessageCount(6);
       setMessages(loadedMsgs);
     } else {
+      setSessionPersona(defaultPersona);
       // Create first conversation
       const newConv = await storageService.createConversation(
         character,
-        persona.id,
+        defaultPersona.id,
         config.id || 'prov_gemini',
         character.scenarios?.[0]?.id,
         character.scenarios?.[0]?.title
@@ -1312,6 +1342,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const handleSwitchSession = (conv: Conversation) => {
     cancelActiveSessionWork();
     setShowSessionModal(false);
+    const availablePersonas = allPersonasRef.current.length > 0 ? allPersonasRef.current : personas || [];
+    setSessionPersona(resolveSessionPersona(conv.personaId, availablePersonas, defaultPersona));
     setActiveConversationId(conv.id);
     setActiveScenarioId(conv.scenarioId || null);
     setActivePresetId(null);
@@ -1705,6 +1737,10 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       lorebookIds: attachedLorebookIds,
     };
 
+    liveStreamStore.start(assistantPlaceholderId, mySessionEpoch, '');
+    let didFlushInitialThought = false;
+    let lastThoughtFlushTs = 0;
+
     await aiProviderService.streamChat(
       effectiveChar,
       getPromptHistory(historyWithUser),
@@ -1725,17 +1761,19 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           if (isStale()) return;
           incomingAssistantText += chunk;
           if (textStreamingEnabled) {
-            const now = Date.now();
-            if (now - lastStreamFlushRef.current >= 45) {
-              lastStreamFlushRef.current = now;
-              const snapshot = incomingAssistantText;
-              setMessages(prev =>
-                prev.map(m =>
-                  m.id === assistantPlaceholderId ? { ...m, content: snapshot } : m
-                )
-              );
-              if (autoScrollEnabled && isNearBottomRef.current && !userDraggingRef.current) {
-                scrollViewRef.current?.scrollToEnd({ animated: false });
+            liveStreamStore.update(assistantPlaceholderId, mySessionEpoch, incomingAssistantText);
+            const { thought: liveThought } = extractLiveThinkAndVisible(incomingAssistantText);
+            if (liveThought) {
+              const now = Date.now();
+              const isDrawerOpen = Boolean(expandedInspectorIdsRef.current[assistantPlaceholderId]);
+              if (!didFlushInitialThought || (isDrawerOpen && now - lastThoughtFlushTs >= 250)) {
+                didFlushInitialThought = true;
+                lastThoughtFlushTs = now;
+                setMessages(prev =>
+                  prev.map(m =>
+                    m.id === assistantPlaceholderId ? { ...m, thought: liveThought } : m
+                  )
+                );
               }
             }
           }
@@ -1752,6 +1790,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         },
         onError: err => {
           if (isStale()) return;
+          liveStreamStore.stop(assistantPlaceholderId);
           setIsStreaming(false);
           setIsContinuingWait(false);
           setLocalReveal(null);
@@ -1792,6 +1831,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         },
         onComplete: async (fullText, tokenCount, thought, meta) => {
           if (isStale()) return;
+          liveStreamStore.stop(assistantPlaceholderId);
           // Auto-reset 1-turn-only cast members back to away so they don't leak into subsequent turns
           const currentCast = castMembersRef.current;
           const singleTurnMembers = currentCast.filter(
@@ -1879,6 +1919,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
             setLocalReveal(null);
             let contAddition = '';
             let contContent = finalMsg.content;
+            liveStreamStore.start(assistantPlaceholderId, mySessionEpoch, finalMsg.content);
 
             await aiProviderService.streamChat(
               effectiveChar,
@@ -1893,23 +1934,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   contAddition += chunk;
                   contContent = joinContinuation(finalMsg.content, contAddition);
                   if (textStreamingEnabled) {
-                    const now = Date.now();
-                    if (now - lastStreamFlushRef.current >= 45) {
-                      lastStreamFlushRef.current = now;
-                      const snapshot = contContent;
-                      setMessages(prev =>
-                        prev.map(m =>
-                          m.id === assistantPlaceholderId ? { ...m, content: snapshot } : m
-                        )
-                      );
-                      if (autoScrollEnabled && isNearBottomRef.current && !userDraggingRef.current) {
-                        scrollViewRef.current?.scrollToEnd({ animated: false });
-                      }
-                    }
+                    liveStreamStore.update(assistantPlaceholderId, mySessionEpoch, contContent);
                   }
                 },
                 onError: () => {
                   if (isStale()) return;
+                  liveStreamStore.stop(assistantPlaceholderId);
                   setIsContinuingWait(false);
                   setIsStreaming(false);
                   const latestContent = contAddition ? contContent : finalMsg.content;
@@ -1926,6 +1956,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 },
                 onComplete: async (contFullText, contTokens, contThought, contMeta) => {
                   if (isStale()) return;
+                  liveStreamStore.stop(assistantPlaceholderId);
                   setIsContinuingWait(false);
                   setIsStreaming(false);
                   const effectiveAddition = contAddition || contFullText || '';
@@ -2329,6 +2360,8 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       lorebookIds: attachedLorebookIds,
     };
 
+    liveStreamStore.start(lastMsg.id, mySessionEpoch, lastMsg.content);
+
     await aiProviderService.streamChat(
       effectiveChar,
       getPromptHistory(startMessages),
@@ -2351,17 +2384,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           rawAddition += chunk;
           continuedText = joinContinuation(lastMsg.content, rawAddition);
           if (textStreamingEnabled) {
-            const now = Date.now();
-            if (now - lastStreamFlushRef.current >= 45) {
-              lastStreamFlushRef.current = now;
-              const snapshot = continuedText;
-              setMessages(prev =>
-                prev.map((m, idx) => (idx === lastIdx ? { ...m, content: snapshot } : m))
-              );
-              if (autoScrollEnabled && isNearBottomRef.current && !userDraggingRef.current) {
-                scrollViewRef.current?.scrollToEnd({ animated: false });
-              }
-            }
+            liveStreamStore.update(lastMsg.id, mySessionEpoch, continuedText);
           }
         },
         onStreamMetrics: metrics => {
@@ -2376,6 +2399,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         },
         onError: err => {
           if (isStale()) return;
+          liveStreamStore.stop(lastMsg.id);
           setIsContinuingWait(false);
           setIsStreaming(false);
           if (stripThinkTags(rawAddition).trim().length > 0) {
@@ -2403,6 +2427,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
         },
         onComplete: async (fullText, tokenCount, thought, meta) => {
           if (isStale()) return;
+          liveStreamStore.stop(lastMsg.id);
           setIsContinuingWait(false);
           setIsStreaming(false);
 
@@ -2621,8 +2646,30 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       setShowPersonaModal(true);
     },
     onStopStreaming: () => {
+      const liveSnap = liveStreamStore.getSnapshot();
       activeStreamTokenRef.current += 1;
       aiProviderService.abortGeneration();
+      liveStreamStore.stop();
+      if (liveSnap.active && liveSnap.messageId) {
+        const flushedText = liveSnap.rawText;
+        const { thought: flushedThought, visible: flushedVisible } = extractLiveThinkAndVisible(flushedText);
+        if (flushedVisible.trim().length > 0 || flushedThought.trim().length > 0) {
+          setMessages(prev => {
+            const next = prev.map(m =>
+              m.id === liveSnap.messageId
+                ? {
+                    ...m,
+                    content: flushedVisible.trim().length > 0 ? flushedText : m.content,
+                    ...(flushedThought ? { thought: flushedThought } : {}),
+                    finishReason: 'STOPPED',
+                  }
+                : m
+            );
+            void persistMessagesList(next, activeConversationId);
+            return next;
+          });
+        }
+      }
       setIsStreaming(false);
       setIsContinuingWait(false);
     },
@@ -2638,8 +2685,30 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       setShowPersonaModal(true);
     },
     onStopStreaming: () => {
+      const liveSnap = liveStreamStore.getSnapshot();
       activeStreamTokenRef.current += 1;
       aiProviderService.abortGeneration();
+      liveStreamStore.stop();
+      if (liveSnap.active && liveSnap.messageId) {
+        const flushedText = liveSnap.rawText;
+        const { thought: flushedThought, visible: flushedVisible } = extractLiveThinkAndVisible(flushedText);
+        if (flushedVisible.trim().length > 0 || flushedThought.trim().length > 0) {
+          setMessages(prev => {
+            const next = prev.map(m =>
+              m.id === liveSnap.messageId
+                ? {
+                    ...m,
+                    content: flushedVisible.trim().length > 0 ? flushedText : m.content,
+                    ...(flushedThought ? { thought: flushedThought } : {}),
+                    finishReason: 'STOPPED',
+                  }
+                : m
+            );
+            void persistMessagesList(next, activeConversationId);
+            return next;
+          });
+        }
+      }
       setIsStreaming(false);
       setIsContinuingWait(false);
     },
@@ -2932,6 +3001,26 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
       .replace(/\{\{\s*char\s*\}\}/gi, chatCharName)
       .replace(/<\s*char\s*>/gi, chatCharName);
   };
+
+  const renderParagraphRef = useRef((text: string, isUserMsg: boolean, isNovelMode: boolean) =>
+    renderFormattedText(applyChatMacros(text), isUserMsg, isNovelMode)
+  );
+  renderParagraphRef.current = (text: string, isUserMsg: boolean, isNovelMode: boolean) =>
+    renderFormattedText(applyChatMacros(text), isUserMsg, isNovelMode);
+
+  const stableRenderParagraph = useCallback(
+    (text: string, isUserMsg: boolean, isNovelMode: boolean) =>
+      renderParagraphRef.current(text, isUserMsg, isNovelMode),
+    []
+  );
+
+  const handleStreamGrowth = useCallback(() => {
+    if (autoScrollEnabledRef.current && isNearBottomRef.current && !userDraggingRef.current) {
+      scrollViewRef.current?.scrollToEnd({ animated: false });
+    }
+  }, []);
+
+  const formatVersionKey = `${chatStyle}|${chatFontSize}|${chatFontFamily}|${palette.id}|${skin.id}|${appearance.enableWallpaper ? 1 : 0}|${syntaxColors.dialogue}|${syntaxColors.narration}|${syntaxColors.bold}|${syntaxColors.code}`;
 
   const renderMessageContent = (rawContent: string, isUser: boolean, isNovel: boolean) => {
     const content = applyChatMacros(stripThinkTags(rawContent));
@@ -3926,7 +4015,18 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                         )}
                       </View>
 
-                      {isWaitingPlaceholder ? (
+                      {isStreamingLast && textStreamingEnabled ? (
+                        <StreamingMessageBody
+                          messageId={msg.id}
+                          isStreamingTarget
+                          isUser={isUser}
+                          isNovel
+                          formatKey={formatVersionKey}
+                          waitingTextStyle={[styles.novelBotText, { color: 'rgba(226, 232, 240, 0.55)', fontStyle: 'italic' }]}
+                          renderParagraph={stableRenderParagraph}
+                          onStreamGrowth={handleStreamGrowth}
+                        />
+                      ) : isWaitingPlaceholder ? (
                         <Text style={[styles.novelBotText, { color: 'rgba(226, 232, 240, 0.55)', fontStyle: 'italic' }]}>
                           Writing...
                         </Text>
@@ -4135,7 +4235,18 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                       }}
                       activeOpacity={0.9}
                     >
-                      {isWaitingPlaceholder ? (
+                      {isStreamingLast && textStreamingEnabled ? (
+                        <StreamingMessageBody
+                          messageId={msg.id}
+                          isStreamingTarget
+                          isUser={isUser}
+                          isNovel={false}
+                          formatKey={formatVersionKey}
+                          waitingTextStyle={[styles.bubbleBotText, { color: 'rgba(226, 232, 240, 0.55)', fontStyle: 'italic' }]}
+                          renderParagraph={stableRenderParagraph}
+                          onStreamGrowth={handleStreamGrowth}
+                        />
+                      ) : isWaitingPlaceholder ? (
                         <Text style={[styles.bubbleBotText, { color: 'rgba(226, 232, 240, 0.55)', fontStyle: 'italic' }]}>
                           Writing...
                         </Text>
@@ -5346,12 +5457,16 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 <TouchableOpacity
                   key={p.id}
                   style={[styles.personaSwitchCard, isCur && styles.personaSwitchCardActive, m3CornerStyle]}
-                  onPress={() => {
-                    onSelectPersona(p);
+                  onPress={async () => {
+                    setSessionPersona(p);
                     setShowPersonaModal(false);
-                    if (activeConversationId) {
+                    const targetConvId = activeConversationId || (await ensureActiveConversationId());
+                    if (targetConvId) {
+                      setConversations(prev =>
+                        prev.map(c => (c.id === targetConvId ? { ...c, personaId: p.id } : c))
+                      );
                       storageService
-                        .getConversation(activeConversationId)
+                        .getConversation(targetConvId)
                         .then(conv => (conv ? storageService.updateConversation({ ...conv, personaId: p.id }) : null))
                         .catch(() => { });
                     }

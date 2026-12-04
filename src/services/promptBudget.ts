@@ -244,6 +244,17 @@ export function getResponseLengthDirective(mode: ResponseLengthMode): string {
   );
 }
 
+export function resolveSessionPersona<T extends { id: string }>(
+  savedPersonaId: string | undefined,
+  availablePersonas: readonly T[],
+  defaultPersona: T
+): T {
+  const targetId = String(savedPersonaId || '').trim();
+  if (!targetId) return defaultPersona;
+  const matched = availablePersonas.find(p => p.id === targetId);
+  return matched || defaultPersona;
+}
+
 /**
  * Resolves independent `contextLimit` and `maxOutputTokens` without making network calls.
  * Never mutates the raw `model` ID sent to the provider API, and never silently clamps user output limits.

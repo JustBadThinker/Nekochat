@@ -14,7 +14,6 @@ import {
   ScrollView,
   Image,
   StyleSheet,
-  Alert,
   Platform,
   ActivityIndicator,
   Switch,
@@ -342,7 +341,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = React.memo(func
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Permission Needed', 'Please allow photo library access to upload an image.');
+        showNoticeAlert('Permission Needed', 'Please allow photo library access to upload an image.');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -359,7 +358,7 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = React.memo(func
       }
     } catch (err) {
       console.warn('Image picker error:', err);
-      Alert.alert('Upload Error', 'Could not pick image from library.');
+      showNoticeAlert('Upload Error', 'Could not pick image from library.');
     } finally {
       setIsUploading(false);
     }

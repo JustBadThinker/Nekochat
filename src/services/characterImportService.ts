@@ -483,7 +483,7 @@ export class CharacterImportService {
         const headers: Record<string, string> = {
           Accept: 'application/json',
           ...(typeof navigator !== 'undefined' && navigator.product === 'ReactNative'
-            ? { 'User-Agent': 'NekoChat/0.2.6 (ReactNative)' }
+            ? { 'User-Agent': 'NekoChat/0.2.7 (ReactNative)' }
             : {}),
         };
         let res = await fetch(`https://gateway.chub.ai/api/characters/${val.characterId}?full=true`, {

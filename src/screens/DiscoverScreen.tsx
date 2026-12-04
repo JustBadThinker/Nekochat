@@ -303,6 +303,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(function
   const [communityLoading, setCommunityLoading] = useState<boolean>(false);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
   const [communityError, setCommunityError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 
   // Segmented Controls State
   const [entityMode, setEntityMode] = useState<EntityMode>('characters');
@@ -560,6 +561,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(function
     setCommunityLoading(true);
     setIsLoadingMore(false);
     setCommunityError(null);
+    setLoadMoreError(null);
     if (page === 1) {
       datacatOffsetRef.current = 0;
     }
@@ -622,11 +624,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(function
     }
     const reqSeq = catalogRequestSeqRef.current;
     setIsLoadingMore(true);
+    setLoadMoreError(null);
     const nextPage = currentPage + 1;
     const smartQuery = buildSmartCatalogQuery();
     try {
       let newChars: CommunityCharacter[] = [];
       let nextHasMore = false;
+      let fetchErrorMsg: string | null = null;
       if (catalogSource === 'janitor') {
         const res = await communityCatalogService.fetchDatacatCharacters({
           search: smartQuery.datacatSearch,
@@ -638,9 +642,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(function
           sfwOnly,
         });
         if (reqSeq !== catalogRequestSeqRef.current) return;
-        datacatOffsetRef.current = res.nextOffset ?? (datacatOffsetRef.current + 12);
-        newChars = res.characters;
-        nextHasMore = res.hasMore;
+        if (res.error) {
+          fetchErrorMsg = res.error;
+        } else {
+          datacatOffsetRef.current = res.nextOffset ?? (datacatOffsetRef.current + 12);
+          newChars = res.characters;
+          nextHasMore = res.hasMore;
+        }
       } else {
         const res = await communityCatalogService.fetchChubCharacters({
           search: smartQuery.chubSearch,
@@ -651,8 +659,17 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(function
           sfwOnly,
         });
         if (reqSeq !== catalogRequestSeqRef.current) return;
-        newChars = res.characters;
-        nextHasMore = res.hasMore;
+        if (res.error) {
+          fetchErrorMsg = res.error;
+        } else {
+          newChars = res.characters;
+          nextHasMore = res.hasMore;
+        }
+      }
+
+      if (fetchErrorMsg) {
+        setLoadMoreError(fetchErrorMsg);
+        return;
       }
 
       setHasMore(nextHasMore);
@@ -663,8 +680,14 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(function
           const uniqueNew = newChars.filter(c => !existingIds.has(c.id));
           return uniqueNew.length > 0 ? [...prev, ...uniqueNew] : prev;
         });
+      } else if (catalogSource === 'janitor' && sfwOnly && nextHasMore) {
+        setLoadMoreError('No SFW cards found in this Datacat batch — tap Retry to scan further or switch SFW off.');
       }
-    } catch { } finally {
+    } catch (err: any) {
+      if (reqSeq === catalogRequestSeqRef.current) {
+        setLoadMoreError(err?.message || 'Failed to load more characters.');
+      }
+    } finally {
       if (reqSeq === catalogRequestSeqRef.current) {
         setIsLoadingMore(false);
       }
@@ -1936,6 +1959,41 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(function
                         <View style={styles.footerLoader}>
                           <NekoPulseLoader size={26} label="Streaming more characters..." />
                         </View>
+                      ) : loadMoreError && scopeMode === 'all' ? (
+                        <View
+                          style={{
+                            marginHorizontal: 14,
+                            marginVertical: 14,
+                            paddingHorizontal: 14,
+                            paddingVertical: 12,
+                            borderRadius: 14,
+                            backgroundColor: contrast.surfaceSubtle,
+                            borderWidth: 1,
+                            borderColor: contrast.borderSubtle,
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <Text style={{ color: contrast.textSecondary, fontSize: 12, textAlign: 'center', lineHeight: 17 }}>
+                            {loadMoreError}
+                          </Text>
+                          <TouchableOpacity
+                            style={{
+                              paddingHorizontal: 14,
+                              paddingVertical: 7,
+                              borderRadius: 10,
+                              backgroundColor: palette.accent,
+                            }}
+                            onPress={() => {
+                              void handleLoadMore();
+                            }}
+                            activeOpacity={0.8}
+                          >
+                            <Text style={{ color: contrast.onAccent, fontSize: 12, fontWeight: '700' }}>
+                              Retry
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
                       ) : undefined
                     }
                     ListEmptyComponent={
@@ -1948,14 +2006,18 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(function
                             {catalogSource === 'local_db'
                               ? 'MySQL Backend Offline'
                               : catalogSource === 'janitor'
-                                ? 'JanitorAI Gateway Offline (Port 3001)'
+                                ? Platform.OS !== 'web'
+                                  ? 'JanitorAI / Datacat Unavailable'
+                                  : 'JanitorAI Gateway Offline (Port 3001)'
                                 : 'Chub.ai Feed Unavailable'}
                           </Text>
                           <Text style={styles.errorDesc}>
                             {catalogSource === 'local_db'
                               ? `${communityError}\n\nStart MySQL in XAMPP, run "npm run proxy", and set your Backend URL in Settings → Account & MySQL.`
                               : catalogSource === 'janitor'
-                                ? 'Buka terminal baru di folder NekoChat dan jalankan "npm run proxy" untuk mengaktifkan proxy JanitorAI tanpa mock data.'
+                                ? Platform.OS !== 'web'
+                                  ? communityError
+                                  : 'Buka terminal baru di folder NekoChat dan jalankan "npm run proxy" untuk mengaktifkan proxy JanitorAI tanpa mock data.'
                                 : communityError}
                           </Text>
                           <View style={styles.errorActionsRow}>

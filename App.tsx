@@ -44,6 +44,7 @@ import { AppErrorBoundary } from './src/components/AppErrorBoundary';
 import { SplashScreen } from './src/components/SplashScreen';
 import { OnboardingFlow } from './src/components/OnboardingFlow';
 import { PasscodeGate } from './src/components/PasscodeGate';
+import { ThemedAlertHost } from './src/components/ThemedAlertHost';
 import { ChatsScreen } from './src/screens/ChatsScreen';
 import { DiscoverScreen } from './src/screens/DiscoverScreen';
 import { ChatRoomScreen } from './src/screens/ChatRoomScreen';
@@ -902,6 +903,7 @@ function AppContent() {
       >
         <LanguageProvider language={settings?.uiLanguage || 'en'}>
           {body}
+          <ThemedAlertHost />
         </LanguageProvider>
       </ThemeProvider>
     </SafeAreaProvider>

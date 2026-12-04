@@ -18,6 +18,7 @@ import {
   normalizeEndpointIdentity,
   normalizeResponseLength,
   resolveContextBudget,
+  resolveSessionPersona,
 } from '../src/services/promptBudget.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -390,4 +391,19 @@ test('Response length modes migrate legacy settings, stay adaptive, and append n
   const chatSrc = await fs.readFile(path.join(ROOT, 'src/screens/ChatRoomScreen.tsx'), 'utf8');
   const unguardedMatches = chatSrc.match(/if \(autoScrollEnabled\) \{\s*scrollViewRef\.current\?\.scrollToEnd/g) || [];
   assert.equal(unguardedMatches.length, 0);
+});
+
+test('resolveSessionPersona restores saved session persona across restarts and falls back to default when missing', async () => {
+  const personaA = { id: 'persona_a', name: 'Persona A' };
+  const personaB = { id: 'persona_b', name: 'Persona B' };
+  const personaC = { id: 'persona_c', name: 'Persona C' };
+  const all = [personaA, personaB, personaC];
+
+  assert.equal(resolveSessionPersona('persona_a', all, personaC), personaA);
+  assert.equal(resolveSessionPersona('persona_deleted', all, personaC), personaC);
+  assert.equal(resolveSessionPersona(undefined, all, personaC), personaC);
+
+  const chatSrc = await fs.readFile(path.join(ROOT, 'src/screens/ChatRoomScreen.tsx'), 'utf8');
+  assert.match(chatSrc, /resolveSessionPersona\(activeConv\.personaId/);
+  assert.match(chatSrc, /resolveSessionPersona\(conv\.personaId/);
 });

@@ -2,6 +2,19 @@
 
 All notable changes to NekoChat are documented in this file.
 
+## [0.2.7] - 2026-12-04
+
+### Added
+- **Isolated Streaming Buffer & Smooth Word Reveal**: Added `streamingBuffer.ts` and `StreamingMessageBody.tsx` so live AI streaming updates only the active message bubble with frozen completed paragraphs and smooth 28ms word-by-word reveal instead of re-rendering the entire chat screen on every SSE chunk.
+- **Per-Session Persona Persistence**: Added `resolveSessionPersona` and session-scoped persona state so each chat remembers and restores its own selected persona without overwriting the global default.
+- **Themed Alert & Confirmation Dialogs**: Added `ThemedAlertHost` wired through `platformAlert.ts` (`confirmAction` / `showNoticeAlert`) to replace generic OS alert boxes with theme-synchronized modal dialogs matching active palettes, skins, and Theme Packs.
+- **Adaptive Response Length Mode & Narrative Framing**: Added `Concise` / `Balanced` / `Detailed` response length modes placed at the end of the system prompt after Formatting Rules, plus `NARRATIVE_FICTION_FRAMING` and `buildCharacterIdentitySection` prompt deduplication.
+
+### Fixed & Improved
+- **Android Liquid Glass Blur & 120Hz UI Performance**: Tuned blur intensity, floating chrome, dock interactions, and list virtualization across tabs and chat views for smoother scrolling and typing on Android.
+- **Streaming Scroll & Nested Model Dropdown**: Streaming auto-scroll yields immediately on upward user drag, and Settings AI Engine model selection uses `BottomSheetNestedScrollView` for reliable scrolling/tapping inside sheets.
+- **Discover Catalog API Resilience**: Added explicit 10s `AbortController` timeouts across all Datacat and Chub.ai requests, automatic single-retry refresh on Datacat HTTP `401` session expiration, and a themed **Retry** footer with clearer offline error details in Discover.
+
 ## [0.2.6] - 2026-12-02
 
 ### Fixed

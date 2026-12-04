@@ -12,6 +12,28 @@ import { Platform } from 'react-native';
 import { CommunityCharacter, CommunityCharacterDetail } from '../types';
 import { getHighResImageUrl, isDefaultPlaceholderAvatar } from '../utils/imageUtils';
 
+async function fetchWithAbortTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 10000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 export interface CommunityCategory {
   label: string;
   value: string;
@@ -107,8 +129,13 @@ class CommunityCatalogService {
     return {
       Accept: 'application/json',
       // Android React Native defaults to `okhttp/...` User-Agent which Cloudflare blocks with HTTP 403.
-      ...(Platform.OS !== 'web' ? { 'User-Agent': 'NekoChat/0.2.6 (ReactNative)' } : {}),
+      ...(Platform.OS !== 'web' ? { 'User-Agent': 'NekoChat/0.2.7 (ReactNative)' } : {}),
     };
+  }
+
+  private clearDatacatSession(): void {
+    this.datacatSessionToken = '';
+    this.datacatTokenExpiresAt = 0;
   }
 
   private async ensureDatacatSession(): Promise<string> {
@@ -123,7 +150,7 @@ class CommunityCatalogService {
       try {
         const rand = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');
         const deviceToken = `anon_${rand}_${Date.now().toString(36)}`;
-        const res = await fetch('https://datacat.run/api/liberator/identify', {
+        const res = await fetchWithAbortTimeout('https://datacat.run/api/liberator/identify', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -132,7 +159,7 @@ class CommunityCatalogService {
               : {}),
           },
           body: JSON.stringify({ deviceToken })
-        });
+        }, 10000);
         if (!res.ok) throw new Error(`Identify status ${res.status}`);
         const data = await res.json();
         if (data.sessionToken) {
@@ -160,7 +187,7 @@ class CommunityCatalogService {
     sort?: 'recent' | 'popular' | 'trending' | 'latest';
     sfwOnly?: boolean;
   }): Promise<CatalogResponse> {
-    const sessionToken = await this.ensureDatacatSession();
+    let sessionToken = await this.ensureDatacatSession();
     const limit = params.limit || 12;
     let cursor = params.offset || 0;
 
@@ -184,21 +211,22 @@ class CommunityCatalogService {
       if (params.search?.trim()) query.set('search', params.search.trim());
       if (params.tagIds?.trim()) query.set('tagIds', params.tagIds.trim());
 
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
-      let res: Response;
-      try {
-        res = await fetch(`https://datacat.run/api/characters/recent-public?${query.toString()}`, {
-          signal: controller.signal,
+      const requestUrl = `https://datacat.run/api/characters/recent-public?${query.toString()}`;
+      const runBatchFetch = (token: string) =>
+        fetchWithAbortTimeout(requestUrl, {
           headers: {
-            'X-Session-Token': sessionToken,
+            'X-Session-Token': token,
             ...(Platform.OS !== 'web'
               ? { Origin: 'https://datacat.run', Referer: 'https://datacat.run/' }
               : {}),
           },
-        });
-      } finally {
-        clearTimeout(timeoutId);
+        }, 10000);
+
+      let res = await runBatchFetch(sessionToken);
+      if (res.status === 401) {
+        this.clearDatacatSession();
+        sessionToken = await this.ensureDatacatSession();
+        res = await runBatchFetch(sessionToken);
       }
 
       if (!res.ok) {
@@ -295,15 +323,24 @@ class CommunityCatalogService {
    */
   private async fetchDirectDatacatDetail(id: string): Promise<CommunityCharacterDetail | null> {
     try {
-      const sessionToken = await this.ensureDatacatSession();
-      const res = await fetch(`https://datacat.run/api/characters/${encodeURIComponent(id)}`, {
-        headers: {
-          'X-Session-Token': sessionToken,
-          ...(Platform.OS !== 'web'
-            ? { Origin: 'https://datacat.run', Referer: 'https://datacat.run/' }
-            : {}),
-        }
-      });
+      const detailUrl = `https://datacat.run/api/characters/${encodeURIComponent(id)}`;
+      const runDetailFetch = (token: string) =>
+        fetchWithAbortTimeout(detailUrl, {
+          headers: {
+            'X-Session-Token': token,
+            ...(Platform.OS !== 'web'
+              ? { Origin: 'https://datacat.run', Referer: 'https://datacat.run/' }
+              : {}),
+          },
+        }, 10000);
+
+      let sessionToken = await this.ensureDatacatSession();
+      let res = await runDetailFetch(sessionToken);
+      if (res.status === 401) {
+        this.clearDatacatSession();
+        sessionToken = await this.ensureDatacatSession();
+        res = await runDetailFetch(sessionToken);
+      }
       if (!res.ok) return null;
       const data = await res.json();
       const c = data.character || data;
@@ -428,17 +465,9 @@ class CommunityCatalogService {
     const url = `https://api.chub.ai/search?${q.toString()}`;
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
-      let res: Response;
-      try {
-        res = await fetch(url, {
-          signal: controller.signal,
-          headers: this.getChubHeaders(),
-        });
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      const res = await fetchWithAbortTimeout(url, {
+        headers: this.getChubHeaders(),
+      }, 10000);
 
       if (!res.ok) {
         throw new Error(`Chub.ai API returned status ${res.status}`);
@@ -643,13 +672,13 @@ class CommunityCatalogService {
     if (isChub && opts?.source !== 'janitor') {
       try {
         const cleanPath = (opts?.fullPath || charId).replace(/^chub-/, '');
-        let res = await fetch(`https://gateway.chub.ai/api/characters/${cleanPath}?full=true`, {
+        let res = await fetchWithAbortTimeout(`https://gateway.chub.ai/api/characters/${cleanPath}?full=true`, {
           headers: this.getChubHeaders(),
-        });
+        }, 10000);
         if (!res.ok) {
-          res = await fetch(`https://api.chub.ai/api/characters/${cleanPath}?full=true`, {
+          res = await fetchWithAbortTimeout(`https://api.chub.ai/api/characters/${cleanPath}?full=true`, {
             headers: this.getChubHeaders(),
-          });
+          }, 10000);
         }
         if (res.ok) {
           const json = await res.json();

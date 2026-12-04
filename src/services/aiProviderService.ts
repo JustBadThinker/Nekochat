@@ -814,7 +814,7 @@ export const aiProviderService = {
     try {
       const chubHeaders: Record<string, string> = {
         Accept: 'application/json',
-        ...(Platform.OS !== 'web' ? { 'User-Agent': 'NekoChat/0.2.6 (ReactNative)' } : {}),
+        ...(Platform.OS !== 'web' ? { 'User-Agent': 'NekoChat/0.2.7 (ReactNative)' } : {}),
       };
       let res = await fetch('https://api.chub.ai/search?first=1', { headers: chubHeaders });
       if (!res.ok) {
@@ -947,7 +947,7 @@ export const aiProviderService = {
       if (type === 'chub') {
         const chubHeaders: Record<string, string> = {
           Accept: 'application/json',
-          ...(Platform.OS !== 'web' ? { 'User-Agent': 'NekoChat/0.2.6 (ReactNative)' } : {}),
+          ...(Platform.OS !== 'web' ? { 'User-Agent': 'NekoChat/0.2.7 (ReactNative)' } : {}),
         };
         let res = await fetch('https://api.chub.ai/search?first=1', { method: 'GET', headers: chubHeaders });
         if (!res.ok) {
