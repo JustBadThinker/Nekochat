@@ -6,7 +6,7 @@
 import React, { useRef, useEffect , useMemo } from 'react';
 import { View, Text, Image, TouchableOpacity, StyleSheet, Animated, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MessageSquare, Heart } from 'lucide-react-native';
+import { MessageSquare, Heart, Check } from 'lucide-react-native';
 import { Character } from '../types';
 import { GLASS } from '../theme/glassTheme';
 import { useTheme } from '../theme/ThemeContext';
@@ -23,6 +23,9 @@ interface BentoChatCardProps {
   onPress: () => void;
   onToggleFavorite?: () => void;
   isExiting?: boolean;
+  selectionMode?: boolean;
+  isSelected?: boolean;
+  onLongPress?: () => void;
 }
 
 export const BentoChatCard: React.FC<BentoChatCardProps> = React.memo(function BentoChatCard({
@@ -30,14 +33,17 @@ export const BentoChatCard: React.FC<BentoChatCardProps> = React.memo(function B
   onPress,
   onToggleFavorite,
   isExiting = false,
+  selectionMode = false,
+  isSelected = false,
+  onLongPress,
 }) {
   const { palette, skin } = useTheme();
   const styles = useMemo(() => getCachedBentoCardStyles(palette), [palette]);
   const enterAnim = useRef(new Animated.Value(0)).current;
   const pressScale = useRef(new Animated.Value(1)).current;
   const heartScale = useRef(new Animated.Value(1)).current;
-  const callbacksRef = useRef({ onPress, onToggleFavorite });
-  callbacksRef.current = { onPress, onToggleFavorite };
+  const callbacksRef = useRef({ onPress, onToggleFavorite, onLongPress });
+  callbacksRef.current = { onPress, onToggleFavorite, onLongPress };
 
   useEffect(() => {
     runEnterAnimation(enterAnim, skin.animation);
@@ -98,8 +104,14 @@ export const BentoChatCard: React.FC<BentoChatCardProps> = React.memo(function B
       ]}
     >
     <TouchableOpacity
-      style={[styles.cardContainer, getCardSurfaceStyle(palette, skin)]}
+      style={[
+        styles.cardContainer,
+        getCardSurfaceStyle(palette, skin),
+        selectionMode && isSelected && { borderColor: palette.accent, borderWidth: 2 },
+      ]}
       onPress={() => callbacksRef.current.onPress()}
+      onLongPress={() => callbacksRef.current.onLongPress?.()}
+      delayLongPress={260}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       activeOpacity={0.92}
@@ -117,12 +129,29 @@ export const BentoChatCard: React.FC<BentoChatCardProps> = React.memo(function B
 
       {/* Top Floating Badge Row */}
       <View style={styles.topRow}>
-        <View style={styles.chatBadge}>
-          <MessageSquare size={11} color="#FFFFFF" style={{ marginRight: 4 }} />
-          <Text style={styles.chatBadgeText}>{character.totalChats || 0}</Text>
-        </View>
+        {selectionMode ? (
+          <View
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: 11,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: isSelected ? palette.accent : 'rgba(0,0,0,0.55)',
+              borderWidth: 1.5,
+              borderColor: isSelected ? palette.accent : 'rgba(255,255,255,0.75)',
+            }}
+          >
+            {isSelected && <Check size={13} color={palette.bgDark} strokeWidth={3} />}
+          </View>
+        ) : (
+          <View style={styles.chatBadge}>
+            <MessageSquare size={11} color="#FFFFFF" style={{ marginRight: 4 }} />
+            <Text style={styles.chatBadgeText}>{character.totalChats || 0}</Text>
+          </View>
+        )}
 
-        {onToggleFavorite && (
+        {!selectionMode && onToggleFavorite && (
           <TouchableOpacity
             style={styles.favButton}
             onPress={handleFavPress}
@@ -172,7 +201,9 @@ export const BentoChatCard: React.FC<BentoChatCardProps> = React.memo(function B
   prev.character.lastActive === next.character.lastActive &&
   prev.character.isFavorite === next.character.isFavorite &&
   (prev.character as any).totalChats === (next.character as any).totalChats &&
-  prev.isExiting === next.isExiting
+  prev.isExiting === next.isExiting &&
+  prev.selectionMode === next.selectionMode &&
+  prev.isSelected === next.isSelected
 );
 
 const bentoCardStylesCache = new WeakMap<ThemePalette, ReturnType<typeof createStyles>>();

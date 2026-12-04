@@ -34,6 +34,7 @@ import {
   Heart,
   CheckSquare,
   Square,
+  Check,
   ArrowUpDown,
   Eye,
   Bell,
@@ -72,11 +73,9 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 const VIEW_MODE_KEY = '@nekochat:chats_view_mode';
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 function getDateBucketInfo(timestampMs: number, hasChats: boolean): { key: string; title: string; sortOrder: number } {
   if (!hasChats || !timestampMs) {
-    return { key: 'new_cards', title: 'New Cards', sortOrder: -1 };
+    return { key: 'new_cards', title: 'New Cards', sortOrder: 0 };
   }
   const d = new Date(timestampMs);
   const now = new Date();
@@ -85,13 +84,15 @@ function getDateBucketInfo(timestampMs: number, hasChats: boolean): { key: strin
   const diffDays = Math.round((startOfToday - startOfTarget) / (24 * 60 * 60 * 1000));
 
   if (diffDays <= 0) {
-    return { key: `day_${startOfTarget}`, title: 'Today', sortOrder: startOfTarget };
+    return { key: 'today', title: 'Today', sortOrder: 4 };
   }
   if (diffDays === 1) {
-    return { key: `day_${startOfTarget}`, title: 'Yesterday', sortOrder: startOfTarget };
+    return { key: 'yesterday', title: 'Yesterday', sortOrder: 3 };
   }
-  const label = `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
-  return { key: `day_${startOfTarget}`, title: label, sortOrder: startOfTarget };
+  if (diffDays <= 7) {
+    return { key: 'this_week', title: 'This Week', sortOrder: 2 };
+  }
+  return { key: 'earlier', title: 'Earlier', sortOrder: 1 };
 }
 
 const AccordionAnimatedBody: React.FC<{ isExpanded: boolean; children: React.ReactNode }> = ({
@@ -220,6 +221,9 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function Chats
   const [personasById, setPersonasById] = useState<Record<string, Persona>>({});
   const [selectedGroupChar, setSelectedGroupChar] = useState<Character | null>(null);
   const [sessionsSheetVisible, setSessionsSheetVisible] = useState(false);
+  const [bulkSelectMode, setBulkSelectMode] = useState(false);
+  const [selectedCharIds, setSelectedCharIds] = useState<Record<string, boolean>>({});
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   // Tray Feed State (Algorithmic Top 3 Recommendations & Live 24h Community Trending)
   const [recommendations, setRecommendations] = useState<Character[]>([]);
@@ -531,6 +535,61 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function Chats
     });
   };
 
+  const toggleBulkChar = (charId: string) => {
+    setSelectedCharIds(prev => ({ ...prev, [charId]: !prev[charId] }));
+  };
+
+  const enterBulkSelectWith = (charId: string) => {
+    setBulkSelectMode(true);
+    setSelectedCharIds({ [charId]: true });
+  };
+
+  const exitBulkSelect = () => {
+    setBulkSelectMode(false);
+    setSelectedCharIds({});
+  };
+
+  const handleBulkDeleteChars = async () => {
+    const ids = Object.keys(selectedCharIds).filter(id => selectedCharIds[id]);
+    if (ids.length === 0 || bulkDeleting) return;
+    const confirmed = await confirmAction(
+      'Remove Characters',
+      `Remove ${ids.length} selected character(s) and all their chat sessions from My Chats?`,
+      'Remove'
+    );
+    if (!confirmed) return;
+
+    setBulkDeleting(true);
+    try {
+      const exitingMap: Record<string, boolean> = {};
+      for (const id of ids) exitingMap[id] = true;
+      setExitingCharIds(prev => ({ ...prev, ...exitingMap }));
+      await new Promise(resolve => setTimeout(resolve, 210));
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+
+      for (const id of ids) {
+        if (selectedGroupChar?.id === id) {
+          setSessionsSheetVisible(false);
+          setSelectedGroupChar(null);
+        }
+        if (selectModeCharId === id) {
+          setSelectModeCharId(null);
+          setSelectedSessionIds({});
+        }
+        await onDeleteCharacter?.(id);
+      }
+      await loadAllConversations();
+      setExitingCharIds(prev => {
+        const next = { ...prev };
+        for (const id of ids) delete next[id];
+        return next;
+      });
+      exitBulkSelect();
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
   const handleToggleViewMode = (mode: 'grid' | 'accordion') => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     cachedChatsViewMode = mode;
@@ -698,7 +757,31 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function Chats
                 </Text>
               </View>
 
-              <View style={styles.viewTogglePill}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {groupedCharacters.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => (bulkSelectMode ? exitBulkSelect() : setBulkSelectMode(true))}
+                    activeOpacity={0.8}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      borderColor: bulkSelectMode ? palette.accent : contrast.borderSubtle,
+                      backgroundColor: bulkSelectMode ? `rgba(${palette.accentRgb}, 0.16)` : contrast.surfaceSubtle,
+                    }}
+                  >
+                    <CheckSquare size={12} color={bulkSelectMode ? palette.accent : contrast.textSecondary} />
+                    <Text style={{ color: bulkSelectMode ? palette.accent : contrast.textSecondary, fontSize: 11.5, fontWeight: '700' }}>
+                      {bulkSelectMode ? 'Done' : 'Select'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                <View style={styles.viewTogglePill}>
                 <TouchableOpacity
                   style={[
                     styles.viewToggleBtn,
@@ -721,6 +804,7 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function Chats
                 >
                   <Layers size={13} color={viewMode === 'accordion' ? palette.bgDark : '#94a3b8'} />
                 </TouchableOpacity>
+                </View>
               </View>
             </View>
 
@@ -775,6 +859,77 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function Chats
                 </Text>
               </TouchableOpacity>
             </View>
+
+            {bulkSelectMode && (() => {
+              const selectedCount = groupedCharacters.filter(c => selectedCharIds[c.id]).length;
+              const allVisibleSelected =
+                groupedCharacters.length > 0 && selectedCount === groupedCharacters.length;
+              return (
+                <View
+                  style={{
+                    marginHorizontal: 18,
+                    marginTop: -2,
+                    marginBottom: 10,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 12,
+                    backgroundColor: contrast.surfaceSubtle,
+                    borderWidth: 1,
+                    borderColor: `rgba(${palette.accentRgb}, 0.35)`,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (allVisibleSelected) {
+                        setSelectedCharIds({});
+                      } else {
+                        const all: Record<string, boolean> = {};
+                        for (const c of groupedCharacters) all[c.id] = true;
+                        setSelectedCharIds(all);
+                      }
+                    }}
+                    activeOpacity={0.8}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4 }}
+                  >
+                    {allVisibleSelected ? (
+                      <CheckSquare size={14} color={palette.accent} />
+                    ) : (
+                      <Square size={14} color={contrast.textSecondary} />
+                    )}
+                    <Text style={{ color: contrast.textPrimary, fontSize: 12, fontWeight: '700' }}>
+                      {allVisibleSelected ? 'Clear All' : `Select All (${groupedCharacters.length})`}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={handleBulkDeleteChars}
+                    disabled={selectedCount === 0 || bulkDeleting}
+                    activeOpacity={0.8}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      backgroundColor: selectedCount > 0 ? 'rgba(239, 68, 68, 0.16)' : 'transparent',
+                      borderWidth: 1,
+                      borderColor: selectedCount > 0 ? '#ef4444' : contrast.borderSubtle,
+                      opacity: selectedCount === 0 || bulkDeleting ? 0.5 : 1,
+                    }}
+                  >
+                    <Trash2 size={13} color={selectedCount > 0 ? '#ef4444' : contrast.textMuted} />
+                    <Text style={{ color: selectedCount > 0 ? '#ef4444' : contrast.textMuted, fontSize: 12, fontWeight: '700' }}>
+                      Remove ({selectedCount})
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })()}
           </>
         }
         ListEmptyComponent={
@@ -882,9 +1037,12 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function Chats
                   <BentoChatCard
                     key={cardItem.id}
                     character={cardItem}
-                    onPress={() => handleCardPress(cardItem)}
+                    onPress={() => (bulkSelectMode ? toggleBulkChar(cardItem.id) : handleCardPress(cardItem))}
                     onToggleFavorite={() => onToggleFavorite(cardItem)}
                     isExiting={Boolean(exitingCharIds[cardItem.id])}
+                    selectionMode={bulkSelectMode}
+                    isSelected={Boolean(selectedCharIds[cardItem.id])}
+                    onLongPress={() => enterBulkSelectWith(cardItem.id)}
                   />
                 ))}
                 {Array.from({ length: emptySlots }).map((_, spIdx) => (
@@ -906,15 +1064,35 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function Chats
               style={[
                 styles.accordionCard,
                 getCardSurfaceStyle(palette, skin),
-                isExpanded && { borderColor: `rgba(${palette.accentRgb}, 0.4)` },
+                bulkSelectMode && selectedCharIds[item.id] && { borderColor: palette.accent, borderWidth: 1.5 },
+                !bulkSelectMode && isExpanded && { borderColor: `rgba(${palette.accentRgb}, 0.4)` },
               ]}
             >
               {/* Accordion Header Row */}
               <TouchableOpacity
                 style={styles.accordionHeader}
-                onPress={() => toggleExpandChar(item.id)}
+                onPress={() => (bulkSelectMode ? toggleBulkChar(item.id) : toggleExpandChar(item.id))}
+                onLongPress={() => enterBulkSelectWith(item.id)}
+                delayLongPress={260}
                 activeOpacity={0.82}
               >
+                {bulkSelectMode && (
+                  <View
+                    style={{
+                      width: 20,
+                      height: 20,
+                      borderRadius: 10,
+                      marginRight: 8,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: selectedCharIds[item.id] ? palette.accent : 'transparent',
+                      borderWidth: 1.5,
+                      borderColor: selectedCharIds[item.id] ? palette.accent : contrast.textSecondary,
+                    }}
+                  >
+                    {selectedCharIds[item.id] && <Check size={12} color={palette.bgDark} strokeWidth={3} />}
+                  </View>
+                )}
                 <Image source={{ uri: item.avatar }} style={styles.accordionAvatar} />
                 <View style={styles.accordionHeaderInfo}>
                   <Text style={styles.accordionCharName} numberOfLines={2}>

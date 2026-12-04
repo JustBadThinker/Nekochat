@@ -1794,8 +1794,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(function
               <View
                 style={{
                   marginTop: 10,
-                  padding: 12,
-                  borderRadius: Math.max(10, skin.buttonRadius),
+                  padding: 14,
+                  borderRadius: Math.min(20, Math.max(10, skin.cardRadius)),
                   backgroundColor: getSubtleSurfaceBg(palette, skin),
                   borderWidth: skin.id === 'material' ? 0 : 1,
                   borderColor: contrast.borderSubtle,
@@ -1818,7 +1818,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(function
 
                 <View style={{ gap: 3 }}>
                   <Text style={{ color: contrast.textSecondary, fontSize: 11.5 }}>
-                    AsyncStorage: {storageStats ? formatBytes(storageStats.asyncStorageBytes) : '...'} / 100 MB (build cap · {storageStats ? storageStats.asyncStorageKeys : 0} keys)
+                    AsyncStorage: {storageStats ? formatBytes(storageStats.asyncStorageBytes) : '...'} / {Platform.OS === 'web' ? '5 MB (browser cap' : '100 MB (build cap'} · {storageStats ? storageStats.asyncStorageKeys : 0} keys)
                   </Text>
                   <Text style={{ color: overMediaCap ? '#f59e0b' : contrast.textSecondary, fontSize: 11.5, fontWeight: overMediaCap ? '700' : '400' }}>
                     Local Media: {storageStats ? formatBytes(storageStats.mediaBytes) : '...'} / {activeCapMB === 0 ? 'Unlimited' : `${activeCapMB} MB`} ({storageStats ? storageStats.mediaFiles : 0} files)
