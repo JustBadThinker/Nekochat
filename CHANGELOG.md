@@ -16,6 +16,8 @@ All notable changes to NekoChat are documented in this file.
 - **Feature Guide**: Explains lorebooks, lorebook JSON format, creating characters (`chara_card_v2`), with Copy JSON buttons.
 
 ### Fixed & Improved
+- **Android Storage (`SQLITE_FULL`) & Native Image Compression**: Raised Android AsyncStorage cap to `100 MB`, moved native avatars/wallpapers/personas to local files via `expo-file-system` + `expo-image-manipulator` resize/compression, added a Developer Options **Storage & Media** manager (live usage, soft cap, upload preset, unused-media cleanup), and added Web-only compaction for large `.neko` vault imports.
+- **On-Play Minor Safety Auditor**: Added a 3-tier non-AI character safety auditor (`primary_minor`, `ambiguous_or_cast`, `none`) that enforces recency-anchored safety boundaries, drops fiction framing and tightens Gemini sexual-content filtering when needed, and sanitizes suggestive underage greetings without falsely blocking adult/family or fantasy cards.
 - **Android Liquid Glass Blur & 120Hz UI Performance**: Tuned blur intensity, floating chrome, dock interactions, and list virtualization across tabs and chat views for smoother scrolling and typing on Android.
 - **Streaming Scroll & Nested Model Dropdown**: Streaming auto-scroll yields immediately on upward user drag, and Settings AI Engine model selection uses `BottomSheetNestedScrollView` for reliable scrolling/tapping inside sheets.
 - **Discover Catalog API Resilience**: Added explicit 10s `AbortController` timeouts across all Datacat and Chub.ai requests, automatic single-retry refresh on Datacat HTTP `401` session expiration, and a themed **Retry** footer with clearer offline error details in Discover.

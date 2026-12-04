@@ -89,6 +89,7 @@ import {
 } from '../services/themeStoreService';
 import type { NekoThemePack } from '../theme/themePackSchema';
 import { openSafeExternalUrl } from '../utils/safeExternalUrl';
+import { formatBytes, IMAGE_UPLOAD_PRESETS, type ImageUploadPreset } from '../utils/localMediaStorage';
 import { useTheme } from '../theme/ThemeContext';
 import { configureSkinLayoutAnimation } from '../theme/animations';
 import { showNoticeAlert } from '../utils/platformAlert';
@@ -144,6 +145,68 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(function
     'api' | 'theming' | 'themeStore' | 'taste' | 'language' | 'passcode' | 'notifications' | 'vault' | 'tokens' | 'about' | 'help' | 'matrix' | 'devInspector' | null
   >(null);
   const [devInspectorInitialTab, setDevInspectorInitialTab] = useState<InspectorTab>('overview');
+  const [storageStats, setStorageStats] = useState<{
+    asyncStorageBytes: number;
+    asyncStorageKeys: number;
+    mediaBytes: number;
+    mediaFiles: number;
+  } | null>(null);
+  const [storageBusy, setStorageBusy] = useState(false);
+
+  const refreshStorageStats = async () => {
+    try {
+      const stats = await storageService.getStorageDiagnostics();
+      setStorageStats(stats);
+    } catch { }
+  };
+
+  useEffect(() => {
+    if (settings.developerMode) {
+      refreshStorageStats();
+    }
+  }, [settings.developerMode]);
+
+  const handleUpdateMediaCapMB = async (capMB: number) => {
+    const updated: AppSettings = { ...settings, mediaStorageCapMB: capMB };
+    await storageService.saveSettings(updated);
+    onUpdateSettings(updated);
+  };
+
+  const handleUpdateUploadPreset = async (preset: ImageUploadPreset) => {
+    const updated: AppSettings = { ...settings, imageUploadPreset: preset };
+    await storageService.saveSettings(updated);
+    onUpdateSettings(updated);
+  };
+
+  const handleCleanUnusedMedia = async () => {
+    setStorageBusy(true);
+    try {
+      const res = await storageService.cleanUnusedMedia();
+      await refreshStorageStats();
+      showNoticeAlert(
+        'Media Cleaned',
+        res.deletedCount > 0
+          ? `Removed ${res.deletedCount} unused file(s), freeing ${formatBytes(res.freedBytes)}.`
+          : 'No unused local media files found.'
+      );
+    } finally {
+      setStorageBusy(false);
+    }
+  };
+
+  const handleReclaimStorage = async () => {
+    setStorageBusy(true);
+    try {
+      const res = await storageService.reclaimAllStorage();
+      await refreshStorageStats();
+      showNoticeAlert(
+        'Storage Reclaimed',
+        `Offloaded legacy images, cleared stale caches, and removed ${res.deletedMediaCount} unused file(s) (${formatBytes(res.freedMediaBytes)} freed).`
+      );
+    } finally {
+      setStorageBusy(false);
+    }
+  };
 
   const handleToggleDeveloperMode = async (enabled: boolean) => {
     const updated: AppSettings = { ...settings, developerMode: enabled };
@@ -1719,6 +1782,161 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(function
               </TouchableOpacity>
             </View>
           )}
+
+          {settings.developerMode && (() => {
+            const activeCapMB = settings.mediaStorageCapMB ?? 150;
+            const activePreset: ImageUploadPreset = settings.imageUploadPreset || 'balanced';
+            const overMediaCap =
+              activeCapMB > 0 &&
+              storageStats !== null &&
+              storageStats.mediaBytes > activeCapMB * 1024 * 1024;
+            return (
+              <View
+                style={{
+                  marginTop: 10,
+                  padding: 12,
+                  borderRadius: Math.max(10, skin.buttonRadius),
+                  backgroundColor: getSubtleSurfaceBg(palette, skin),
+                  borderWidth: skin.id === 'material' ? 0 : 1,
+                  borderColor: contrast.borderSubtle,
+                  gap: 10,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '700' }}>
+                    Storage &amp; Media
+                  </Text>
+                  <TouchableOpacity
+                    onPress={refreshStorageStats}
+                    activeOpacity={0.75}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4 }}
+                  >
+                    <RefreshCw size={12} color={palette.accent} />
+                    <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>Refresh</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={{ gap: 3 }}>
+                  <Text style={{ color: contrast.textSecondary, fontSize: 11.5 }}>
+                    AsyncStorage: {storageStats ? formatBytes(storageStats.asyncStorageBytes) : '...'} / 100 MB (build cap · {storageStats ? storageStats.asyncStorageKeys : 0} keys)
+                  </Text>
+                  <Text style={{ color: overMediaCap ? '#f59e0b' : contrast.textSecondary, fontSize: 11.5, fontWeight: overMediaCap ? '700' : '400' }}>
+                    Local Media: {storageStats ? formatBytes(storageStats.mediaBytes) : '...'} / {activeCapMB === 0 ? 'Unlimited' : `${activeCapMB} MB`} ({storageStats ? storageStats.mediaFiles : 0} files)
+                  </Text>
+                </View>
+
+                <View style={{ gap: 5 }}>
+                  <Text style={{ color: contrast.textSecondary, fontSize: 11, fontWeight: '700' }}>
+                    Media Soft Cap
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {[
+                      { label: '50 MB', val: 50 },
+                      { label: '150 MB', val: 150 },
+                      { label: '300 MB', val: 300 },
+                      { label: 'Unlimited', val: 0 },
+                    ].map(opt => {
+                      const active = activeCapMB === opt.val;
+                      return (
+                        <TouchableOpacity
+                          key={opt.val}
+                          onPress={() => handleUpdateMediaCapMB(opt.val)}
+                          activeOpacity={0.8}
+                          style={{
+                            paddingVertical: 5,
+                            paddingHorizontal: 10,
+                            borderRadius: 999,
+                            backgroundColor: active ? `rgba(${palette.accentRgb}, 0.18)` : 'transparent',
+                            borderWidth: 1,
+                            borderColor: active ? palette.accent : contrast.borderSubtle,
+                          }}
+                        >
+                          <Text style={{ color: active ? palette.accent : contrast.textSecondary, fontSize: 11.5, fontWeight: '700' }}>
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={{ gap: 5 }}>
+                  <Text style={{ color: contrast.textSecondary, fontSize: 11, fontWeight: '700' }}>
+                    Upload Compression
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {(['compact', 'balanced', 'high'] as ImageUploadPreset[]).map(presetKey => {
+                      const active = activePreset === presetKey;
+                      const cfg = IMAGE_UPLOAD_PRESETS[presetKey];
+                      return (
+                        <TouchableOpacity
+                          key={presetKey}
+                          onPress={() => handleUpdateUploadPreset(presetKey)}
+                          activeOpacity={0.8}
+                          style={{
+                            paddingVertical: 5,
+                            paddingHorizontal: 10,
+                            borderRadius: 999,
+                            backgroundColor: active ? `rgba(${palette.accentRgb}, 0.18)` : 'transparent',
+                            borderWidth: 1,
+                            borderColor: active ? palette.accent : contrast.borderSubtle,
+                          }}
+                        >
+                          <Text style={{ color: active ? palette.accent : contrast.textSecondary, fontSize: 11.5, fontWeight: '700' }}>
+                            {cfg.label} ({cfg.avatarMaxDim}px)
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    onPress={handleCleanUnusedMedia}
+                    disabled={storageBusy}
+                    activeOpacity={0.82}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 8,
+                      paddingHorizontal: 10,
+                      borderRadius: Math.max(8, skin.buttonRadius),
+                      backgroundColor: `rgba(${palette.accentRgb}, 0.14)`,
+                      borderWidth: skin.id === 'material' ? 0 : 1,
+                      borderColor: `rgba(${palette.accentRgb}, 0.35)`,
+                      alignItems: 'center',
+                      opacity: storageBusy ? 0.6 : 1,
+                    }}
+                  >
+                    <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
+                      Clean Unused Media
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={handleReclaimStorage}
+                    disabled={storageBusy}
+                    activeOpacity={0.82}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 8,
+                      paddingHorizontal: 10,
+                      borderRadius: Math.max(8, skin.buttonRadius),
+                      backgroundColor: 'transparent',
+                      borderWidth: 1,
+                      borderColor: contrast.borderSubtle,
+                      alignItems: 'center',
+                      opacity: storageBusy ? 0.6 : 1,
+                    }}
+                  >
+                    <Text style={{ color: contrast.textPrimary, fontSize: 11.5, fontWeight: '700' }}>
+                      Reclaim Cache
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })()}
         </View>
 
         {/* ══════════════════════════════════════════════════════════════════ */}

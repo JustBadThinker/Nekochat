@@ -472,6 +472,8 @@ export interface AppSettings {
   notifyDiscreetMode?: boolean;
   notifyQuietHours?: boolean;
   developerMode?: boolean;
+  mediaStorageCapMB?: number; // 0 = unlimited; default 150
+  imageUploadPreset?: 'compact' | 'balanced' | 'high'; // default 'balanced'
 }
 
 export interface CreatorDropNotificationItem {

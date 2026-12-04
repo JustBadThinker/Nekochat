@@ -146,6 +146,7 @@ import { InlineWaitFidget } from '../components/InlineWaitFidget';
 import { ChatComposerBar, ChatComposerBarHandle } from '../components/ChatComposerBar';
 import { StreamingMessageBody } from '../components/StreamingMessageBody';
 import { extractLiveThinkAndVisible, liveStreamStore } from '../utils/streamingBuffer';
+import { persistPickedImage } from '../utils/localMediaStorage';
 import { HelpCenterModal } from '../components/HelpCenterModal';
 import {
   ChatBackgroundLayer,
@@ -1219,11 +1220,13 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           mediaTypes: ['images'],
           allowsEditing: true,
           quality: 0.85,
-          base64: true,
+          base64: false,
         });
         if (!result.canceled && result.assets?.[0]) {
           const asset = result.assets[0];
-          const uri = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri;
+          const appSettings = await storageService.getSettings();
+          const preset = appSettings.imageUploadPreset || 'balanced';
+          const uri = await persistPickedImage(asset, 'wallpapers', preset);
           saveChatAppearance({ enableWallpaper: true, wallpaperUrl: uri });
         }
       }

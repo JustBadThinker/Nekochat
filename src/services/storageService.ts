@@ -11,7 +11,13 @@
  * - 100% Backward Compatibility with legacy @nekochat keys
  */
 
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  cleanupUnusedLocalMedia,
+  getLocalMediaStats,
+  migrateDataUriToFile,
+} from '../utils/localMediaStorage';
 import { migrateLegacyProviderConfig } from './promptBudget';
 import { getSqliteConversationRepository, SqliteConversationRepository } from './sqliteDatabase';
 import { remapConversationForImport } from './vaultCrypto';
@@ -94,10 +100,49 @@ const KEYS = {
 
 const MAX_PERSISTED_BACKEND_PROMPT_CHARS = 8000;
 
-function isQuotaExceededError(err: unknown): boolean {
+function stripLargeDataUrisForWeb<T>(value: T, maxLen = 40000): T {
+  if (typeof value === 'string') {
+    return (value.startsWith('data:image/') && value.length > maxLen ? '' : value) as unknown as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map(item => stripLargeDataUrisForWeb(item, maxLen)) as unknown as T;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = stripLargeDataUrisForWeb(v, maxLen);
+    }
+    return out as T;
+  }
+  return value;
+}
+
+export function isQuotaExceededError(err: unknown): boolean {
   const e = err as { name?: string; message?: string } | null;
   if (e?.name === 'QuotaExceededError') return true;
-  return /quota|exceeded|storage full/i.test(String(e?.message || err || ''));
+  return /quota|exceeded|storage full|sqlite_full|database or disk is full|code 13/i.test(String(e?.message || err || ''));
+}
+
+async function offloadCharacterImagesOnNative(characters: Character[]): Promise<Character[]> {
+  if (Platform.OS === 'web' || !Array.isArray(characters)) return characters;
+  let anyChanged = false;
+  const next = await Promise.all(
+    characters.map(async c => {
+      const needsAvatar = typeof c.avatar === 'string' && c.avatar.startsWith('data:image/');
+      const needsCover = typeof c.coverUrl === 'string' && c.coverUrl.startsWith('data:image/');
+      if (!needsAvatar && !needsCover) return c;
+      const nextAvatar = needsAvatar ? await migrateDataUriToFile(c.avatar, 'avatars') : c.avatar;
+      const nextCover = needsCover ? await migrateDataUriToFile(c.coverUrl, 'avatars') : c.coverUrl;
+      if (nextAvatar === c.avatar && nextCover === c.coverUrl) return c;
+      anyChanged = true;
+      return {
+        ...c,
+        ...(nextAvatar !== undefined ? { avatar: nextAvatar } : {}),
+        ...(nextCover !== undefined ? { coverUrl: nextCover } : {}),
+      };
+    })
+  );
+  return anyChanged ? next : characters;
 }
 
 function sanitizeMessagesForStorage(
@@ -357,7 +402,8 @@ export const storageService = {
   },
 
   async saveCharacters(characters: Character[]): Promise<void> {
-    const payload = JSON.stringify(characters);
+    const prepared = await offloadCharacterImagesOnNative(characters);
+    const payload = JSON.stringify(prepared);
     try {
       await AsyncStorage.setItem(KEYS.CHARACTERS, payload);
     } catch (err) {
@@ -1033,7 +1079,28 @@ export const storageService = {
   },
 
   async savePersonas(personas: Persona[]): Promise<void> {
-    await AsyncStorage.setItem(KEYS.PERSONAS, JSON.stringify(personas));
+    let prepared = personas;
+    if (Platform.OS !== 'web' && Array.isArray(personas)) {
+      let anyChanged = false;
+      const migrated = await Promise.all(
+        personas.map(async p => {
+          if (typeof p.avatar !== 'string' || !p.avatar.startsWith('data:image/')) return p;
+          const nextAvatar = await migrateDataUriToFile(p.avatar, 'personas');
+          if (nextAvatar === p.avatar) return p;
+          anyChanged = true;
+          return { ...p, avatar: nextAvatar || '' };
+        })
+      );
+      if (anyChanged) prepared = migrated;
+    }
+    const payload = JSON.stringify(prepared);
+    try {
+      await AsyncStorage.setItem(KEYS.PERSONAS, payload);
+    } catch (err) {
+      if (!isQuotaExceededError(err)) throw err;
+      await this.reclaimWebStorageQuota();
+      await AsyncStorage.setItem(KEYS.PERSONAS, payload);
+    }
   },
 
   async upsertPersona(persona: Persona): Promise<void> {
@@ -1146,7 +1213,15 @@ export const storageService = {
   },
 
   async saveUserCharacters(characters: Character[]): Promise<void> {
-    await AsyncStorage.setItem(KEYS.USER_CHARACTERS, JSON.stringify(characters));
+    const prepared = await offloadCharacterImagesOnNative(characters);
+    const payload = JSON.stringify(prepared);
+    try {
+      await AsyncStorage.setItem(KEYS.USER_CHARACTERS, payload);
+    } catch (err) {
+      if (!isQuotaExceededError(err)) throw err;
+      await this.reclaimWebStorageQuota();
+      await AsyncStorage.setItem(KEYS.USER_CHARACTERS, payload);
+    }
   },
 
   async upsertUserCharacter(character: Character): Promise<void> {
@@ -1386,7 +1461,18 @@ export const storageService = {
   },
 
   async importVaultData(jsonStr: string): Promise<{ characters: number; personas: number; conversations: number }> {
-    const data = JSON.parse(jsonStr);
+    let data = JSON.parse(jsonStr);
+    const isLargeWebImport = Platform.OS === 'web' && jsonStr.length > 2_000_000;
+    if (isLargeWebImport) {
+      data = stripLargeDataUrisForWeb(data, 40000);
+      if (Array.isArray(data.conversations)) {
+        data.conversations = sanitizeConversationsForStorage(data.conversations, {
+          stripAllBackendPrompts: true,
+        });
+      }
+      await this.reclaimWebStorageQuota();
+    }
+
     let characters = 0;
     let personas = 0;
     let conversations = 0;
@@ -1411,11 +1497,39 @@ export const storageService = {
     if (Array.isArray(data.conversations)) {
       const existingConvs = await this.getConversations();
       const existingConvIds = new Set(existingConvs.map(c => c.id));
+      const remapped: Conversation[] = [];
       for (const conv of data.conversations) {
         const safeConv = remapConversationForImport(conv, existingConvIds);
-        await this.upsertConversation(safeConv);
         existingConvIds.add(safeConv.id);
-        conversations++;
+        remapped.push(safeConv);
+      }
+      conversations = remapped.length;
+
+      if (Platform.OS === 'web') {
+        const merged = [...remapped, ...existingConvs];
+        try {
+          await this.saveConversations(merged);
+        } catch (err) {
+          if (!isQuotaExceededError(err)) throw err;
+          const trimMsgs = (list: Conversation[], keepMsgs: number) =>
+            list.map(c => ({
+              ...c,
+              messages: Array.isArray(c.messages) ? c.messages.slice(-keepMsgs) : [],
+            }));
+          try {
+            await this.saveConversations(trimMsgs(merged, 30));
+          } catch (err2) {
+            if (!isQuotaExceededError(err2)) throw err2;
+            const recent = [...merged]
+              .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
+              .slice(0, 30);
+            await this.saveConversations(trimMsgs(recent, 10));
+          }
+        }
+      } else {
+        for (const safeConv of remapped) {
+          await this.upsertConversation(safeConv);
+        }
       }
     }
     if (Array.isArray(data.botRulePresets)) {
@@ -1444,6 +1558,102 @@ export const storageService = {
       }
     }
     return { characters, personas, conversations };
+  },
+
+  async getStorageDiagnostics(): Promise<{
+    asyncStorageBytes: number;
+    asyncStorageKeys: number;
+    mediaBytes: number;
+    mediaFiles: number;
+  }> {
+    let asyncStorageBytes = 0;
+    let asyncStorageKeys = 0;
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      asyncStorageKeys = keys.length;
+      if (keys.length > 0) {
+        const pairs = await AsyncStorage.multiGet(keys);
+        const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+        for (const [k, v] of pairs) {
+          asyncStorageBytes += encoder ? encoder.encode(k).length : k.length * 2;
+          if (v) {
+            asyncStorageBytes += encoder ? encoder.encode(v).length : v.length * 2;
+          }
+        }
+      }
+    } catch { }
+    const mediaStats = await getLocalMediaStats();
+    return {
+      asyncStorageBytes,
+      asyncStorageKeys,
+      mediaBytes: mediaStats.totalBytes,
+      mediaFiles: mediaStats.fileCount,
+    };
+  },
+
+  async cleanUnusedMedia(): Promise<{ deletedCount: number; freedBytes: number }> {
+    const referenced = new Set<string>();
+    const collectFromValue = (val: unknown) => {
+      if (typeof val === 'string') {
+        if (val.includes('nekochat-media/')) referenced.add(val);
+        return;
+      }
+      if (Array.isArray(val)) {
+        for (const item of val) collectFromValue(item);
+        return;
+      }
+      if (val && typeof val === 'object') {
+        for (const v of Object.values(val as Record<string, unknown>)) {
+          collectFromValue(v);
+        }
+      }
+    };
+
+    try {
+      const allKeys = await AsyncStorage.getAllKeys();
+      const targetKeys = allKeys.filter(
+        k =>
+          k === KEYS.CHARACTERS ||
+          k === KEYS.USER_CHARACTERS ||
+          k === KEYS.PERSONAS ||
+          k === KEYS.GLOBAL_BACKGROUND ||
+          k === '@nekochat:global_chat_appearance' ||
+          k.startsWith('@nekochat:chat_appearance_')
+      );
+      if (targetKeys.length > 0) {
+        const pairs = await AsyncStorage.multiGet(targetKeys);
+        for (const [, raw] of pairs) {
+          if (!raw) continue;
+          try {
+            collectFromValue(JSON.parse(raw));
+          } catch {
+            collectFromValue(raw);
+          }
+        }
+      }
+    } catch { }
+
+    return cleanupUnusedLocalMedia(referenced);
+  },
+
+  async reclaimAllStorage(): Promise<{ deletedMediaCount: number; freedMediaBytes: number }> {
+    if (Platform.OS !== 'web') {
+      try {
+        await this.saveCharacters(await this.getCharacters());
+      } catch { }
+      try {
+        await this.saveUserCharacters(await this.getUserCharacters());
+      } catch { }
+      try {
+        await this.savePersonas(await this.getPersonas());
+      } catch { }
+    }
+    await this.reclaimWebStorageQuota();
+    const cleaned = await this.cleanUnusedMedia();
+    return {
+      deletedMediaCount: cleaned.deletedCount,
+      freedMediaBytes: cleaned.freedBytes,
+    };
   },
 };
 

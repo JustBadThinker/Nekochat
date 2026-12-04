@@ -33,6 +33,7 @@ import {
   resolveContextBudget,
 } from './promptBudget';
 import { readOpenAiStream } from './openAiStream';
+import { auditCharacterMinorSafety, buildSafeFallbackGreeting } from './minorSafetyAuditor';
 import type { StreamMetrics, StreamMode } from './openAiStream';
 import { extractThoughtAndContent } from '../utils/thoughtParser';
 export { extractThoughtAndContent };
@@ -1060,8 +1061,11 @@ export const aiProviderService = {
       sections.push(text);
       sectionBreakdowns.push({ label, tokens: estimateTokens(text), chars: text.length });
     };
+    const appSettings = await storageService.getSettings().catch(() => null);
+    const minorAudit = auditCharacterMinorSafety(character, chatCharName);
+
     pushSection('Safety Policy', APPLICATION_SAFETY_POLICY);
-    if (!isOoc) {
+    if (!isOoc && !minorAudit.omitFictionFraming) {
       pushSection('Creative Fiction Context', NARRATIVE_FICTION_FRAMING);
     }
 
@@ -1260,18 +1264,15 @@ export const aiProviderService = {
       }
     }
 
-    try {
-      const appSettings = await storageService.getSettings();
-      if (appSettings?.autoLanguagePrompt) {
-        const langPrompt =
-          (appSettings.languageCustomPrompt || '').trim() ||
-          getDefaultLanguagePrompt(appSettings.uiLanguage || 'en');
-        pushSection(
-          'Language Directive',
-          `[LANGUAGE DIRECTIVE]\n${applyMacros(langPrompt, chatCharName, userName)}`
-        );
-      }
-    } catch { }
+    if (appSettings?.autoLanguagePrompt) {
+      const langPrompt =
+        (appSettings.languageCustomPrompt || '').trim() ||
+        getDefaultLanguagePrompt(appSettings.uiLanguage || 'en');
+      pushSection(
+        'Language Directive',
+        `[LANGUAGE DIRECTIVE]\n${applyMacros(langPrompt, chatCharName, userName)}`
+      );
+    }
 
     // Dynamic Cast & Scene Continuity (Phase 7)
     let dynamicCastBlock = '';
@@ -1349,6 +1350,12 @@ export const aiProviderService = {
       charName: chatCharName,
       userName,
     });
+    if (minorAudit.sanitizeFirstMessage && !isOoc && turns[0]?.role === 'assistant') {
+      turns[0] = {
+        ...turns[0],
+        content: buildSafeFallbackGreeting(chatCharName),
+      };
+    }
 
     // Phase 4: Per-session retrieval of older messages not already in `turns`
     // Native SQLite FTS5/BM25 primary path + Web/fallback in-memory BM25 search from Turn #1 upward
@@ -1419,6 +1426,10 @@ export const aiProviderService = {
       );
     }
 
+    if (minorAudit.recencyPolicyBlock) {
+      pushSection('Minor Safety Anchor', minorAudit.recencyPolicyBlock);
+    }
+
     const systemInstruction = sections.join('\n\n');
     const trimmedCount = Math.max(0, history.filter(m => m.role === 'user' || m.role === 'assistant').length - turns.length);
     const hasCustomPrompt = Boolean((config.customPrompt && config.customPrompt.trim()) || (options?.extraContext && options.extraContext.trim()));
@@ -1431,10 +1442,12 @@ export const aiProviderService = {
     const totalInputTokens = finalBreakdowns.reduce((sum, s) => sum + s.tokens, 0);
     const recallSummary =
       `Recall (${recallEngine}): ${recalledCount} hit(s)${recalledTurnLabels.length > 0 ? ` [${recalledTurnLabels.join(', ')}]` : ''}`;
+    const minorAuditSummary = `Minor Auditor: ${minorAudit.tier} (${minorAudit.reason})`;
     const inspectorSummary =
       `[PROMPT BUDGET & PAYLOAD SUMMARY]\n` +
       `Model: ${budget.rawModel || config.model || 'default'} · Context Limit: ${contextLimit} (${budget.contextSource}) · Max Output: ${maxOutputTokens || 'unlimited'}\n` +
       `Turns Kept: ${turns.length} (trimmed ${trimmedCount} older) · Custom Prompt Included: ${hasCustomPrompt ? 'YES' : 'NO'} · Token Stripper: ${optimizerLevel}${stripResult.savedTokens > 0 ? ` (~${stripResult.savedTokens} tok saved)` : ''} · ${recallSummary}\n` +
+      `${minorAuditSummary}\n` +
       lorebookSummary;
     recordPromptSnapshot({
       conversationId: options?.conversationId,
@@ -1472,6 +1485,7 @@ export const aiProviderService = {
             turns,
             config,
             maxOutputTokens,
+            strictMinorSafety: minorAudit.strictGeminiSexuallyExplicit,
           })
         );
 

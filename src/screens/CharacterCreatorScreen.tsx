@@ -33,6 +33,8 @@ import { UiSkinTokens, getCardSurfaceStyle, getScreenBg, getSurfaceBg } from '..
 import { confirmAction, showNoticeAlert } from '../utils/platformAlert';
 import { estimateTokens } from '../services/tokenOptimizerService';
 import { compressImageFile } from '../utils/imageUtils';
+import { IMAGE_UPLOAD_PRESETS, persistPickedImage } from '../utils/localMediaStorage';
+import { storageService } from '../services/storageService';
 
 interface CharacterCreatorScreenProps {
   visible: boolean;
@@ -210,7 +212,9 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
         input.onchange = async (e: any) => {
           const file = e.target?.files?.[0];
           if (file) {
-            const compressed = await compressImageFile(file, 720);
+            const appSettings = await storageService.getSettings();
+            const preset = appSettings.imageUploadPreset || 'balanced';
+            const compressed = await compressImageFile(file, IMAGE_UPLOAD_PRESETS[preset].avatarMaxDim);
             setAvatar(compressed);
             markDirty();
           }
@@ -228,11 +232,14 @@ export const CharacterCreatorScreen: React.FC<CharacterCreatorScreenProps> = ({
         allowsEditing: true,
         aspect: [3, 4],
         quality: 0.85,
-        base64: true,
+        base64: false,
       });
       if (!result.canceled && result.assets?.[0]) {
         const asset = result.assets[0];
-        setAvatar(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
+        const appSettings = await storageService.getSettings();
+        const preset = appSettings.imageUploadPreset || 'balanced';
+        const savedUri = await persistPickedImage(asset, 'avatars', preset);
+        setAvatar(savedUri);
         markDirty();
       }
     } catch (e: any) {

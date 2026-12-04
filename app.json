@@ -42,6 +42,7 @@
       ],
       "expo-font",
       "./plugins/withAndroidAbiSplits",
+      "./plugins/withAndroidAsyncStorageSize",
       "expo-background-task",
       "expo-notifications"
     ]

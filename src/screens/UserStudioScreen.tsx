@@ -24,6 +24,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
+import { persistPickedImage } from '../utils/localMediaStorage';
 import { GLASS } from '../theme/glassTheme';
 import { useTheme } from '../theme/ThemeContext';
 import {
@@ -349,11 +350,13 @@ export const UserStudioScreen: React.FC<UserStudioScreenProps> = React.memo(func
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.85,
-        base64: true,
+        base64: Platform.OS === 'web',
       });
       if (!result.canceled && result.assets?.[0]) {
         const asset = result.assets[0];
-        const uri = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri;
+        const appSettings = await storageService.getSettings();
+        const preset = appSettings.imageUploadPreset || 'balanced';
+        const uri = await persistPickedImage(asset, 'personas', preset);
         setPersonaAvatar(uri);
       }
     } catch (err) {
