@@ -119,7 +119,27 @@ export function auditCharacterMinorSafety(
 
   let hasExplicitAdultAge = typeof character.age === 'number' && character.age >= 18;
   let textPrimaryMinor = false;
+  let namedPrimaryMinor = false;
   let castOrAmbiguous = false;
+
+  const firstNameToken = name.split(/\s+/)[0]?.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ0-9'’_-]/g, '') || '';
+  const escapedFirstName = firstNameToken.length >= 2
+    ? firstNameToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    : '';
+  const namedPrimaryMinorRe = escapedFirstName
+    ? new RegExp(
+        `\\b(?:${escapedFirstName}|\\{\\{\\s*char\\s*\\}\\})\\s+(?:is|am|'s|aged)\\s+(?:(?:a|an)\\s+)?(\\d{1,2})[-\\s]*(?:years?[-\\s]+old|y\\.?o\\.?|y\\/o)\\b`,
+        'i'
+      )
+    : null;
+  if (namedPrimaryMinorRe) {
+    const nm = namedPrimaryMinorRe.exec(cleaned);
+    const n = parseAgeToken(nm?.[1]);
+    if (n !== null && n < 18) {
+      namedPrimaryMinor = true;
+      detectedAges.add(n);
+    }
+  }
 
   const hasChildPortrayal = CHILD_PORTRAYAL_RE.test(cleaned);
   if (RELATIONAL_MINOR_RE.test(cleaned)) {
@@ -145,11 +165,15 @@ export function auditCharacterMinorSafety(
     recordParsedAge(parseAgeToken(m[1]), false);
   }
 
-  // 2. Primary-subject phrasing requiring an explicit age unit (so "is 1.72m" or "are 3" never match)
+  // 2. Primary-subject phrasing requiring an explicit age unit (ignoring relational subjects like "her mother Hana is 35")
+  const relationalPrefixRe =
+    /\b(?:her|his|their|our|my)\s+(?:[A-Za-z]+\s+){0,2}(?:mother|mom|father|dad|parent|teacher|sensei|boss|mentor|aunt|uncle|son|daughter|kid|child|sister|brother)\b/i;
   const primarySubjectAgeRe =
     /\b(?:is|am|'s|'m|are)\s+(?:(?:a|an)\s+)?(\d{1,4})[-\s]*(?:years?[-\s]+old|y\.?o\.?|y\/o)\b(?!\s*(?:son|daughter|kid|child|brother|sister|followers|fans|students))/gi;
   while ((m = primarySubjectAgeRe.exec(cleaned)) !== null) {
-    recordParsedAge(parseAgeToken(m[1]), false);
+    const prefix = cleaned.slice(Math.max(0, m.index - 36), m.index);
+    const isRelational = relationalPrefixRe.test(prefix);
+    recordParsedAge(parseAgeToken(m[1]), isRelational);
   }
 
   // 3. Spelled-out & idiomatic English age phrasing: "aged eleven", "girl of eleven", "just turned 17", "barely seventeen", "eleven years old"
@@ -214,9 +238,9 @@ export function auditCharacterMinorSafety(
     }
   }
 
-  // Tier resolution: structured age < 18 or explicit child portrayal NEVER overridden by adult prose
+  // Tier resolution: structured age < 18, child portrayal, or named primary minor NEVER overridden by adult prose
   let tier: MinorAuditTier = 'none';
-  if (hasStructuredMinorAge || hasChildPortrayal) {
+  if (hasStructuredMinorAge || hasChildPortrayal || namedPrimaryMinor) {
     tier = 'primary_minor';
   } else if (textPrimaryMinor && !hasExplicitAdultAge) {
     tier = 'primary_minor';

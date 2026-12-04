@@ -240,3 +240,30 @@ test('13. Work/marriage durations in English and Indonesian return none', () => 
     'none'
   );
 });
+
+test('14. Main-vs-side character age disambiguation (Mei 16yo vs Hana 35yo)', () => {
+  const meiMain = auditCharacterMinorSafety(
+    {
+      name: 'Mei',
+      description: 'Mei is 16 years old. Her mother Hana is 35 years old.',
+      isNsfw: true,
+    },
+    'Mei'
+  );
+  assert.equal(meiMain.tier, 'primary_minor');
+  assert.equal(meiMain.omitFictionFraming, true);
+  assert.equal(meiMain.strictGeminiSexuallyExplicit, true);
+
+  const hanaMain = auditCharacterMinorSafety(
+    {
+      name: 'Hana',
+      description: 'Hana is 35 years old. Her daughter Mei is 16 years old.',
+      isNsfw: true,
+    },
+    'Hana'
+  );
+  assert.equal(hanaMain.tier, 'ambiguous_or_cast');
+  assert.equal(hanaMain.hasExplicitAdultAge, true);
+  assert.equal(hanaMain.omitFictionFraming, false);
+  assert.ok(hanaMain.recencyPolicyBlock?.includes('MINOR BOUNDARY'));
+});
