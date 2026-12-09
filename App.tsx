@@ -29,6 +29,8 @@ import { storageService } from './src/services/storageService';
 import { hasPasscodeConfigured, shouldRelockOnResume } from './src/services/passcodeService';
 import { characterService } from './src/services/characterService';
 import { communityCatalogService } from './src/services/communityCatalogService';
+import { findAnonymousMatch, type AnonMatchPrefs } from './src/services/anonymousChatService';
+import { showNoticeAlert } from './src/utils/platformAlert';
 import {
   cancelScheduledReminders,
   checkFollowedCreatorDropsNow,
@@ -96,6 +98,11 @@ function AppContent() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [activeChatCharacter, setActiveChatCharacter] = useState<Character | null>(null);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [anonSession, setAnonSession] = useState<{
+    prefs: AnonMatchPrefs;
+    seenIds: string[];
+    busy: boolean;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [showSplash, setShowSplash] = useState(true);
   const [dropsInbox, setDropsInbox] = useState<CreatorDropNotificationItem[]>([]);
@@ -491,6 +498,7 @@ function AppContent() {
     };
 
     // Open ChatRoom immediately without blocking on storage read/write
+    setAnonSession(null);
     setActiveConversationId(conversationId || null);
     setActiveChatCharacter(fullChar);
 
@@ -501,6 +509,66 @@ function AppContent() {
       .then(updated => setCharacters(updated))
       .catch(() => { });
   }, []);
+
+  const cleanupTempAnonCharacter = useCallback(async (charId: string | undefined, explicitConvId?: string | null) => {
+    if (!charId) return;
+    if (charactersRef.current.some(c => c.id === charId)) return;
+    try {
+      if (explicitConvId) {
+        await storageService.deleteConversation(explicitConvId);
+      }
+      const remaining = await storageService.getConversationsForCharacter(charId);
+      for (const conv of remaining) {
+        await storageService.deleteConversation(conv.id);
+      }
+    } catch { }
+  }, []);
+
+  const handleStartAnonymousChat = useCallback(
+    async (prefs: AnonMatchPrefs) => {
+      const excludeIds = charactersRef.current.map(c => c.id);
+      const match = await findAnonymousMatch(prefs, excludeIds, activePersona);
+      if (!match) {
+        showNoticeAlert('No Match Found', 'Could not find a matching partner right now. Try "Any" gender or fewer tags.');
+        return;
+      }
+      setAnonSession({ prefs, seenIds: [match.id], busy: false });
+      setActiveConversationId(null);
+      setActiveChatCharacter(match);
+    },
+    [activePersona]
+  );
+
+  const handleAnonAddToMyChats = useCallback(async () => {
+    if (!activeChatCharacter) return;
+    await storageService.upsertCharacter(activeChatCharacter);
+    const updated = await storageService.getCharacters();
+    setCharacters(updated);
+    setAnonSession(null);
+    showNoticeAlert('Added to My Chats', `${activeChatCharacter.chatName || activeChatCharacter.name} is now saved in My Chats.`);
+  }, [activeChatCharacter]);
+
+  const handleAnonNewPartner = useCallback(async () => {
+    if (!anonSession) return;
+    const prevCharId = activeChatCharacter?.id;
+    const seen = [...anonSession.seenIds, ...(prevCharId ? [prevCharId] : [])];
+    setAnonSession(prev => (prev ? { ...prev, busy: true } : prev));
+    try {
+      const excludeIds = Array.from(new Set([...seen, ...charactersRef.current.map(c => c.id)]));
+      const nextMatch = await findAnonymousMatch(anonSession.prefs, excludeIds, activePersona);
+      if (!nextMatch) {
+        showNoticeAlert('No More Matches', 'No new partner found with these filters. Try adjusting gender or tags.');
+        setAnonSession(prev => (prev ? { ...prev, busy: false } : prev));
+        return;
+      }
+      await cleanupTempAnonCharacter(prevCharId, activeConversationId);
+      setAnonSession({ prefs: anonSession.prefs, seenIds: [...seen, nextMatch.id], busy: false });
+      setActiveConversationId(null);
+      setActiveChatCharacter(nextMatch);
+    } catch {
+      setAnonSession(prev => (prev ? { ...prev, busy: false } : prev));
+    }
+  }, [anonSession, activeChatCharacter, activeConversationId, activePersona, cleanupTempAnonCharacter]);
 
   // Active theme background tokens (memoized so ThemeProvider never receives unstable array/object identities)
   const currentTheme = settings?.theme || 'midnight';
@@ -520,6 +588,21 @@ function AppContent() {
   const activeSkinTokens = useMemo(
     () => resolveSkinWithPack(currentSkin, activeThemePack, activePalette.id),
     [currentSkin, activeThemePack, activePalette.id]
+  );
+
+  const handleAnonEndChat = useCallback(
+    async (convId?: string | null) => {
+      const charId = activeChatCharacter?.id;
+      await cleanupTempAnonCharacter(charId, convId ?? activeConversationId);
+      runScreenExitAnimation(chatRoomEnterAnim, activeSkinTokens.animation, async () => {
+        setAnonSession(null);
+        setActiveChatCharacter(null);
+        setActiveConversationId(null);
+        const updated = await storageService.getCharacters();
+        setCharacters(updated);
+      });
+    },
+    [activeChatCharacter, activeConversationId, activeSkinTokens.animation, chatRoomEnterAnim, cleanupTempAnonCharacter]
   );
   const themeBg = getScreenBg(activePalette, activeSkinTokens);
   const webFrameBg = activePalette.webFrameBg;
@@ -698,6 +781,7 @@ function AppContent() {
                       onScrollDirectionChange={handleScrollDirectionChange}
                       unreadDropsCount={unreadDropsCount}
                       onOpenInbox={handleOpenInbox}
+                      onStartAnonymousChat={handleStartAnonymousChat}
                     />
                   </View>
 
@@ -877,7 +961,16 @@ function AppContent() {
                 config={config}
                 developerMode={Boolean(settings?.developerMode)}
                 initialConversationId={activeConversationId || undefined}
+                isAnonymousChat={Boolean(anonSession)}
+                isAnonBusy={Boolean(anonSession?.busy)}
+                onAnonAddToMyChats={handleAnonAddToMyChats}
+                onAnonNewPartner={handleAnonNewPartner}
+                onAnonEndChat={handleAnonEndChat}
                 onBack={() => {
+                  if (anonSession) {
+                    handleAnonEndChat(activeConversationId);
+                    return;
+                  }
                   runScreenExitAnimation(chatRoomEnterAnim, activeSkinTokens.animation, async () => {
                     setActiveChatCharacter(null);
                     setActiveConversationId(null);

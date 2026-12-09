@@ -35,10 +35,13 @@ import {
   MessageCircle,
   Minimize2,
   Plus,
+  RefreshCw,
   Send,
   Sparkles,
   Square,
+  UserPlus,
   Users,
+  XCircle,
 } from 'lucide-react-native';
 import type { DynamicCastMember, Persona } from '../types';
 import type { CastCandidateSuggestion } from '../services/dynamicCastService';
@@ -81,6 +84,11 @@ interface ChatComposerBarProps {
   onOpenSceneDepict: () => void;
   onOpenCastSheet: (candidateName?: string) => void;
   onOpenPersonaModal: () => void;
+  isAnonymousChat?: boolean;
+  isAnonBusy?: boolean;
+  onAnonAddToMyChats?: () => void;
+  onAnonNewPartner?: () => void;
+  onAnonEndChat?: () => void;
 }
 
 export const ChatComposerBar = React.memo(
@@ -103,6 +111,11 @@ export const ChatComposerBar = React.memo(
       onOpenSceneDepict,
       onOpenCastSheet,
       onOpenPersonaModal,
+      isAnonymousChat = false,
+      isAnonBusy = false,
+      onAnonAddToMyChats,
+      onAnonNewPartner,
+      onAnonEndChat,
     },
     ref
   ) {
@@ -478,6 +491,89 @@ export const ChatComposerBar = React.memo(
                 />
               </>
             )}
+            {isAnonymousChat && (
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                <TouchableOpacity
+                  disabled={isAnonBusy}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    setShowActionDeck(false);
+                    onAnonAddToMyChats?.();
+                  }}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 11,
+                    paddingHorizontal: 8,
+                    borderRadius: Math.min(16, Math.max(10, skin.buttonRadius)),
+                    backgroundColor: palette.accent,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    opacity: isAnonBusy ? 0.6 : 1,
+                  }}
+                >
+                  <UserPlus size={16} color={contrast.onAccent} />
+                  <Text style={{ color: contrast.onAccent, fontSize: 11, fontWeight: '800', textAlign: 'center' }}>
+                    Add to My Chats
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  disabled={isAnonBusy}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    setShowActionDeck(false);
+                    onAnonNewPartner?.();
+                  }}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 11,
+                    paddingHorizontal: 8,
+                    borderRadius: Math.min(16, Math.max(10, skin.buttonRadius)),
+                    backgroundColor: `rgba(${palette.accentRgb}, 0.14)`,
+                    borderWidth: 1,
+                    borderColor: `rgba(${palette.accentRgb}, 0.32)`,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    opacity: isAnonBusy ? 0.6 : 1,
+                  }}
+                >
+                  <RefreshCw size={16} color={contrast.accentText} />
+                  <Text style={{ color: contrast.accentText, fontSize: 11, fontWeight: '800', textAlign: 'center' }}>
+                    New Partner
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  disabled={isAnonBusy}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    setShowActionDeck(false);
+                    onAnonEndChat?.();
+                  }}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 11,
+                    paddingHorizontal: 8,
+                    borderRadius: Math.min(16, Math.max(10, skin.buttonRadius)),
+                    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(239, 68, 68, 0.32)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    opacity: isAnonBusy ? 0.6 : 1,
+                  }}
+                >
+                  <XCircle size={16} color="#ef4444" />
+                  <Text style={{ color: '#ef4444', fontSize: 11, fontWeight: '800', textAlign: 'center' }}>
+                    End Chat
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             {/* Compact 5-Tile Quick Action Grid inside + */}
             <View style={styles.actionDeckGrid}>
               {/* 1. OOC */}

@@ -59,7 +59,8 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { storageService } from '../services/storageService';
 import { hasPasscodeConfigured, verifyPasscode } from '../services/passcodeService';
 import { GLASS } from '../theme/glassTheme';
-import { aiProviderService } from '../services/aiProviderService';
+import { aiProviderService, LOCAL_LLM_PRESETS } from '../services/aiProviderService';
+import { isLocalEndpointUrl } from '../services/promptBudget';
 import { tokenPriceService, getCurrencyMeta } from '../services/tokenPriceService';
 import { wardenVaultService } from '../services/wardenVaultService';
 import { ttsService, VOICE_PROFILES, TtsConfig, DEFAULT_TTS_CONFIG } from '../services/ttsService';
@@ -2022,25 +2023,75 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(function
 
                 {selectedProviderId !== 'prov_gemini' && (
                   <>
+                    <Text style={styles.inputLabel}>Local / Wi-Fi LLM Presets</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                      {LOCAL_LLM_PRESETS.map(preset => {
+                        const isPresetActive = customEndpoint.includes(`:${preset.port}`);
+                        return (
+                          <TouchableOpacity
+                            key={preset.id}
+                            activeOpacity={0.8}
+                            onPress={() => {
+                              // Preserve user's typed LAN IP (192.168.x.x / 10.x / 172.x) when switching Wi-Fi presets
+                              let host = preset.defaultHost;
+                              if (preset.id !== 'pocketpal' && customEndpoint.trim()) {
+                                try {
+                                  const u = new URL(/^https?:\/\//i.test(customEndpoint) ? customEndpoint : `http://${customEndpoint}`);
+                                  if (isLocalEndpointUrl(u.hostname) && u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') {
+                                    host = u.hostname;
+                                  }
+                                } catch { }
+                              }
+                              setCustomEndpoint(`http://${host}:${preset.port}${preset.path}`);
+                            }}
+                            style={{
+                              paddingVertical: 5,
+                              paddingHorizontal: 10,
+                              borderRadius: 999,
+                              backgroundColor: isPresetActive ? `rgba(${palette.accentRgb}, 0.18)` : 'rgba(255, 255, 255, 0.05)',
+                              borderWidth: 1,
+                              borderColor: isPresetActive ? palette.accent : 'rgba(255, 255, 255, 0.12)',
+                            }}
+                          >
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: isPresetActive ? palette.accent : '#cbd5e1' }}>
+                              {preset.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                    {(() => {
+                      const matched = LOCAL_LLM_PRESETS.find(pr => customEndpoint.includes(`:${pr.port}`));
+                      if (!matched) return null;
+                      return (
+                        <Text style={{ fontSize: 11, color: contrast.textSecondary, marginBottom: 8, lineHeight: 15 }}>
+                          {matched.hint}
+                        </Text>
+                      );
+                    })()}
+
                     <Text style={styles.inputLabel}>{t('settings.baseUrl')}</Text>
                     <TextInput
                       style={styles.inputBox}
                       value={customEndpoint}
                       onChangeText={setCustomEndpoint}
-                      placeholder="https://api.openai.com/v1"
+                      placeholder="https://api.openai.com/v1 or http://192.168.1.x:11434/v1"
                       placeholderTextColor="#6b7280"
                       autoCapitalize="none"
                     />
                   </>
                 )}
 
-                <Text style={styles.inputLabel}>{t('settings.apiKey')}</Text>
+                <Text style={styles.inputLabel}>
+                  {t('settings.apiKey')}
+                  {selectedProviderId !== 'prov_gemini' && isLocalEndpointUrl(customEndpoint) ? ' (Optional for Local)' : ''}
+                </Text>
                 <View style={styles.inputPasswordRow}>
                   <TextInput
                     style={styles.inputPasswordText}
                     value={apiKey}
                     onChangeText={setApiKey}
-                    placeholder="sk-..."
+                    placeholder={selectedProviderId !== 'prov_gemini' && isLocalEndpointUrl(customEndpoint) ? 'Optional for Ollama / LM Studio / PocketPal' : 'sk-...'}
                     placeholderTextColor="#6b7280"
                     secureTextEntry={!showKey}
                     autoCapitalize="none"

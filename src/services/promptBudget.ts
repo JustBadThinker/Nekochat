@@ -43,7 +43,30 @@ export interface ProviderBudgetInput {
  * it per model or provider in Settings.
  */
 export const CONSERVATIVE_DEFAULT_CONTEXT_LIMIT = 16384;
+export const LOCAL_DEFAULT_CONTEXT_LIMIT = 8192;
 export const DEFAULT_MAX_OUTPUT_TOKENS = 4096;
+
+export function isLocalEndpointUrl(rawUrl?: string): boolean {
+  const raw = String(rawUrl || '').trim();
+  if (!raw) return false;
+  try {
+    const withScheme = /^https?:\/\//i.test(raw) ? raw : `http://${raw}`;
+    const host = new URL(withScheme).hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.local')) {
+      return true;
+    }
+    if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+    if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+    const m172 = host.match(/^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+    if (m172) {
+      const second = Number(m172[1]);
+      if (second >= 16 && second <= 31) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
 export const ESTIMATION_SAFETY_MARGIN_TOKENS = 256;
 
 export const APPLICATION_SAFETY_POLICY =

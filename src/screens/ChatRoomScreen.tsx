@@ -181,6 +181,11 @@ interface ChatRoomScreenProps {
   developerMode?: boolean;
   onBack: () => void;
   initialConversationId?: string;
+  isAnonymousChat?: boolean;
+  isAnonBusy?: boolean;
+  onAnonAddToMyChats?: () => void;
+  onAnonNewPartner?: () => void;
+  onAnonEndChat?: (conversationId?: string | null) => void;
 }
 
 interface MemoizedMessageRowProps {
@@ -251,6 +256,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   developerMode = false,
   onBack,
   initialConversationId,
+  isAnonymousChat = false,
+  isAnonBusy = false,
+  onAnonAddToMyChats,
+  onAnonNewPartner,
+  onAnonEndChat,
 }) => {
   const { palette, skin, contrast } = useTheme();
   const { t } = useTranslation();
@@ -429,6 +439,23 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
   const initialScrollSettledRef = useRef(false);
   const chatListOpacity = useRef(new Animated.Value(0)).current;
   const activeSessionEpochRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!isAnonymousChat) return;
+    if (isAnonBusy) {
+      Animated.timing(chatListOpacity, {
+        toValue: 0.16,
+        duration: 160,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(chatListOpacity, {
+        toValue: 1,
+        duration: 240,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [isAnonymousChat, isAnonBusy, character.id, chatListOpacity]);
   const activeStreamTokenRef = useRef<number>(0);
   const messagesRef = useRef<ChatMessage[]>(messages);
   messagesRef.current = messages;
@@ -3513,7 +3540,7 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                     padding: 0,
                   },
                 ]}
-                onPress={onBack}
+                onPress={() => (isAnonymousChat && onAnonEndChat ? onAnonEndChat(activeConversationId) : onBack())}
                 accessibilityLabel="Back"
               >
                 <ArrowLeft size={20} color={contrast.textPrimary} />
@@ -3528,10 +3555,12 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 <Image source={{ uri: character.avatar }} style={styles.headerAvatar} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.charHeaderName} numberOfLines={1}>
-                    {chatCharName}
+                    {isAnonymousChat ? `Anonymous · ${chatCharName}` : chatCharName}
                   </Text>
                   <Text style={styles.costBadge}>
-                    {tokenPriceService.formatTokenCount(totalTokens)} tokens • {formattedChatCost}
+                    {isAnonymousChat
+                      ? 'Tap to peek card · Tap + for actions'
+                      : `${tokenPriceService.formatTokenCount(totalTokens)} tokens • ${formattedChatCost}`}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -4465,8 +4494,9 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
           };
 
           const messageListElement = (
-            <Animated.View style={{ flex: 1, opacity: chatListOpacity }}>
-              <FlatList
+            <View style={{ flex: 1 }}>
+              <Animated.View style={{ flex: 1, opacity: chatListOpacity }}>
+                <FlatList
                 ref={scrollViewRef}
                 data={visibleMessages}
                 extraData={`${chatCharName}|${persona.name}`}
@@ -4570,7 +4600,39 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                   ) : undefined
                 }
               />
-            </Animated.View>
+              </Animated.View>
+              {isAnonymousChat && isAnonBusy && (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    {
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    },
+                  ]}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                      paddingHorizontal: 16,
+                      paddingVertical: 10,
+                      borderRadius: 999,
+                      backgroundColor: contrast.surfaceSubtle,
+                      borderWidth: 1,
+                      borderColor: `rgba(${palette.accentRgb}, 0.4)`,
+                    }}
+                  >
+                    <ActivityIndicator size="small" color={palette.accent} />
+                    <Text style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '700' }}>
+                      Finding new partner...
+                    </Text>
+                  </View>
+                </View>
+              )}
+            </View>
           );
 
           const bottomInner = (
@@ -4831,6 +4893,11 @@ export const ChatRoomScreen: React.FC<ChatRoomScreenProps> = ({
                 onOpenSceneDepict={stableOnOpenSceneDepict}
                 onOpenCastSheet={stableOnOpenCastSheet}
                 onOpenPersonaModal={stableOnOpenPersonaModal}
+                isAnonymousChat={isAnonymousChat}
+                isAnonBusy={isAnonBusy}
+                onAnonAddToMyChats={onAnonAddToMyChats}
+                onAnonNewPartner={onAnonNewPartner}
+                onAnonEndChat={() => onAnonEndChat?.(activeConversationId)}
               />
             </>
           );

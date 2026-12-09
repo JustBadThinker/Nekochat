@@ -27,6 +27,7 @@ import {
   buildOpenAiChatPayload,
   buildTurns,
   getResponseLengthDirective,
+  isLocalEndpointUrl,
   isRedundantPromptSection,
   normalizeEndpointIdentity,
   normalizeResponseLength,
@@ -121,6 +122,69 @@ function buildChatCompletionsUrl(endpoint: string): string {
   const clean = endpoint.trim().replace(/\/+$/, '');
   if (/\/chat\/completions$/i.test(clean)) return clean;
   return `${clean}/chat/completions`;
+}
+
+export interface LocalLlmPreset {
+  id: 'ollama' | 'lmstudio' | 'kobold' | 'pocketpal';
+  label: string;
+  port: number;
+  defaultHost: string;
+  path: string;
+  hint: string;
+}
+
+export const LOCAL_LLM_PRESETS: LocalLlmPreset[] = [
+  {
+    id: 'ollama',
+    label: 'Ollama (Wi-Fi)',
+    port: 11434,
+    defaultHost: '192.168.1.100',
+    path: '/v1',
+    hint: 'On PC, start Ollama with OLLAMA_HOST=0.0.0.0 so your phone can reach it over Wi-Fi.',
+  },
+  {
+    id: 'lmstudio',
+    label: 'LM Studio (Wi-Fi)',
+    port: 1234,
+    defaultHost: '192.168.1.100',
+    path: '/v1',
+    hint: 'In LM Studio Developer tab, start the server and enable "Serve on Local Network".',
+  },
+  {
+    id: 'kobold',
+    label: 'KoboldCpp (Wi-Fi)',
+    port: 5001,
+    defaultHost: '192.168.1.100',
+    path: '/v1',
+    hint: 'Use your PC LAN IP on port 5001 with /v1.',
+  },
+  {
+    id: 'pocketpal',
+    label: 'Phone / PocketPal',
+    port: 8080,
+    defaultHost: '127.0.0.1',
+    path: '/v1',
+    hint: 'For PocketPal local API server or Termux llama-server on the same phone (127.0.0.1).',
+  },
+];
+
+async function fetchOllamaNativeModels(endpoint: string): Promise<FetchedModelInfo[] | null> {
+  try {
+    const withScheme = /^https?:\/\//i.test(endpoint) ? endpoint : `http://${endpoint}`;
+    const origin = new URL(withScheme).origin;
+    const res = await fetchWithTimeout(`${origin}/api/tags`, { method: 'GET' }, 4000);
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (!Array.isArray(json.models)) return null;
+    return json.models
+      .map((m: any) => ({
+        id: String(m.model || m.name || '').trim(),
+        name: String(m.name || m.model || '').trim(),
+      }))
+      .filter((m: FetchedModelInfo) => Boolean(m.id));
+  } catch {
+    return null;
+  }
 }
 
 function buildModelsUrl(endpoint: string): string {
@@ -724,6 +788,10 @@ export const aiProviderService = {
         15000
       );
       if (!res.ok) {
+        if (isLocalEndpointUrl(route.endpoint)) {
+          const ollamaModels = await fetchOllamaNativeModels(route.endpoint || '');
+          if (ollamaModels && ollamaModels.length > 0) return ollamaModels;
+        }
         throw new Error(`${route.label} returned HTTP ${res.status}`);
       }
       const json = await res.json();
@@ -759,6 +827,10 @@ export const aiProviderService = {
       }
       return mapped;
     } catch (err: any) {
+      if (isLocalEndpointUrl(route.endpoint)) {
+        const ollamaModels = await fetchOllamaNativeModels(route.endpoint || '');
+        if (ollamaModels && ollamaModels.length > 0) return ollamaModels;
+      }
       throw new Error(`Failed to fetch models from ${modelsUrl}: ${err?.message || 'Network error'}`);
     }
   },

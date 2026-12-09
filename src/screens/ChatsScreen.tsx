@@ -42,6 +42,9 @@ import {
   Pin,
   Archive,
   GitBranch,
+  ChevronRight,
+  Shuffle,
+  User,
 } from 'lucide-react-native';
 import { Character, Persona, Conversation } from '../types';
 import { confirmAction } from '../utils/platformAlert';
@@ -61,10 +64,12 @@ import { StoryTray } from '../components/StoryTray';
 import { BentoChatCard } from '../components/BentoChatCard';
 import { StoryViewerModal } from '../components/StoryViewerModal';
 import { BottomSheetModal, BottomSheetScrollView } from '../components/BottomSheetModal';
-import { AnimatedChevron, AnimatedEnterRow, AnimatedTabTransition } from '../components/SmoothTransition';
+import { AnimatedChevron, AnimatedCollapsible, AnimatedEnterRow, AnimatedTabTransition } from '../components/SmoothTransition';
 import { storageService } from '../services/storageService';
 import { GLASS } from '../theme/glassTheme';
 import { matchAlgorithmService } from '../services/matchAlgorithmService';
+import { POPULAR_COMMUNITY_CATEGORIES } from '../services/communityCatalogService';
+import type { AnonGenderFilter, AnonMatchMode, AnonMatchPrefs } from '../services/anonymousChatService';
 import { characterService } from '../services/characterService';
 import { ThemePalette, getThemeContrastColors } from '../theme/colors';
 
@@ -185,6 +190,7 @@ interface ChatsScreenProps {
   onScrollDirectionChange?: (visible: boolean) => void;
   unreadDropsCount?: number;
   onOpenInbox?: () => void;
+  onStartAnonymousChat?: (prefs: AnonMatchPrefs) => Promise<void> | void;
 }
 
 let cachedChatsViewMode: 'grid' | 'accordion' | null = null;
@@ -201,6 +207,7 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function Chats
   onScrollDirectionChange,
   unreadDropsCount = 0,
   onOpenInbox,
+  onStartAnonymousChat,
 }) {
   const lastScrollYRef = useRef(0);
   const lastDockVisibleRef = useRef<boolean | null>(null);
@@ -224,6 +231,31 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function Chats
   const [bulkSelectMode, setBulkSelectMode] = useState(false);
   const [selectedCharIds, setSelectedCharIds] = useState<Record<string, boolean>>({});
   const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  // Anonymous Chat launcher state
+  const [anonGender, setAnonGender] = useState<AnonGenderFilter>('any');
+  const [anonMode, setAnonMode] = useState<AnonMatchMode>('for_you');
+  const [anonTags, setAnonTags] = useState<string[]>([]);
+  const [anonTagModalVisible, setAnonTagModalVisible] = useState(false);
+  const [anonCustomTagDraft, setAnonCustomTagDraft] = useState('');
+  const [anonStarting, setAnonStarting] = useState(false);
+  const [anonCardExpanded, setAnonCardExpanded] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem('@nekochat:anon_card_expanded')
+      .then(v => {
+        if (v === '1') setAnonCardExpanded(true);
+      })
+      .catch(() => {});
+  }, []);
+
+  const toggleAnonCardExpanded = () => {
+    setAnonCardExpanded(prev => {
+      const next = !prev;
+      AsyncStorage.setItem('@nekochat:anon_card_expanded', next ? '1' : '0').catch(() => {});
+      return next;
+    });
+  };
 
   // Tray Feed State (Algorithmic Top 3 Recommendations & Live 24h Community Trending)
   const [recommendations, setRecommendations] = useState<Character[]>([]);
@@ -747,6 +779,226 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function Chats
               trendingCharacters={trendingList.length > 0 ? trendingList : trendingCharacters}
               onOpenStory={handleOpenStory}
             />
+
+            {/* Anonymous Chat Launcher Card */}
+            {onStartAnonymousChat && (
+              <View
+                style={[
+                  {
+                    marginHorizontal: 18,
+                    marginTop: 6,
+                    marginBottom: 14,
+                    padding: 14,
+                    borderRadius: Math.min(20, Math.max(12, skin.cardRadius)),
+                  },
+                  getCardSurfaceStyle(palette, skin),
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={toggleAnonCardExpanded}
+                  activeOpacity={0.8}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+                    <Shuffle size={15} color={palette.accent} />
+                    <Text style={{ color: contrast.textPrimary, fontSize: 13.5, fontWeight: '800' }}>
+                      Anonymous Chat
+                    </Text>
+                    {!anonCardExpanded && (
+                      <View
+                        style={{
+                          paddingHorizontal: 8,
+                          paddingVertical: 2,
+                          borderRadius: 999,
+                          backgroundColor: contrast.surfaceSubtle,
+                          borderWidth: 1,
+                          borderColor: contrast.borderSubtle,
+                        }}
+                      >
+                        <Text style={{ color: contrast.textSecondary, fontSize: 10.5, fontWeight: '700' }}>
+                          {anonMode === 'for_you' ? 'For You' : 'Wild'} · {anonGender === 'any' ? 'Any' : anonGender === 'male' ? 'Male' : 'Female'}
+                          {anonTags.length > 0 ? ` · ${anonTags.length} tag${anonTags.length > 1 ? 's' : ''}` : ''}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  <AnimatedChevron
+                    expanded={anonCardExpanded}
+                    size={15}
+                    color={anonCardExpanded ? palette.accent : contrast.textSecondary}
+                    collapsedDeg="-90deg"
+                    expandedDeg="0deg"
+                  />
+                </TouchableOpacity>
+
+                <AnimatedCollapsible expanded={anonCardExpanded}>
+                  <View style={{ marginTop: 10 }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignSelf: 'flex-start',
+                        borderRadius: 999,
+                        padding: 2,
+                        backgroundColor: contrast.surfaceSubtle,
+                        borderWidth: 1,
+                        borderColor: contrast.borderSubtle,
+                        marginBottom: 10,
+                      }}
+                    >
+                      {(
+                        [
+                          { id: 'for_you', label: 'For You' },
+                          { id: 'wild', label: 'Wild' },
+                        ] as const
+                      ).map(opt => {
+                        const active = anonMode === opt.id;
+                        return (
+                          <TouchableOpacity
+                            key={opt.id}
+                            onPress={() => setAnonMode(opt.id)}
+                            activeOpacity={0.8}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 4,
+                              borderRadius: 999,
+                              backgroundColor: active ? palette.accent : 'transparent',
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                fontWeight: '700',
+                                color: active ? contrast.onAccent : contrast.textSecondary,
+                              }}
+                            >
+                              {opt.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                  <User size={13} color={contrast.textSecondary} />
+                  <Text style={{ color: contrast.textSecondary, fontSize: 11.5, fontWeight: '600' }}>
+                    Choose partner&apos;s gender
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    borderRadius: Math.min(14, Math.max(8, skin.buttonRadius)),
+                    backgroundColor: contrast.surfaceSubtle,
+                    borderWidth: 1,
+                    borderColor: contrast.borderSubtle,
+                    overflow: 'hidden',
+                    marginBottom: 10,
+                  }}
+                >
+                  {(
+                    [
+                      { id: 'male', label: 'Male' },
+                      { id: 'female', label: 'Female' },
+                      { id: 'any', label: 'Any' },
+                    ] as const
+                  ).map((g, idx) => {
+                    const active = anonGender === g.id;
+                    return (
+                      <TouchableOpacity
+                        key={g.id}
+                        onPress={() => setAnonGender(g.id)}
+                        activeOpacity={0.82}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 9,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: active ? palette.accent : 'transparent',
+                          borderLeftWidth: idx > 0 ? 1 : 0,
+                          borderLeftColor: contrast.borderSubtle,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: '700',
+                            color: active ? contrast.onAccent : contrast.textPrimary,
+                          }}
+                        >
+                          {g.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                  <Heart size={13} color={contrast.textSecondary} />
+                  <Text style={{ color: contrast.textSecondary, fontSize: 11.5, fontWeight: '600' }}>
+                    Choose interests
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => setAnonTagModalVisible(true)}
+                  activeOpacity={0.82}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderRadius: Math.min(14, Math.max(8, skin.buttonRadius)),
+                    backgroundColor: contrast.surfaceSubtle,
+                    borderWidth: 1,
+                    borderColor: contrast.borderSubtle,
+                    marginBottom: 10,
+                  }}
+                >
+                  <Text style={{ color: contrast.textPrimary, fontSize: 12.5, fontWeight: '600', flex: 1 }} numberOfLines={1}>
+                    {anonTags.length > 0 ? anonTags.map(tg => `#${tg}`).join('  ') : 'Any interests'}
+                  </Text>
+                  <ChevronRight size={15} color={contrast.textSecondary} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  disabled={anonStarting}
+                  activeOpacity={0.85}
+                  onPress={async () => {
+                    if (anonStarting) return;
+                    setAnonStarting(true);
+                    try {
+                      await onStartAnonymousChat({
+                        gender: anonGender,
+                        mode: anonMode,
+                        tags: anonTags,
+                      });
+                    } finally {
+                      setAnonStarting(false);
+                    }
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    paddingVertical: 11,
+                    borderRadius: Math.min(14, Math.max(10, skin.buttonRadius)),
+                    backgroundColor: palette.accent,
+                    opacity: anonStarting ? 0.7 : 1,
+                  }}
+                >
+                  <Shuffle size={15} color={contrast.onAccent} />
+                  <Text style={{ color: contrast.onAccent, fontSize: 13, fontWeight: '800' }}>
+                    {anonStarting ? 'Finding Partner...' : `Start Anonymous Chat (${anonMode === 'for_you' ? 'For You' : 'Wild'})`}
+                  </Text>
+                </TouchableOpacity>
+                  </View>
+                </AnimatedCollapsible>
+              </View>
+            )}
 
             {/* My Chats Section Header + Bento / Accordion View Switcher */}
             <View style={styles.sectionHeader}>
@@ -1371,6 +1623,108 @@ export const ChatsScreen: React.FC<ChatsScreenProps> = React.memo(function Chats
       )}
 
       {/* Fullscreen Story Viewer Modal */}
+      {Boolean(anonTagModalVisible) && (
+        <BottomSheetModal visible={anonTagModalVisible} onClose={() => setAnonTagModalVisible(false)}>
+          <View style={{ padding: 18, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ color: contrast.textPrimary, fontSize: 16, fontWeight: '800' }}>
+                Choose Interests
+              </Text>
+              <TouchableOpacity onPress={() => setAnonTags([])} style={{ padding: 4 }}>
+                <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '700' }}>Clear</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput
+                style={{
+                  flex: 1,
+                  height: 38,
+                  paddingHorizontal: 12,
+                  borderRadius: 10,
+                  backgroundColor: contrast.surfaceSubtle,
+                  borderWidth: 1,
+                  borderColor: contrast.borderSubtle,
+                  color: contrast.textPrimary,
+                  fontSize: 12.5,
+                }}
+                placeholder="Add custom tag (e.g. fantasy, tsundere)..."
+                placeholderTextColor="#64748b"
+                value={anonCustomTagDraft}
+                onChangeText={setAnonCustomTagDraft}
+                onSubmitEditing={() => {
+                  const clean = anonCustomTagDraft.trim().replace(/^#/, '').toLowerCase();
+                  if (clean && !anonTags.includes(clean)) {
+                    setAnonTags(prev => [...prev, clean]);
+                  }
+                  setAnonCustomTagDraft('');
+                }}
+              />
+              <TouchableOpacity
+                onPress={() => {
+                  const clean = anonCustomTagDraft.trim().replace(/^#/, '').toLowerCase();
+                  if (clean && !anonTags.includes(clean)) {
+                    setAnonTags(prev => [...prev, clean]);
+                  }
+                  setAnonCustomTagDraft('');
+                }}
+                style={{
+                  paddingHorizontal: 14,
+                  justifyContent: 'center',
+                  borderRadius: 10,
+                  backgroundColor: palette.accent,
+                }}
+              >
+                <Text style={{ color: contrast.onAccent, fontSize: 12, fontWeight: '800' }}>Add</Text>
+              </TouchableOpacity>
+            </View>
+
+            <BottomSheetScrollView style={{ maxHeight: 260 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 }}>
+                {POPULAR_COMMUNITY_CATEGORIES.filter(c => c.value !== 'all').map(cat => {
+                  const active = anonTags.includes(cat.value);
+                  return (
+                    <TouchableOpacity
+                      key={cat.value}
+                      activeOpacity={0.8}
+                      onPress={() =>
+                        setAnonTags(prev =>
+                          prev.includes(cat.value) ? prev.filter(t => t !== cat.value) : [...prev, cat.value]
+                        )
+                      }
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
+                        borderRadius: 999,
+                        backgroundColor: active ? `rgba(${palette.accentRgb}, 0.18)` : contrast.surfaceSubtle,
+                        borderWidth: 1,
+                        borderColor: active ? palette.accent : contrast.borderSubtle,
+                      }}
+                    >
+                      <Text style={{ color: active ? palette.accent : contrast.textPrimary, fontSize: 12, fontWeight: '700' }}>
+                        {cat.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </BottomSheetScrollView>
+
+            <TouchableOpacity
+              onPress={() => setAnonTagModalVisible(false)}
+              style={{
+                paddingVertical: 11,
+                borderRadius: 12,
+                backgroundColor: palette.accent,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: contrast.onAccent, fontSize: 13, fontWeight: '800' }}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        </BottomSheetModal>
+      )}
+
       <StoryViewerModal
         visible={storyModalVisible}
         characters={allTrayStories}
